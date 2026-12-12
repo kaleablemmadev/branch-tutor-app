@@ -24,6 +24,10 @@ export async function saveTutor(formData: FormData) {
   const seferRaw = String(formData.get('seferId') ?? '');
   const seferId = (await getApprovedSefers()).find((s) => s.id === seferRaw && s.subCity === subCity)?.id ?? null;
 
+  // A proposed sefer is saved as PENDING. It is attached to the tutor only after an admin approves it.
+  const proposedName = String(formData.get('proposedSefer') ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (proposedName && proposedName.length < 2) redirect('/register/tutor?error=sefer_name');
+
   const telegramId = Number(session.telegramId);
   const client = await pool.connect();
   try {
@@ -49,6 +53,19 @@ export async function saveTutor(formData: FormData) {
     throw err;
   } finally {
     client.release();
+  }
+
+  if (proposedName) {
+    try {
+      await pool.query(
+        `INSERT INTO "Sefer" (name, "subCity", status, "proposedByTelegramId") VALUES ($1, $2, 'PENDING', $3)`,
+        [proposedName, subCity, telegramId],
+      );
+    } catch (err) {
+      if ((err as { code?: string }).code === '23505') redirect('/register/tutor?error=sefer_exists');
+      throw err;
+    }
+    redirect('/register/tutor/done?sefer=pending');
   }
 
   redirect('/register/tutor/done');

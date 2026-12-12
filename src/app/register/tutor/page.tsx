@@ -10,6 +10,8 @@ import { getAccount } from '@/lib/account';
 const ERRORS: Record<string, string> = {
   area: 'Please choose your sub-city.',
   grades: 'Please choose at least one grade.',
+  sefer_name: 'A proposed sefer needs at least 2 characters.',
+  sefer_exists: 'A sefer with that name already exists. Choose it from the list above.',
 };
 
 async function TutorForm({ error }: { error?: string }) {
@@ -50,6 +52,7 @@ async function TutorForm({ error }: { error?: string }) {
         <fieldset className="space-y-2">
           <legend className="font-medium">Your sefer (optional)</legend>
           <p className="text-xs text-gray-500">Used to order offers near you. It does not limit which offers you see.</p>
+          {current?.pendingSefer ? <p className="text-xs text-gray-600">Waiting for approval: {current.pendingSefer}</p> : null}
           <select name="seferId" defaultValue={current?.seferId ?? ''} className="w-full rounded border px-3 py-2 text-sm">
             <option value="">No sefer</option>
             {[...new Set(sefers.map((s) => s.subCity))].map((city) => (
@@ -61,6 +64,12 @@ async function TutorForm({ error }: { error?: string }) {
             ))}
           </select>
         </fieldset>
+
+        <div className="space-y-2">
+          <label className="font-medium" htmlFor="proposedSefer">Sefer not listed?</label>
+          <input id="proposedSefer" name="proposedSefer" maxLength={40} placeholder="Type its name" className="w-full rounded border px-3 py-2 text-sm" />
+          <p className="text-xs text-gray-500">An admin must approve it before it is used. Choose the sub-city above.</p>
+        </div>
 
         <button type="submit" className="w-full rounded-lg bg-black px-4 py-3 text-white">
           Finish registration

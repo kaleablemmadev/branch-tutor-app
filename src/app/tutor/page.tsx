@@ -18,6 +18,7 @@ async function TutorHome() {
       <section className="space-y-1 rounded-lg border p-4 text-sm">
         <p><span className="text-gray-500">Area:</span> {profile.subCity}</p>
         <p><span className="text-gray-500">Sefer:</span> {profile.seferName ?? 'Not set'}</p>
+        {profile.pendingSefer ? <p><span className="text-gray-500">Waiting for approval:</span> {profile.pendingSefer}</p> : null}
         <p><span className="text-gray-500">Grades:</span> {profile.grades.join(', ') || 'None'}</p>
         <p><span className="text-gray-500">Subjects:</span> {profile.subjects.join(', ') || 'Any'}</p>
         <p><span className="text-gray-500">Gender:</span> {profile.gender ?? 'Not set'}</p>
