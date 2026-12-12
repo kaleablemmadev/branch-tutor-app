@@ -89,6 +89,7 @@ export async function createOffer(formData: FormData) {
   const title = `Tutor (${gradesText})`;
   const telegramId = Number(session.telegramId);
   const client = await pool.connect();
+  let locationPending = false;
 
   try {
     await client.query('BEGIN');
@@ -115,7 +116,7 @@ export async function createOffer(formData: FormData) {
       location = existingRows[0] ?? null;
     }
 
-    let newLocation = false;
+
     if (!location) {
       const { rows } = await client.query<{ id: string; name: string }>(
         `INSERT INTO "SpecificLocation" (name, "seferId", "subCity", status, "proposedByTelegramId")
@@ -123,7 +124,7 @@ export async function createOffer(formData: FormData) {
         [locationName, seferId, subCity, telegramId],
       );
       location = rows[0];
-      newLocation = true;
+      locationPending = true;
     }
 
     await client.query(
@@ -158,12 +159,12 @@ export async function createOffer(formData: FormData) {
     );
 
     await client.query('COMMIT');
-    redirect(newLocation ? '/business?created=1&location=pending' : '/business?created=1');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
-    if (error && typeof error === 'object' && 'digest' in error) throw error;
     throw error;
   } finally {
     client.release();
   }
+
+  redirect(locationPending ? '/business?created=1&location=pending' : '/business?created=1');
 }
