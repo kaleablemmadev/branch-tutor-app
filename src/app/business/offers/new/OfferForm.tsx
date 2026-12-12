@@ -134,7 +134,8 @@ export default function OfferForm({ sefers, error }: { sefers: Sefer[]; error?: 
 
           <div className="space-y-2">
             <Label htmlFor="preferredTutorGender">Preferred tutor gender <span className="text-rose-600">*</span></Label>
-            <select id="preferredTutorGender" name="preferredTutorGender" required defaultValue="ANY" className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-ring/20">
+            <select id="preferredTutorGender" name="preferredTutorGender" required defaultValue="" className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-ring/20">
+              <option value="" disabled>Choose a preference</option>
               <option value="ANY">No preference</option>
               <option value="MALE">Male</option>
               <option value="FEMALE">Female</option>
