@@ -40,3 +40,17 @@ export async function updateAlerts(formData: FormData) {
   revalidatePath('/tutor');
   redirect('/tutor/settings');
 }
+
+// Brings back the offers from a sefer the tutor marked "Too far". Same effect as the bot's Undo.
+export async function undoTooFarSefer(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/tutor/settings');
+  const seferId = String(formData.get('seferId') ?? '');
+  await pool.query(
+    `DELETE FROM "SeferExclusion" x USING "TelegramSubscriber" s
+     WHERE x."subscriberId" = s.id AND s."telegramId" = $1 AND x."seferId" = $2 AND x.kind = 'TOO_FAR'`,
+    [Number(session.telegramId), seferId],
+  );
+  revalidatePath('/tutor/settings');
+  revalidatePath('/tutor');
+}

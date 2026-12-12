@@ -5,7 +5,7 @@ import { ArrowLeft, Bell, BellOff, Pause, Play, Ban } from 'lucide-react';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { getTutorProfile } from '@/lib/tutors';
-import { updateAlerts } from './actions';
+import { updateAlerts, undoTooFarSefer } from './actions';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,6 +29,16 @@ async function SettingsContent() {
   else if (profile.status === 'PAUSED' && profile.pausedUntil) {
     statusText = `Paused until ${new Date(profile.pausedUntil).toLocaleDateString('en-GB')}`;
   }
+
+  const { rows: tooFar } = await pool.query<{ seferId: string; name: string; subCity: string }>(
+    `SELECT sf.id AS "seferId", sf.name, sf."subCity"
+     FROM "SeferExclusion" x
+     JOIN "TelegramSubscriber" s ON s.id = x."subscriberId"
+     JOIN "Sefer" sf ON sf.id = x."seferId"
+     WHERE s."telegramId" = $1 AND x.kind = 'TOO_FAR'
+     ORDER BY sf.name`,
+    [Number(session.telegramId)],
+  );
 
   return (
     <main className="wide space-y-6">
@@ -75,6 +85,25 @@ async function SettingsContent() {
           <input type="hidden" name="action" value="stop" />
           <Button type="submit" variant="outline" className="w-full text-red-600 hover:text-red-700 dark:text-red-300"><Ban className="h-4 w-4" /> Stop all messages</Button>
         </form>
+        {tooFar.length ? (
+          <Card className="lg:col-span-2">
+            <CardContent className="space-y-3 p-5">
+              <p className="font-semibold">Sefers you marked “Too far”</p>
+              <p className="text-sm text-muted-foreground">Their offers are hidden from you. Undo to see them again.</p>
+              <ul className="divide-y">
+                {tooFar.map((t) => (
+                  <li key={t.seferId} className="flex items-center justify-between gap-3 py-2 text-sm">
+                    <span>{t.name} <span className="text-muted-foreground">· {t.subCity}</span></span>
+                    <form action={undoTooFarSefer}>
+                      <input type="hidden" name="seferId" value={t.seferId} />
+                      <Button type="submit" variant="outline" size="sm">Undo</Button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        ) : null}
       </div>
     </main>
   );
