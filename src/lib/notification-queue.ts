@@ -45,7 +45,12 @@ export async function nextNotification(telegramId: number): Promise<QueuedOffer 
     `WITH next AS (
        SELECT n.id FROM "AppNotification" n
        JOIN "TelegramSubscriber" s ON s.id = n."subscriberId"
+       JOIN "TutoringOffer" t ON t.id = n.payload->>'offerId'
        WHERE s."telegramId" = $1 AND n.status = 'QUEUED' AND n.type = 'OFFER'
+         AND NOT EXISTS (
+           SELECT 1 FROM "SeferExclusion" x
+           WHERE x."subscriberId" = s.id AND x."seferId" = t."seferId" AND x.kind = 'TOO_FAR'
+         )
        ORDER BY n."createdAt" ASC LIMIT 1
      ), shown AS (
        UPDATE "AppNotification" n SET status = 'SENT', "sentAt" = now()

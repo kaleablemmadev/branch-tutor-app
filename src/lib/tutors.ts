@@ -57,6 +57,8 @@ export type OfferFilters = {
   gender: 'MALE' | 'FEMALE' | null;
   // The tutor's own gender. Offers asking for the other gender are never shown.
   tutorGender: string | null;
+  // The tutor's Telegram ID. Offers from sefers the tutor marked "Too far" are never shown again.
+  tutorTelegramId?: number | null;
 };
 
 // Mirrors the bot's /search query (bot/src/search.ts), so both show the same offers.
@@ -79,9 +81,17 @@ export async function searchOffers(f: OfferFilters, limit = 20): Promise<OpenOff
          OR t."preferredTutorGender" = 'ANY'
          OR t."preferredTutorGender" = $5::text
        )
+       -- Sefers the tutor marked "Too far" stay hidden for good.
+       AND NOT EXISTS (
+         SELECT 1 FROM "SeferExclusion" x
+         JOIN "TelegramSubscriber" ts ON ts.id = x."subscriberId"
+         WHERE ts."telegramId" = $6::bigint
+           AND x."seferId" = t."seferId"
+           AND x.kind = 'TOO_FAR'
+       )
      ORDER BY t."postedAt" DESC
      LIMIT $4`,
-    [f.grades, f.areas, f.gender, limit, f.tutorGender],
+    [f.grades, f.areas, f.gender, limit, f.tutorGender, f.tutorTelegramId ?? null],
   );
   return rows;
 }
