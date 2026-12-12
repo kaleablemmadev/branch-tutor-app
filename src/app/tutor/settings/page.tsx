@@ -1,0 +1,89 @@
+import { Suspense } from 'react';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { ArrowLeft, Bell, BellOff, Pause, Play, Ban } from 'lucide-react';
+import { pool } from '@/lib/db';
+import { getSession } from '@/lib/session';
+import { getTutorProfile } from '@/lib/tutors';
+import { updateAlerts } from './actions';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+
+async function SettingsContent() {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/tutor/settings');
+  const profile = await getTutorProfile(Number(session.telegramId));
+  if (!profile) redirect('/register/tutor');
+
+  const { rows } = await pool.query<{ enabled: boolean }>(
+    `SELECT p.enabled FROM "NotificationPreference" p
+     JOIN "TelegramSubscriber" s ON s.id = p."subscriberId"
+     WHERE s."telegramId" = $1 AND p.category = 'OFFER_ALERTS'`,
+    [Number(session.telegramId)],
+  );
+  const alertsOn = rows[0]?.enabled ?? true;
+
+  let statusText = 'Active';
+  if (profile.status === 'STOPPED') statusText = 'All messages are stopped';
+  else if (profile.status === 'PAUSED' && profile.pausedUntil) {
+    statusText = `Paused until ${new Date(profile.pausedUntil).toLocaleDateString('en-GB')}`;
+  }
+
+  return (
+    <main className="wide space-y-6">
+      <Link href="/tutor" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground">
+        <ArrowLeft className="h-4 w-4" /> Back to offers
+      </Link>
+      <header className="rise space-y-2">
+        <h1 className="text-3xl font-semibold tracking-tight">Alert settings</h1>
+        <p className="text-muted-foreground">These match the bot's /settings.</p>
+      </header>
+
+      <Card className="rise">
+        <CardContent className="divide-y divide-border p-2">
+          <form action={updateAlerts} className="flex items-center justify-between gap-4 p-4">
+            <div>
+              <p className="font-medium">Offer alerts</p>
+              <p className="text-sm text-muted-foreground">Get new offers that match you</p>
+            </div>
+            <input type="hidden" name="action" value={alertsOn ? 'alerts:off' : 'alerts:on'} />
+            <Button type="submit" variant={alertsOn ? 'default' : 'outline'} className="min-w-28">
+              {alertsOn ? <><Bell className="h-4 w-4" /> On</> : <><BellOff className="h-4 w-4" /> Off</>}
+            </Button>
+          </form>
+          <div className="flex items-center justify-between gap-4 p-4">
+            <div>
+              <p className="font-medium">Status</p>
+              <p className="text-sm text-muted-foreground">{statusText}</p>
+            </div>
+            <Badge variant={profile.status === 'ACTIVE' ? 'success' : 'warning'}>{profile.status.toLowerCase()}</Badge>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="rise grid gap-3 sm:grid-cols-3">
+        <form action={updateAlerts}>
+          <input type="hidden" name="action" value="pause" />
+          <Button type="submit" variant="outline" className="w-full"><Pause className="h-4 w-4" /> Pause 30 days</Button>
+        </form>
+        <form action={updateAlerts}>
+          <input type="hidden" name="action" value="resume" />
+          <Button type="submit" variant="outline" className="w-full"><Play className="h-4 w-4" /> Resume</Button>
+        </form>
+        <form action={updateAlerts}>
+          <input type="hidden" name="action" value="stop" />
+          <Button type="submit" variant="outline" className="w-full text-red-600 hover:text-red-700 dark:text-red-300"><Ban className="h-4 w-4" /> Stop all messages</Button>
+        </form>
+      </div>
+    </main>
+  );
+}
+
+export default function TutorSettings() {
+  return (
+    <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}>
+      <SettingsContent />
+    </Suspense>
+  );
+}

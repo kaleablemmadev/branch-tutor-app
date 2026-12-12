@@ -37,9 +37,14 @@ export default function DetailsCard({ profile }: { profile: TutorProfile }) {
         {profile.pendingSefer ? (
           <p className="mt-2 flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-300"><Clock className="h-3 w-3" /> Sefer waiting for approval: {profile.pendingSefer}</p>
         ) : null}
-        <Button asChild variant="outline" className="mt-4 w-full">
-          <Link href="/register/tutor"><Pencil className="h-4 w-4" /> Edit details</Link>
-        </Button>
+        <div className="mt-4 grid gap-2">
+          <Button asChild variant="outline" className="w-full">
+            <Link href="/register/tutor"><Pencil className="h-4 w-4" /> Edit details</Link>
+          </Button>
+          <Button asChild variant="ghost" className="w-full">
+            <Link href="/tutor/settings"><BellRing className="h-4 w-4" /> Alert settings</Link>
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );
