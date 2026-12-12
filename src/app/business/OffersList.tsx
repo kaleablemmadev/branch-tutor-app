@@ -1,0 +1,88 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Search } from 'lucide-react';
+
+export type OfferItem = { id: string; title: string; status: string; subCity: string; postedAt: string };
+
+const FILTERS = [
+  { key: 'ALL', label: 'All' },
+  { key: 'OPEN', label: 'Open' },
+  { key: 'CLOSED', label: 'Closed' },
+] as const;
+
+// Newest first (the server sends them sorted). Search and status filters apply instantly.
+export default function OffersList({ offers }: { offers: OfferItem[] }) {
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('ALL');
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return offers.filter((o) => {
+      if (filter === 'OPEN' && o.status !== 'OPEN') return false;
+      if (filter === 'CLOSED' && o.status === 'OPEN') return false;
+      if (!q) return true;
+      return o.title.toLowerCase().includes(q) || o.subCity.toLowerCase().includes(q);
+    });
+  }, [offers, query, filter]);
+
+  return (
+    <div className="space-y-4">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by title or sub-city"
+          className="pl-10"
+          aria-label="Search offers"
+        />
+      </div>
+
+      <div role="tablist" className="flex gap-2">
+        {FILTERS.map((f) => {
+          const active = filter === f.key;
+          return (
+            <button
+              key={f.key}
+              role="tab"
+              aria-selected={active}
+              onClick={() => setFilter(f.key)}
+              className={`rounded-full border px-4 py-1.5 text-sm transition-all duration-200 active:scale-95 ${
+                active ? 'border-primary bg-primary text-primary-foreground shadow-sm' : 'border-border bg-card hover:border-primary/50'
+              }`}
+            >
+              {f.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {visible.length === 0 ? (
+        <p className="rise py-8 text-center text-sm text-muted-foreground">
+          {offers.length === 0 ? 'No offers yet.' : 'No offers match your search.'}
+        </p>
+      ) : (
+        <ul className="space-y-3">
+          {visible.map((o, i) => (
+            <li key={o.id} className="rise" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
+              <Card className="flex items-center justify-between gap-3 p-4 hover:-translate-y-0.5">
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{o.title}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {o.subCity} · {new Date(o.postedAt).toLocaleDateString('en-GB')}
+                  </p>
+                </div>
+                <Badge variant={o.status === 'OPEN' ? 'success' : 'secondary'}>{o.status.toLowerCase()}</Badge>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

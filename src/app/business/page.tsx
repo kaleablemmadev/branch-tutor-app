@@ -4,6 +4,7 @@ import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { getAccount } from '@/lib/account';
 import { Card, CardContent } from '@/components/ui/card';
+import OffersList from './OffersList';
 import { Badge } from '@/components/ui/badge';
 
 type OfferRow = { id: string; title: string; status: string; subCity: string; postedAt: Date };
@@ -44,20 +45,7 @@ async function BusinessHome() {
 
       <section className="space-y-3">
         <h2 className="font-medium">Your offers</h2>
-        {offers.length === 0 ? <p className="text-sm text-muted-foreground">No offers yet.</p> : null}
-        <ul className="space-y-3">
-          {offers.map((o) => (
-            <li key={o.id}>
-              <Card className="flex items-center justify-between gap-3 p-4">
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{o.title}</p>
-                  <p className="text-xs text-muted-foreground">{o.subCity} · {new Date(o.postedAt).toLocaleDateString('en-GB')}</p>
-                </div>
-                <Badge variant={o.status === 'OPEN' ? 'success' : 'secondary'}>{o.status.toLowerCase()}</Badge>
-              </Card>
-            </li>
-          ))}
-        </ul>
+        <OffersList offers={offers.map((o) => ({ id: o.id, title: o.title, status: o.status, subCity: o.subCity, postedAt: new Date(o.postedAt).toISOString() }))} />
       </section>
     </main>
   );
