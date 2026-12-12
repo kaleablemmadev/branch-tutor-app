@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { redirect } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
+import { notifyAdmin } from '@/lib/telegram';
 
 // Checks the setup codes the bot made for each group or channel. When all are right,
 // the business is saved for admin approval, the same record the bot's own flow creates.
@@ -63,5 +64,6 @@ export async function verifyBusinessCodes(formData: FormData) {
     client.release();
   }
 
+  await notifyAdmin(`New business waiting for approval\n\nName: ${signup.businessName}\nOwner: @${signup.ownerUsername}\n\nReview it with /signups in the bot.`);
   redirect('/register/business');
 }
