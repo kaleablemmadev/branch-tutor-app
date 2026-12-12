@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MapPin, BookOpen, Layers, UserRound, Compass, Pencil, Clock, BellRing } from 'lucide-react';
+import { MapPin, BookOpen, Layers, UserRound, Compass, Pencil, Clock, BellRing, FileText } from 'lucide-react';
 import type { TutorProfile } from '@/lib/tutors';
 
 function Row({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: React.ReactNode }) {
@@ -43,6 +43,9 @@ export default function DetailsCard({ profile }: { profile: TutorProfile }) {
           </Button>
           <Button asChild variant="ghost" className="w-full">
             <Link href="/tutor/settings"><BellRing className="h-4 w-4" /> Alert settings</Link>
+          </Button>
+          <Button asChild variant="ghost" className="w-full">
+            <Link href="/tutor/documents"><FileText className="h-4 w-4" /> My documents</Link>
           </Button>
         </div>
       </CardContent>
