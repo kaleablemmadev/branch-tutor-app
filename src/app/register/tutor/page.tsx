@@ -1,13 +1,17 @@
+import { Suspense } from 'react';
+import { redirect } from 'next/navigation';
+import { getSession } from '@/lib/session';
 import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
 
-export default function TutorRegistration() {
+async function TutorForm() {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/register/tutor');
+
   return (
     <main className="mx-auto max-w-md space-y-6 p-6">
       <h1 className="text-xl font-semibold">Register as a tutor</h1>
-      <p className="text-sm text-gray-600">
-        Sign-in is not available yet, so you can preview this form but not submit it.
-      </p>
+      <p className="text-sm text-gray-600">You are signed in. Saving your registration is coming next.</p>
 
       <fieldset className="space-y-2">
         <legend className="font-medium">Which sub-city do you teach in?</legend>
@@ -35,5 +39,13 @@ export default function TutorRegistration() {
         Finish registration (coming soon)
       </button>
     </main>
+  );
+}
+
+export default function TutorRegistration() {
+  return (
+    <Suspense fallback={<p className="p-6 text-sm">Loading…</p>}>
+      <TutorForm />
+    </Suspense>
   );
 }
