@@ -155,7 +155,7 @@ export default function OfferForm({ sefers, error }: { sefers: Sefer[]; error?: 
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
         <Button asChild type="button" variant="outline"><Link href="/business"><ArrowLeft className="h-4 w-4" /> Back to dashboard</Link></Button>
-        <Button type="submit" size="lg" className="sm:min-w-48">Review and publish offer</Button>
+        <Button type="submit" size="lg" className="sm:min-w-48">Publish offer</Button>
       </div>
     </form>
   );
