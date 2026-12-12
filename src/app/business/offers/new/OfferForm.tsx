@@ -22,6 +22,7 @@ const ERROR_TEXT: Record<string, string> = {
   sessions: 'Choose 2, 3, 4 or 5 sessions per week.',
   salary: 'Enter a valid whole-number salary within the allowed range.',
   hours: 'Session length must be between 1 and 8 hours, in 15-minute steps.',
+  gender: 'Choose Male, Female, or No preference for this offer.',
 };
 
 export default function OfferForm({ sefers, error }: { sefers: Sefer[]; error?: string }) {
@@ -132,8 +133,9 @@ export default function OfferForm({ sefers, error }: { sefers: Sefer[]; error?: 
           </fieldset>
 
           <div className="space-y-2">
-            <Label htmlFor="preferredTutorGender">Preferred tutor gender</Label>
-            <select id="preferredTutorGender" name="preferredTutorGender" defaultValue="ANY" className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-ring/20">
+            <Label htmlFor="preferredTutorGender">Preferred tutor gender <span className="text-rose-600">*</span></Label>
+            <select id="preferredTutorGender" name="preferredTutorGender" required defaultValue="" className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-ring/20">
+              <option value="" disabled>Choose a preference</option>
               <option value="ANY">No preference</option>
               <option value="MALE">Male</option>
               <option value="FEMALE">Female</option>
