@@ -50,7 +50,13 @@ export type OpenOffer = {
   agencyName: string;
 };
 
-export type OfferFilters = { grades: string[]; areas: string[]; gender: 'MALE' | 'FEMALE' | null };
+export type OfferFilters = {
+  grades: string[];
+  areas: string[];
+  gender: 'MALE' | 'FEMALE' | null;
+  // The tutor's own gender. Offers asking for the other gender are never shown.
+  tutorGender: string | null;
+};
 
 // Mirrors the bot's /search query (bot/src/search.ts), so both show the same offers.
 // Offers from businesses that are waiting for approval, rejected or have left are hidden.
@@ -66,9 +72,15 @@ export async function searchOffers(f: OfferFilters, limit = 20): Promise<OpenOff
        AND (cardinality($1::text[]) = 0 OR t."gradeLevels" && $1::text[])
        AND (cardinality($2::text[]) = 0 OR t."subCity" = ANY($2::text[]))
        AND ($3::text IS NULL OR t."preferredTutorGender" IS NULL OR t."preferredTutorGender" = $3::text)
+       -- Never show a tutor an offer that asks for the other gender, whatever the filter says.
+       AND (
+         t."preferredTutorGender" IS NULL
+         OR t."preferredTutorGender" = 'ANY'
+         OR t."preferredTutorGender" = $5::text
+       )
      ORDER BY t."postedAt" DESC
      LIMIT $4`,
-    [f.grades, f.areas, f.gender, limit],
+    [f.grades, f.areas, f.gender, limit, f.tutorGender],
   );
   return rows;
 }

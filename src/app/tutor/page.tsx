@@ -21,7 +21,7 @@ async function TutorHome() {
   if (!profile) redirect('/register/tutor');
 
   // Newest open offers first. Search and filters run on the device.
-  const rows = await searchOffers({ grades: [], areas: [], gender: null }, 100);
+  const rows = await searchOffers({ grades: [], areas: [], gender: null, tutorGender: profile.gender }, 100);
   const offers: OfferCard[] = rows.map((o) => ({
     id: o.id,
     title: o.title,
