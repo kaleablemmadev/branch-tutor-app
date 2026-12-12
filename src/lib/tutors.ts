@@ -54,7 +54,7 @@ export type OfferFilters = { grades: string[]; areas: string[]; gender: 'MALE' |
 
 // Mirrors the bot's /search query (bot/src/search.ts), so both show the same offers.
 // Offers from businesses that are waiting for approval, rejected or have left are hidden.
-export async function searchOffers(f: OfferFilters): Promise<OpenOffer[]> {
+export async function searchOffers(f: OfferFilters, limit = 20): Promise<OpenOffer[]> {
   const { rows } = await pool.query<OpenOffer>(
     `SELECT t.id, t.title, t.subject, t.subjects, t."gradeLevels", t."subCity", t."locationDetail",
             t."sessionsPerWeek", t."salaryUnit", t."salaryAmountEtb", t."monthlySalaryEtb",
@@ -67,8 +67,8 @@ export async function searchOffers(f: OfferFilters): Promise<OpenOffer[]> {
        AND (cardinality($2::text[]) = 0 OR t."subCity" = ANY($2::text[]))
        AND ($3::text IS NULL OR t."preferredTutorGender" IS NULL OR t."preferredTutorGender" = $3::text)
      ORDER BY t."postedAt" DESC
-     LIMIT 20`,
-    [f.grades, f.areas, f.gender],
+     LIMIT $4`,
+    [f.grades, f.areas, f.gender, limit],
   );
   return rows;
 }
