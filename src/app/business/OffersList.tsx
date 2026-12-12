@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { useMemo, useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -70,15 +72,17 @@ export default function OffersList({ offers }: { offers: OfferItem[] }) {
         <ul className="space-y-3">
           {visible.map((o, i) => (
             <li key={o.id} className="rise" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
-              <Card className="flex items-center justify-between gap-3 p-4 hover:-translate-y-0.5">
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{o.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {o.subCity} · {new Date(o.postedAt).toLocaleDateString('en-GB')}
-                  </p>
-                </div>
-                <Badge variant={o.status === 'OPEN' ? 'success' : 'secondary'}>{o.status.toLowerCase()}</Badge>
-              </Card>
+              <Link href={`/business/offers/${o.id}`} className="block">
+                <Card className="flex items-center justify-between gap-3 p-4 transition hover:-translate-y-0.5">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{o.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {o.subCity} · {new Date(o.postedAt).toLocaleDateString('en-GB')} · Applicants →
+                    </p>
+                  </div>
+                  <Badge variant={o.status === 'OPEN' ? 'success' : 'secondary'}>{o.status.toLowerCase()}</Badge>
+                </Card>
+              </Link>
             </li>
           ))}
         </ul>

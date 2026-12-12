@@ -1,0 +1,73 @@
+import 'server-only';
+import { pool } from './db';
+
+export type ApplicantDoc = { kind: string; blobPath: string; mimeType: string | null };
+
+export type Applicant = {
+  tutorId: string;
+  name: string;
+  subCity: string | null;
+  seferName: string | null;
+  grades: string[];
+  gender: string | null;
+  phone: string | null;
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+  appliedAt: Date;
+  phoneRevealedAt: Date | null;
+  documents: ApplicantDoc[];
+};
+
+const SELECT = `
+  SELECT s."telegramId"::text AS "tutorId", COALESCE(s."firstName", 'Tutor') AS name,
+         s."subCity", sf.name AS "seferName", s.grades, s.gender, s."phoneNumber" AS phone,
+         a.status, a."appliedAt", a."phoneRevealedAt",
+         COALESCE((SELECT json_agg(json_build_object('kind', d.kind, 'blobPath', d."blobPath", 'mimeType', d."mimeType")
+                   ORDER BY d.kind)
+                   FROM "TutorDocument" d WHERE d."subscriberId" = s.id AND d."deletedAt" IS NULL), '[]') AS documents
+  FROM "OfferApplication" a
+  JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
+  JOIN "TutoringOffer" t ON t.id = a."offerId"
+  JOIN "Organization" o ON o.id = t."organizationId"
+  LEFT JOIN "Sefer" sf ON sf.id = s."seferId"`;
+
+// Applicants for one offer, only if the signed-in owner owns the offer's business.
+export async function listApplicants(offerId: string, ownerTelegramId: number): Promise<Applicant[]> {
+  const { rows } = await pool.query(
+    `${SELECT} WHERE a."offerId" = $1 AND o."telegramUserId" = $2 ORDER BY a."appliedAt" DESC`,
+    [offerId, ownerTelegramId],
+  );
+  return rows.map(toApplicant);
+}
+
+export async function getApplicant(offerId: string, tutorId: string, ownerTelegramId: number): Promise<Applicant | null> {
+  const { rows } = await pool.query(
+    `${SELECT} WHERE a."offerId" = $1 AND s."telegramId" = $2 AND o."telegramUserId" = $3`,
+    [offerId, Number(tutorId), ownerTelegramId],
+  );
+  return rows[0] ? toApplicant(rows[0]) : null;
+}
+
+// Phone numbers are shown only after both sides accepted.
+function toApplicant(r: Record<string, unknown>): Applicant {
+  const revealed = r.status === 'ACCEPTED' && r.phoneRevealedAt != null;
+  return {
+    tutorId: String(r.tutorId),
+    name: String(r.name),
+    subCity: (r.subCity as string | null) ?? null,
+    seferName: (r.seferName as string | null) ?? null,
+    grades: (r.grades as string[]) ?? [],
+    gender: (r.gender as string | null) ?? null,
+    phone: revealed ? ((r.phone as string | null) ?? null) : null,
+    status: r.status as Applicant['status'],
+    appliedAt: r.appliedAt as Date,
+    phoneRevealedAt: (r.phoneRevealedAt as Date | null) ?? null,
+    documents: (r.documents as ApplicantDoc[]) ?? [],
+  };
+}
+
+export const DOC_LABEL: Record<string, string> = {
+  TRANSCRIPT_9_12: 'Transcript (grades 9–12)',
+  MATRIC_8: '8th matric result',
+  MATRIC_12: '12th matric result',
+  PHOTO: 'Profile photo',
+};
