@@ -1,0 +1,67 @@
+'use server';
+
+import { randomUUID } from 'node:crypto';
+import { redirect } from 'next/navigation';
+import { pool } from '@/lib/db';
+import { getSession } from '@/lib/session';
+
+// Checks the setup codes the bot made for each group or channel. When all are right,
+// the business is saved for admin approval, the same record the bot's own flow creates.
+export async function verifyBusinessCodes(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/register/business');
+  const telegramId = Number(session.telegramId);
+
+  const { rows: chats } = await pool.query<{ kind: string; chatId: string | null; code: string | null; verified: boolean }>(
+    `SELECT kind, "chatId"::text AS "chatId", code, verified FROM "SignupChat" WHERE "telegramId" = $1`,
+    [telegramId],
+  );
+  if (chats.length === 0) redirect('/register/business');
+
+  const pending = chats.filter((c) => !c.verified);
+  for (const c of pending) {
+    if (!c.chatId || !c.code) redirect('/register/business/done?error=not_added');
+    const typed = String(formData.get(`code_${c.kind}`) ?? '').trim();
+    if (typed !== c.code) redirect('/register/business/done?error=wrong_code');
+  }
+
+  const { rows: signupRows } = await pool.query<{ businessName: string; telegramUsername: string; ownerUsername: string; destination: string }>(
+    `SELECT "businessName", "telegramUsername", "ownerUsername", destination FROM "BusinessSignup" WHERE "telegramId" = $1`,
+    [telegramId],
+  );
+  const signup = signupRows[0];
+  if (!signup) redirect('/register/business');
+
+  const group = chats.find((c) => c.kind === 'GROUP');
+  const channel = chats.find((c) => c.kind === 'CHANNEL');
+  const orgId = randomUUID();
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<{ auditRef: string }>(
+      `INSERT INTO "Organization"
+         (id, name, "telegramUsername", "telegramUserId", "ownerUsername", "paymentReference",
+          "groupChatId", "channelChatId", "postDestination", status)
+       VALUES ($1, $2, $3, $4, $5, NULL, $6, $7, $8, 'PENDING_APPROVAL')
+       RETURNING "auditRef"`,
+      [orgId, signup.businessName, signup.telegramUsername, telegramId, signup.ownerUsername,
+        group?.chatId ?? null, channel?.chatId ?? null, signup.destination],
+    );
+    await client.query(
+      `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
+       VALUES ($1, 'AGENCY', 'ACCOUNT_REGISTERED', 'ORGANIZATION', $2)`,
+      [rows[0].auditRef, orgId],
+    );
+    await client.query(`DELETE FROM "SignupChat" WHERE "telegramId" = $1`, [telegramId]);
+    await client.query(`DELETE FROM "BusinessSignup" WHERE "telegramId" = $1`, [telegramId]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  redirect('/register/business');
+}
