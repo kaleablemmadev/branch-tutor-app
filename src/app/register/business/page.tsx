@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/session';
 import { getAccount } from '@/lib/account';
@@ -39,7 +40,12 @@ async function BusinessRegistration({ error }: { error?: string }) {
           <CardContent className="p-5 text-sm text-muted-foreground">
             {pending
               ? 'An admin is reviewing your business. You can post offers once it is approved. We will message you on Telegram.'
-              : 'Your business is active. You can post offers from the bot.'}
+              : (
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <span>Your business is active. Post offers and manage applicants right here in the app.</span>
+                  <Button asChild size="lg" className="shrink-0"><Link href="/business/offers/new">Create an offer</Link></Button>
+                </div>
+              )}
           </CardContent>
         </Card>
       </main>
