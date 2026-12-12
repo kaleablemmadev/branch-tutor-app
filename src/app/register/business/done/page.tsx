@@ -34,7 +34,7 @@ async function Verify({ error }: { error?: string }) {
         <p className="text-sm font-medium text-primary">Business</p>
         <h1 className="text-3xl font-semibold tracking-tight">Confirm your chats</h1>
         <p className="text-muted-foreground">
-          Add @{BOT} to each chat as an admin, with permission to post. The bot creates a setup code for each one. Enter the codes here.
+          Add @{BOT} to each chat as an admin, with permission to post. The bot sends a setup code for each one privately to you in Telegram. Enter those codes here.
         </p>
         {error && ERRORS[error] ? <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{ERRORS[error]}</p> : null}
       </header>
