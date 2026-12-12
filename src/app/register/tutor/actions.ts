@@ -6,6 +6,7 @@ import { getSession } from '@/lib/session';
 import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
 import { getApprovedSefers } from '@/lib/sefers';
+import { parseSubjects, SALARY_VALUES } from '@/lib/tutor-rules';
 
 // Saves a tutor's area and grades to the same TelegramSubscriber table the bot uses.
 // Subjects, salary and gender stay optional, as in the bot: a missing subject means "any".
@@ -24,6 +25,15 @@ export async function saveTutor(formData: FormData) {
   const seferRaw = String(formData.get('seferId') ?? '');
   const seferId = (await getApprovedSefers()).find((s) => s.id === seferRaw && s.subCity === subCity)?.id ?? null;
 
+  // Optional answers, with the same limits as the bot.
+  const subjects = parseSubjects(String(formData.get('subjects') ?? ''));
+  if (subjects.error) redirect(`/register/tutor?error=${subjects.error}`);
+  const genderRaw = String(formData.get('gender') ?? '');
+  const gender = genderRaw === 'MALE' || genderRaw === 'FEMALE' ? genderRaw : null;
+  const salaryRaw = String(formData.get('minSalary') ?? 'any');
+  const minSalary = salaryRaw === 'any' ? null : Number(salaryRaw);
+  if (minSalary !== null && !SALARY_VALUES.includes(minSalary)) redirect('/register/tutor?error=salary');
+
   // A proposed sefer is saved as PENDING. It is attached to the tutor only after an admin approves it.
   const proposedName = String(formData.get('proposedSefer') ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
   if (proposedName && proposedName.length < 2) redirect('/register/tutor?error=sefer_name');
@@ -33,12 +43,13 @@ export async function saveTutor(formData: FormData) {
   try {
     await client.query('BEGIN');
     const { rows } = await client.query<{ auditRef: string; created: boolean }>(
-      `INSERT INTO "TelegramSubscriber" ("telegramId", "sourceChannel", "subCity", grades, "seferId")
-       VALUES ($1, 'app', $2, $3::text[], $4)
+      `INSERT INTO "TelegramSubscriber" ("telegramId", "sourceChannel", "subCity", grades, "seferId", subjects, gender, "minSalaryEtb")
+       VALUES ($1, 'app', $2, $3::text[], $4, $5::text[], $6, $7)
        ON CONFLICT ("telegramId") DO UPDATE
-         SET "subCity" = EXCLUDED."subCity", grades = EXCLUDED.grades, "seferId" = EXCLUDED."seferId"
+         SET "subCity" = EXCLUDED."subCity", grades = EXCLUDED.grades, "seferId" = EXCLUDED."seferId",
+             subjects = EXCLUDED.subjects, gender = EXCLUDED.gender, "minSalaryEtb" = EXCLUDED."minSalaryEtb"
        RETURNING "auditRef", (xmax = 0) AS created`,
-      [telegramId, subCity, grades, seferId],
+      [telegramId, subCity, grades, seferId, subjects.values, gender, minSalary],
     );
     if (rows[0]?.created) {
       await client.query(

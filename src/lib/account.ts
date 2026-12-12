@@ -2,7 +2,7 @@ import 'server-only';
 import { pool } from './db';
 
 // Looks up everything the bot knows about a Telegram account, using the same tables and rules as the bot's role check.
-export type TutorAccount = { subCity: string; grades: string[]; status: string; gender: string | null; seferId: string | null; pendingSefer: string | null };
+export type TutorAccount = { subCity: string; grades: string[]; status: string; gender: string | null; seferId: string | null; pendingSefer: string | null; subjects: string[]; minSalaryEtb: number | null };
 export type BusinessAccount = { name: string; status: string };
 export type Account = {
   tutor: TutorAccount | null;
@@ -15,7 +15,7 @@ export async function getAccount(telegramId: string): Promise<Account> {
 
   const [tutorRes, businessRes, parentRes] = await Promise.all([
     pool.query<TutorAccount>(
-      `SELECT ts."subCity", ts.grades, ts.status, ts.gender, ts."seferId",
+      `SELECT ts."subCity", ts.grades, ts.status, ts.gender, ts."seferId", ts.subjects, ts."minSalaryEtb"::float8 AS "minSalaryEtb",
               (SELECT p.name FROM "Sefer" p WHERE p."proposedByTelegramId" = ts."telegramId" AND p.status = 'PENDING'
                ORDER BY p."createdAt" DESC LIMIT 1) AS "pendingSefer"
        FROM "TelegramSubscriber" ts

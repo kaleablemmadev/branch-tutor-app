@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { MapPin, Sparkles, Clock, Compass } from 'lucide-react';
+import { MapPin, Sparkles, Clock, Compass, BookOpen, UserRound, Wallet } from 'lucide-react';
 
 type Sefer = { id: string; name: string; subCity: string };
 
@@ -13,7 +13,8 @@ type Props = {
   subCities: readonly string[];
   grades: readonly string[];
   sefers: Sefer[];
-  current: { subCity: string; grades: string[]; seferId: string | null; pendingSefer: string | null } | null;
+  current: { subCity: string; grades: string[]; seferId: string | null; pendingSefer: string | null; subjects: string[]; gender: string | null; minSalaryEtb: number | null } | null;
+  salaries: readonly number[];
 };
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
@@ -29,7 +30,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 }
 
 // Steps 1-3. Picking a sub-city narrows the sefer list to that sub-city only.
-export default function TutorFields({ subCities, grades, sefers, current }: Props) {
+export default function TutorFields({ subCities, grades, sefers, current, salaries }: Props) {
   const [subCity, setSubCity] = useState<string | null>(current?.subCity ?? null);
   const initialSefer = sefers.find((s) => s.id === current?.seferId && s.subCity === current?.subCity);
   const [seferId, setSeferId] = useState<string>(initialSefer?.id ?? '');
@@ -107,6 +108,46 @@ export default function TutorFields({ subCities, grades, sefers, current }: Prop
               <Label htmlFor="proposedSefer" className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" /> Sefer not listed?</Label>
               <Input id="proposedSefer" name="proposedSefer" maxLength={40} placeholder="Type its name" />
               <p className="text-xs text-muted-foreground">An admin approves it first. Choose your sub-city above.</p>
+            </div>
+          </CardContent>
+        </Card>
+      </Step>
+      <Step n={4} title="Subjects (optional)">
+        <Card>
+          <CardContent className="space-y-2 p-4">
+            <div className="flex items-center gap-2">
+              <BookOpen className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <Input name="subjects" defaultValue={current?.subjects.join(', ') ?? ''} placeholder="Mathematics, Physics" maxLength={600} />
+            </div>
+            <p className="text-xs text-muted-foreground">Separate with commas. Up to 12. Leave empty to get offers for any subject.</p>
+          </CardContent>
+        </Card>
+      </Step>
+
+      <Step n={5} title="Gender (optional)">
+        <div className="grid grid-cols-3 gap-2">
+          {[{ v: '', l: 'Not set' }, { v: 'MALE', l: 'Male' }, { v: 'FEMALE', l: 'Female' }].map((g) => (
+            <label key={g.v || 'none'} className="group cursor-pointer">
+              <input type="radio" name="gender" value={g.v} defaultChecked={(current?.gender ?? '') === g.v} className="peer sr-only" />
+              <span className="flex items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2 py-2.5 text-sm transition-all group-hover:border-primary/50 peer-checked:border-primary peer-checked:bg-accent peer-checked:text-accent-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+                <UserRound className="h-4 w-4 opacity-60" /> {g.l}
+              </span>
+            </label>
+          ))}
+        </div>
+      </Step>
+
+      <Step n={6} title="Lowest monthly salary (optional)">
+        <Card>
+          <CardContent className="space-y-2 p-4">
+            <div className="flex items-center gap-2">
+              <Wallet className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <select name="minSalary" defaultValue={current?.minSalaryEtb ?? 'any'} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
+                <option value="any">Any salary</option>
+                {salaries.map((v) => (
+                  <option key={v} value={v}>{v.toLocaleString()}+ ETB</option>
+                ))}
+              </select>
             </div>
           </CardContent>
         </Card>

@@ -8,11 +8,14 @@ import { getAccount } from '@/lib/account';
 import { getApprovedSefers } from '@/lib/sefers';
 import { Button } from '@/components/ui/button';
 import TutorFields from './TutorFields';
+import { SALARY_VALUES } from '@/lib/tutor-rules';
 
 const ERRORS: Record<string, string> = {
   area: 'Please choose your sub-city.',
   grades: 'Please choose at least one grade.',
   sefer_name: 'A proposed sefer needs at least 2 characters.',
+  subjects: 'Please enter up to 12 subjects, each 60 characters or fewer.',
+  salary: 'Please choose a salary from the list.',
   sefer_exists: 'A sefer with that name already exists. Choose it from the list above.',
 };
 
@@ -38,7 +41,8 @@ async function TutorForm({ error }: { error?: string }) {
           subCities={SUB_CITIES}
           grades={GRADES}
           sefers={sefers}
-          current={current ? { subCity: current.subCity, grades: current.grades, seferId: current.seferId, pendingSefer: current.pendingSefer } : null}
+          current={current ? { subCity: current.subCity, grades: current.grades, seferId: current.seferId, pendingSefer: current.pendingSefer, subjects: current.subjects ?? [], gender: current.gender, minSalaryEtb: current.minSalaryEtb ?? null } : null}
+          salaries={SALARY_VALUES}
         />
 
         <Button type="submit" size="lg" className="w-full">
