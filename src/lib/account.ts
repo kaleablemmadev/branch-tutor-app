@@ -2,7 +2,7 @@ import 'server-only';
 import { pool } from './db';
 
 // Looks up everything the bot knows about a Telegram account, using the same tables and rules as the bot's role check.
-export type TutorAccount = { subCity: string; grades: string[]; status: string; gender: string | null };
+export type TutorAccount = { subCity: string; grades: string[]; status: string; gender: string | null; seferId: string | null };
 export type BusinessAccount = { name: string; status: string };
 export type Account = {
   tutor: TutorAccount | null;
@@ -15,7 +15,7 @@ export async function getAccount(telegramId: string): Promise<Account> {
 
   const [tutorRes, businessRes, parentRes] = await Promise.all([
     pool.query<TutorAccount>(
-      `SELECT "subCity", grades, status, gender FROM "TelegramSubscriber"
+      `SELECT "subCity", grades, status, gender, "seferId" FROM "TelegramSubscriber"
        WHERE "telegramId" = $1 AND "subCity" IS NOT NULL LIMIT 1`,
       [id],
     ),

@@ -11,15 +11,19 @@ export type TutorProfile = {
   subjects: string[];
   status: string;
   pausedUntil: Date | null;
+  seferId: string | null;
+  seferName: string | null;
 };
 
 // Same lookup the bot uses to decide if someone is a registered tutor (subCity set).
 export async function getTutorProfile(telegramId: number): Promise<TutorProfile | null> {
   const { rows } = await pool.query<TutorProfile>(
-    `SELECT "telegramId"::text AS "telegramId", "firstName", "subCity", grades, gender,
-            "minSalaryEtb", subjects, status, "pausedUntil"
-     FROM "TelegramSubscriber"
-     WHERE "telegramId" = $1 AND "subCity" IS NOT NULL`,
+    `SELECT ts."telegramId"::text AS "telegramId", ts."firstName", ts."subCity", ts.grades, ts.gender,
+            ts."minSalaryEtb", ts.subjects, ts.status, ts."pausedUntil",
+            ts."seferId", s.name AS "seferName"
+     FROM "TelegramSubscriber" ts
+     LEFT JOIN "Sefer" s ON s.id = ts."seferId"
+     WHERE ts."telegramId" = $1 AND ts."subCity" IS NOT NULL`,
     [telegramId],
   );
   return rows[0] ?? null;

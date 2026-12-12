@@ -4,6 +4,7 @@ import { getSession } from '@/lib/session';
 import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
 import { saveTutor } from './actions';
+import { getApprovedSefers } from '@/lib/sefers';
 import { getAccount } from '@/lib/account';
 
 const ERRORS: Record<string, string> = {
@@ -15,6 +16,7 @@ async function TutorForm({ error }: { error?: string }) {
   const session = await getSession();
   if (!session) redirect('/signin?next=/register/tutor');
   const current = (await getAccount(session.telegramId)).tutor;
+  const sefers = await getApprovedSefers();
 
   return (
     <main className="mx-auto max-w-md space-y-6 p-6">
@@ -43,6 +45,21 @@ async function TutorForm({ error }: { error?: string }) {
               </label>
             ))}
           </div>
+        </fieldset>
+
+        <fieldset className="space-y-2">
+          <legend className="font-medium">Your sefer (optional)</legend>
+          <p className="text-xs text-gray-500">Used to order offers near you. It does not limit which offers you see.</p>
+          <select name="seferId" defaultValue={current?.seferId ?? ''} className="w-full rounded border px-3 py-2 text-sm">
+            <option value="">No sefer</option>
+            {[...new Set(sefers.map((s) => s.subCity))].map((city) => (
+              <optgroup key={city} label={city}>
+                {sefers.filter((s) => s.subCity === city).map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
         </fieldset>
 
         <button type="submit" className="w-full rounded-lg bg-black px-4 py-3 text-white">
