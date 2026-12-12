@@ -1,65 +1,68 @@
 import { Suspense } from 'react';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/session';
-import { getTutorProfile } from '@/lib/tutors';
+import { getTutorProfile, searchOffers } from '@/lib/tutors';
+import { GRADES } from '@/lib/curriculum';
+import { SUB_CITIES } from '@/lib/areas';
+import OfferSearch, { type OfferCard } from './search/OfferSearch';
+import DetailsCard from './DetailsCard';
 import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { MapPin, BookOpen, Layers, UserRound, BellRing, Compass, Pencil, Clock } from 'lucide-react';
 
-function Row({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex items-start gap-3 py-2.5">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground"><Icon className="h-4 w-4" /></span>
-      <div className="min-w-0 flex-1">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="font-medium">{value}</p>
-      </div>
-    </div>
-  );
+function pay(salaryUnit: string, salaryAmountEtb: number | null, monthly: number): string {
+  return salaryUnit === 'HOUR' && salaryAmountEtb
+    ? `${salaryAmountEtb.toLocaleString()} ETB / hour`
+    : `${monthly.toLocaleString()} ETB / month`;
 }
 
 async function TutorHome() {
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor');
-
   const profile = await getTutorProfile(Number(session.telegramId));
   if (!profile) redirect('/register/tutor');
 
-  const active = profile.status === 'ACTIVE';
-  const firstName = profile.firstName ?? 'there';
+  // Newest open offers first. Search and filters run on the device.
+  const rows = await searchOffers({ grades: [], areas: [], gender: null }, 100);
+  const offers: OfferCard[] = rows.map((o) => ({
+    id: o.id,
+    title: o.title,
+    gradeLevels: o.gradeLevels,
+    subCity: o.subCity,
+    locationDetail: o.locationDetail,
+    subjects: o.subjects,
+    subject: o.subject,
+    sessionsPerWeek: o.sessionsPerWeek,
+    payLabel: pay(o.salaryUnit, o.salaryAmountEtb, o.monthlySalaryEtb),
+    preferredTutorGender: o.preferredTutorGender,
+    requirements: o.requirements,
+    agencyName: o.agencyName,
+    postedAt: new Date(o.postedAt).toISOString(),
+  }));
 
   return (
-    <main className="space-y-6">
+    <main className="wide space-y-6">
       <header className="rise space-y-1">
         <p className="text-sm font-medium text-primary">Branch Tutor</p>
-        <h1 className="text-3xl font-semibold tracking-tight">Hi, {firstName}</h1>
-        <div className="flex flex-wrap gap-2 pt-1">
-          <Badge variant={active ? 'success' : 'warning'} className="gap-1">
-            <BellRing className="h-3 w-3" /> Alerts {active ? 'on' : profile.status.toLowerCase()}
-          </Badge>
-          {profile.pendingSefer ? <Badge variant="warning" className="gap-1"><Clock className="h-3 w-3" /> Sefer pending</Badge> : null}
-        </div>
+        <h1 className="text-3xl font-semibold tracking-tight">Open offers</h1>
       </header>
 
-      <Card className="rise" style={{ animationDelay: '80ms' }}>
-        <CardContent className="divide-y divide-border p-5">
-          <Row icon={MapPin} label="Sub-city" value={profile.subCity} />
-          <Row icon={Compass} label="Sefer" value={profile.seferName ?? 'Not set'} />
-          <Row icon={Layers} label="Grades" value={profile.grades.join(', ') || 'None'} />
-          <Row icon={BookOpen} label="Subjects" value={profile.subjects.join(', ') || 'Any'} />
-          <Row icon={UserRound} label="Gender" value={profile.gender ?? 'Not set'} />
-        </CardContent>
-      </Card>
+      <div className="grid gap-6 lg:grid-cols-[1fr_300px] lg:items-start">
+        <div className="min-w-0">
+          <OfferSearch offers={offers} grades={GRADES} areas={SUB_CITIES} />
+        </div>
 
-      <div className="rise grid gap-3" style={{ animationDelay: '160ms' }}>
-        <Button asChild size="lg" className="w-full">
-          <Link href="/tutor/search">Search open offers</Link>
-        </Button>
-        <Button asChild variant="outline" size="lg" className="w-full">
-          <Link href="/register/tutor"><Pencil className="h-4 w-4" /> Edit area, sefer or grades</Link>
-        </Button>
+        <aside className="space-y-4 lg:sticky lg:top-6">
+          <div className="lg:hidden">
+            <details className="group rounded-2xl border border-border bg-card p-4">
+              <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium">
+                My details <span className="text-xs text-muted-foreground transition-transform group-open:rotate-180">▾</span>
+              </summary>
+              <div className="mt-3"><DetailsCard profile={profile} /></div>
+            </details>
+          </div>
+          <div className="hidden lg:block">
+            <DetailsCard profile={profile} />
+          </div>
+        </aside>
       </div>
     </main>
   );
