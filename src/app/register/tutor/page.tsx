@@ -4,6 +4,7 @@ import { getSession } from '@/lib/session';
 import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
 import { saveTutor } from './actions';
+import { getAccount } from '@/lib/account';
 
 const ERRORS: Record<string, string> = {
   area: 'Please choose your sub-city.',
@@ -13,10 +14,12 @@ const ERRORS: Record<string, string> = {
 async function TutorForm({ error }: { error?: string }) {
   const session = await getSession();
   if (!session) redirect('/signin?next=/register/tutor');
+  const current = (await getAccount(session.telegramId)).tutor;
 
   return (
     <main className="mx-auto max-w-md space-y-6 p-6">
-      <h1 className="text-xl font-semibold">Register as a tutor</h1>
+      <h1 className="text-xl font-semibold">{current ? 'Your tutor details' : 'Register as a tutor'}</h1>
+      {current ? <p className="text-sm text-gray-600">You are already registered. Change anything below and save.</p> : null}
       {error && ERRORS[error] ? <p className="text-sm text-red-600">{ERRORS[error]}</p> : null}
 
       <form action={saveTutor} className="space-y-6">
@@ -25,7 +28,7 @@ async function TutorForm({ error }: { error?: string }) {
           <div className="grid grid-cols-2 gap-2">
             {SUB_CITIES.map((city) => (
               <label key={city} className="flex items-center gap-2 rounded border px-3 py-2 text-sm">
-                <input type="radio" name="subCity" value={city} required /> {city}
+                <input type="radio" name="subCity" value={city} required defaultChecked={current?.subCity === city} /> {city}
               </label>
             ))}
           </div>
@@ -36,7 +39,7 @@ async function TutorForm({ error }: { error?: string }) {
           <div className="grid grid-cols-3 gap-2">
             {GRADES.map((grade) => (
               <label key={grade} className="flex items-center gap-2 rounded border px-2 py-2 text-sm">
-                <input type="checkbox" name="grades" value={grade} /> {grade}
+                <input type="checkbox" name="grades" value={grade} defaultChecked={current?.grades.includes(grade)} /> {grade}
               </label>
             ))}
           </div>
