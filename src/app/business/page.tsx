@@ -1,20 +1,24 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { ArrowUpRight, BriefcaseBusiness, CheckCircle2, Clock3, Plus, Sparkles } from 'lucide-react';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { getAccount } from '@/lib/account';
 import { Card, CardContent } from '@/components/ui/card';
-import OffersList from './OffersList';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import OffersList from './OffersList';
 
 type OfferRow = { id: string; title: string; status: string; subCity: string; postedAt: Date };
 
-async function BusinessHome() {
+async function BusinessHome({ searchParams }: { searchParams: Promise<{ created?: string; location?: string; error?: string }> }) {
   const session = await getSession();
   if (!session) redirect('/signin?next=/business');
   const account = (await getAccount(session.telegramId)).business;
   if (!account) redirect('/register/business');
 
+  const { created, location, error } = await searchParams;
   const { rows: org } = await pool.query<{ id: string }>(
     `SELECT id FROM "Organization" WHERE "telegramUserId" = $1 AND status IN ('ACTIVE','TRIAL','PENDING_APPROVAL') LIMIT 1`,
     [Number(session.telegramId)],
@@ -28,33 +32,92 @@ async function BusinessHome() {
     : [];
 
   const approved = account.status === 'ACTIVE' || account.status === 'TRIAL';
+  const openCount = offers.filter((offer) => offer.status === 'OPEN').length;
+  const closedCount = offers.length - openCount;
 
   return (
-    <main className="space-y-6">
-      <header className="rise space-y-2">
-        <p className="text-sm font-medium text-primary">Business</p>
-        <h1 className="text-3xl font-semibold tracking-tight">{account.name}</h1>
-        <Badge variant={approved ? 'success' : 'warning'}>{approved ? 'Approved' : 'Waiting for approval'}</Badge>
+    <main className="wide space-y-8">
+      <header className="rise flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <p className="inline-flex items-center gap-2 text-sm font-semibold text-primary"><BriefcaseBusiness className="h-4 w-4" /> Business workspace</p>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{account.name}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={approved ? 'success' : 'warning'}>{approved ? (account.status === 'TRIAL' ? 'Trial account' : 'Approved business') : 'Waiting for approval'}</Badge>
+            <span className="text-xs text-muted-foreground">Your tutoring opportunities, all in one place</span>
+          </div>
+        </div>
+        {approved ? (
+          <Button asChild size="lg"><Link href="/business/offers/new"><Plus className="h-4 w-4" /> Create offer</Link></Button>
+        ) : null}
       </header>
 
-      {approved ? (
-        <Card><CardContent className="p-5 text-sm text-muted-foreground">Post new offers in the bot with /new for now. Creating offers here is the next step.</CardContent></Card>
-      ) : (
-        <Card><CardContent className="p-5 text-sm text-muted-foreground">You can post offers once an admin approves your business.</CardContent></Card>
-      )}
+      {created === '1' ? (
+        <div role="status" className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100">
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
+          <div><p className="font-semibold">Your offer has been published.</p><p className="mt-0.5 opacity-80">{location === 'pending' ? 'The location was also sent for admin review. Your offer is saved and can be used while it is reviewed.' : 'It is now saved and available to the matching-tutor alert workflow.'}</p></div>
+        </div>
+      ) : null}
+      {error === 'trial_limit' ? (
+        <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">You have reached the five-offer trial limit. Register your business to continue posting.</div>
+      ) : null}
+      {error === 'not_approved' ? (
+        <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">Your business must be approved before you can publish offers.</div>
+      ) : null}
 
-      <section className="space-y-3">
-        <h2 className="font-medium">Your offers</h2>
-        <OffersList offers={offers.map((o) => ({ id: o.id, title: o.title, status: o.status, subCity: o.subCity, postedAt: new Date(o.postedAt).toISOString() }))} />
+      <section className="relative isolate overflow-hidden rounded-[2rem] bg-[#0b513b] px-6 py-7 text-white shadow-[0_18px_50px_-24px_rgba(6,78,59,0.65)] sm:px-9 sm:py-9">
+        <div className="pointer-events-none absolute -right-12 -top-24 -z-10 h-72 w-72 rounded-full border border-white/10" />
+        <div className="pointer-events-none absolute -right-2 -top-14 -z-10 h-52 w-52 rounded-full border border-white/10" />
+        <div className="grid gap-7 lg:grid-cols-[1fr_auto] lg:items-end">
+          <div className="max-w-2xl space-y-3">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-emerald-50"><Sparkles className="h-3.5 w-3.5" /> Build brighter learning journeys</span>
+            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Find the right tutor for every opportunity.</h2>
+            <p className="max-w-xl text-sm leading-6 text-emerald-50/80 sm:text-base">Create clear tutoring offers, reach tutors whose preferences match, and keep track of every opportunity from one calm workspace.</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {approved ? <Button asChild size="lg" className="bg-white text-emerald-950 hover:bg-emerald-50"><Link href="/business/offers/new">Create an offer <ArrowUpRight className="h-4 w-4" /></Link></Button> : <span className="rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-emerald-50">Offer publishing unlocks after approval</span>}
+          </div>
+        </div>
+      </section>
+
+      <section className="grid gap-3 sm:grid-cols-3">
+        <Card><CardContent className="flex items-center justify-between p-5"><div><p className="text-sm text-muted-foreground">Total offers</p><p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{offers.length}</p></div><span className="grid h-11 w-11 place-items-center rounded-2xl bg-accent text-accent-foreground"><BriefcaseBusiness className="h-5 w-5" /></span></CardContent></Card>
+        <Card><CardContent className="flex items-center justify-between p-5"><div><p className="text-sm text-muted-foreground">Open offers</p><p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{openCount}</p></div><span className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"><CheckCircle2 className="h-5 w-5" /></span></CardContent></Card>
+        <Card><CardContent className="flex items-center justify-between p-5"><div><p className="text-sm text-muted-foreground">Closed offers</p><p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{closedCount}</p></div><span className="grid h-11 w-11 place-items-center rounded-2xl bg-secondary text-secondary-foreground"><Clock3 className="h-5 w-5" /></span></CardContent></Card>
+      </section>
+
+      {!approved ? (
+        <Card><CardContent className="flex items-start gap-3 p-5 text-sm text-muted-foreground"><Clock3 className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" /><p>You can explore your business workspace now. Offer publishing becomes available once an admin approves your business.</p></CardContent></Card>
+      ) : null}
+
+      <section className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="min-w-0 space-y-4">
+          <div className="flex items-end justify-between gap-3">
+            <div><h2 className="text-xl font-semibold tracking-tight">Your offers</h2><p className="mt-1 text-sm text-muted-foreground">The latest opportunities posted by your business.</p></div>
+            <span className="text-xs text-muted-foreground">{offers.length} shown</span>
+          </div>
+          <OffersList offers={offers.map((o) => ({ id: o.id, title: o.title, status: o.status, subCity: o.subCity, postedAt: new Date(o.postedAt).toISOString() }))} />
+        </div>
+        <aside className="space-y-3">
+          <Card><CardContent className="space-y-3 p-5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><Sparkles className="h-5 w-5" /></div>
+            <h3 className="font-semibold">A stronger offer gets noticed</h3>
+            <p className="text-sm leading-6 text-muted-foreground">Include the exact location, grades, subjects, weekly schedule and salary. Clear details help tutors decide if the opportunity fits.</p>
+          </CardContent></Card>
+          <Card><CardContent className="space-y-2 p-5">
+            <p className="text-sm font-semibold">Need help?</p>
+            <p className="text-sm leading-6 text-muted-foreground">Your Telegram bot remains connected to this workspace. Offers created here are stored in the same system.</p>
+            <a href="https://t.me/NextTutorBot" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">Open Telegram bot <ArrowUpRight className="h-3.5 w-3.5" /></a>
+          </CardContent></Card>
+        </aside>
       </section>
     </main>
   );
 }
 
-export default function BusinessPage() {
+export default function BusinessPage({ searchParams }: { searchParams: Promise<{ created?: string; location?: string; error?: string }> }) {
   return (
-    <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}>
-      <BusinessHome />
+    <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading your workspace…</p>}>
+      <BusinessHome searchParams={searchParams} />
     </Suspense>
   );
 }
