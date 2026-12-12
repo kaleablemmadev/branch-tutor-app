@@ -6,6 +6,9 @@ import { getAccount } from '@/lib/account';
 import { getApprovedSefers } from '@/lib/sefers';
 import OfferForm from './OfferForm';
 
+// This page reads session cookies and database data during the request.
+export const instant = false;
+
 export default async function NewOfferPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const session = await getSession();
   if (!session) redirect('/signin?next=/business/offers/new');
