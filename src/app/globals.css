@@ -1,61 +1,26 @@
 @import "tailwindcss";
 
-/* Branch Tutor — fresh emerald, warm paper and a quiet academic feel. */
+/* Branch Tutor design: a light, minimal canvas with emerald-to-teal energy.
+   Motion is gentle and turns off for people who prefer reduced motion. */
 :root {
   color-scheme: light;
-  --background: #f5f8f5;
-  --foreground: #142c23;
-  --card: #ffffff;
-  --card-foreground: #142c23;
-  --primary: #087f5b;
-  --primary-foreground: #f4fff9;
-  --secondary: #eaf3ed;
-  --secondary-foreground: #245542;
-  --muted-foreground: #718078;
-  --accent: #dff4e7;
-  --accent-foreground: #075c42;
-  --border: #dce8df;
-  --input: #cbd9cf;
-  --ring: #34a779;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --background: #101d18;
-    --foreground: #e6f2eb;
-    --card: #172820;
-    --card-foreground: #e6f2eb;
-    --primary: #54c795;
-    --primary-foreground: #08291d;
-    --secondary: #20372b;
-    --secondary-foreground: #d4ecde;
-    --muted-foreground: #a0b5a8;
-    --accent: #1d4936;
-    --accent-foreground: #b8f0d0;
-    --border: #2b4436;
-    --input: #40594a;
-    --ring: #54c795;
-  }
-}
-
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --background: #101d18;
-  --foreground: #e6f2eb;
-  --card: #172820;
-  --card-foreground: #e6f2eb;
-  --primary: #54c795;
-  --primary-foreground: #08291d;
-  --secondary: #20372b;
-  --secondary-foreground: #d4ecde;
-  --muted-foreground: #a0b5a8;
-  --accent: #1d4936;
-  --accent-foreground: #b8f0d0;
-  --border: #2b4436;
-  --input: #40594a;
-  --ring: #54c795;
+  --background: #f4faf7;
+  --foreground: #0d2a20;
+  --card: rgba(255, 255, 255, 0.82);
+  --card-foreground: #0d2a20;
+  --primary: #059669;
+  --primary-strong: #047857;
+  --primary-foreground: #ffffff;
+  --secondary: #e9f5ef;
+  --secondary-foreground: #14532d;
+  --muted-foreground: #5b7467;
+  --accent: #d7f5e6;
+  --accent-foreground: #065f46;
+  --border: #d5e7dd;
+  --input: #bfd6c8;
+  --ring: #10b981;
+  --glow: rgba(16, 185, 129, 0.28);
+  --gradient: linear-gradient(120deg, #059669 0%, #0d9488 55%, #0891b2 100%);
 }
 
 @theme inline {
@@ -75,31 +40,67 @@
   --color-ring: var(--ring);
 }
 
-html { background: var(--background); }
 body {
-  min-height: 100vh;
-  background:
-    radial-gradient(ellipse at 8% 0%, color-mix(in srgb, var(--primary) 7%, transparent), transparent 34rem),
-    var(--background);
   color: var(--foreground);
-  font-feature-settings: "ss01" on, "cv11" on;
+  background: var(--background);
+  min-height: 100dvh;
+  position: relative;
+  overflow-x: hidden;
 }
 
-::selection { background: #b7e8ce; color: #073d2b; }
-:focus-visible { outline-color: var(--ring); }
+/* Slow, drifting colour blobs behind everything. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  width: 60vmax;
+  height: 60vmax;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.55;
+  pointer-events: none;
+}
+body::before {
+  top: -20vmax;
+  right: -18vmax;
+  background: radial-gradient(circle, #6ee7b7 0%, transparent 65%);
+  animation: drift-a 22s ease-in-out infinite alternate;
+}
+body::after {
+  bottom: -24vmax;
+  left: -20vmax;
+  background: radial-gradient(circle, #67e8f9 0%, transparent 65%);
+  animation: drift-b 26s ease-in-out infinite alternate;
+}
+
+@keyframes drift-a {
+  to { transform: translate(-6vmax, 4vmax) scale(1.08); }
+}
+@keyframes drift-b {
+  to { transform: translate(5vmax, -3vmax) scale(1.05); }
+}
 
 @keyframes rise {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.rise { animation: rise 0.45s ease-out both; }
+.rise { animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
 @keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 35%, transparent); }
-  100% { box-shadow: 0 0 0 16px transparent; }
+  0% { box-shadow: 0 0 0 0 var(--glow); }
+  100% { box-shadow: 0 0 0 18px transparent; }
 }
-.pulse-ring { animation: pulse-ring 1.6s ease-out infinite; }
+.pulse-ring { animation: pulse-ring 1.8s ease-out infinite; }
+
+/* Gradient shimmer used on primary actions while they are hovered. */
+.shimmer {
+  background-size: 200% 100%;
+  transition: background-position 0.6s ease, transform 0.2s ease, box-shadow 0.3s ease;
+}
+.shimmer:hover { background-position: 100% 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  body::before, body::after, .rise, .pulse-ring { animation: none; }
+  .shimmer, .shimmer:hover { transition: none; }
 }

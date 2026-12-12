@@ -1,8 +1,15 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 
+// Soft glass card: light, a faint emerald edge, and a lift on hover.
 export const Card = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn('rounded-2xl border border-border bg-card text-card-foreground shadow-sm transition-shadow hover:shadow-md', className)} {...props} />
+  <div
+    className={cn(
+      'rounded-2xl border border-white/70 bg-card text-card-foreground shadow-[0_1px_2px_rgba(5,150,105,0.06),0_8px_24px_-12px_rgba(5,150,105,0.18)] backdrop-blur-md transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-[0_2px_4px_rgba(5,150,105,0.08),0_16px_36px_-14px_rgba(5,150,105,0.28)]',
+      className,
+    )}
+    {...props}
+  />
 );
 
 export const CardHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
