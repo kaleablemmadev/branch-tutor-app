@@ -1,56 +1,61 @@
 @import "tailwindcss";
 
+/* Branch Tutor — fresh emerald, warm paper and a quiet academic feel. */
 :root {
-  --background: #fafaf9;
-  --foreground: #1c1917;
+  color-scheme: light;
+  --background: #f5f8f5;
+  --foreground: #142c23;
   --card: #ffffff;
-  --card-foreground: #1c1917;
-  --primary: #4f46e5;
-  --primary-foreground: #ffffff;
-  --secondary: #f5f5f4;
-  --secondary-foreground: #292524;
-  --muted-foreground: #78716c;
-  --accent: #eef2ff;
-  --accent-foreground: #3730a3;
-  --border: #e7e5e4;
-  --input: #d6d3d1;
-  --ring: #6366f1;
+  --card-foreground: #142c23;
+  --primary: #087f5b;
+  --primary-foreground: #f4fff9;
+  --secondary: #eaf3ed;
+  --secondary-foreground: #245542;
+  --muted-foreground: #718078;
+  --accent: #dff4e7;
+  --accent-foreground: #075c42;
+  --border: #dce8df;
+  --input: #cbd9cf;
+  --ring: #34a779;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --background: #1a1714;
-    --foreground: #ece8e3;
-    --card: #232019;
-    --card-foreground: #ece8e3;
-    --primary: #a5b4fc;
-    --primary-foreground: #1e1b4b;
-    --secondary: #2c2823;
-    --secondary-foreground: #ece8e3;
-    --muted-foreground: #a39b92;
-    --accent: #2a2745;
-    --accent-foreground: #c7d2fe;
-    --border: #36322c;
-    --input: #4a443d;
-    --ring: #a5b4fc;
+    color-scheme: dark;
+    --background: #101d18;
+    --foreground: #e6f2eb;
+    --card: #172820;
+    --card-foreground: #e6f2eb;
+    --primary: #54c795;
+    --primary-foreground: #08291d;
+    --secondary: #20372b;
+    --secondary-foreground: #d4ecde;
+    --muted-foreground: #a0b5a8;
+    --accent: #1d4936;
+    --accent-foreground: #b8f0d0;
+    --border: #2b4436;
+    --input: #40594a;
+    --ring: #54c795;
   }
 }
 
+:root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] {
-  --background: #1a1714;
-  --foreground: #ece8e3;
-  --card: #232019;
-  --card-foreground: #ece8e3;
-  --primary: #a5b4fc;
-  --primary-foreground: #1e1b4b;
-  --secondary: #2c2823;
-  --secondary-foreground: #ece8e3;
-  --muted-foreground: #a39b92;
-  --accent: #2a2745;
-  --accent-foreground: #c7d2fe;
-  --border: #36322c;
-  --input: #4a443d;
-  --ring: #a5b4fc;
+  color-scheme: dark;
+  --background: #101d18;
+  --foreground: #e6f2eb;
+  --card: #172820;
+  --card-foreground: #e6f2eb;
+  --primary: #54c795;
+  --primary-foreground: #08291d;
+  --secondary: #20372b;
+  --secondary-foreground: #d4ecde;
+  --muted-foreground: #a0b5a8;
+  --accent: #1d4936;
+  --accent-foreground: #b8f0d0;
+  --border: #2b4436;
+  --input: #40594a;
+  --ring: #54c795;
 }
 
 @theme inline {
@@ -70,10 +75,18 @@
   --color-ring: var(--ring);
 }
 
+html { background: var(--background); }
 body {
-  background: var(--background);
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 8% 0%, color-mix(in srgb, var(--primary) 7%, transparent), transparent 34rem),
+    var(--background);
   color: var(--foreground);
+  font-feature-settings: "ss01" on, "cv11" on;
 }
+
+::selection { background: #b7e8ce; color: #073d2b; }
+:focus-visible { outline-color: var(--ring); }
 
 @keyframes rise {
   from { opacity: 0; transform: translateY(8px); }
@@ -82,7 +95,11 @@ body {
 .rise { animation: rise 0.45s ease-out both; }
 
 @keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent); }
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 35%, transparent); }
   100% { box-shadow: 0 0 0 16px transparent; }
 }
 .pulse-ring { animation: pulse-ring 1.6s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
