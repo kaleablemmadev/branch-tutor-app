@@ -11,7 +11,8 @@ export async function POST() {
      VALUES ($1, now() + make_interval(mins => $2::int))`,
     [hashLoginToken(token), LOGIN_TOKEN_MINUTES],
   );
-  const bot = process.env.BOT_USERNAME ?? 'NextTutorBot';
+  // Accept "@name" or "name", with stray spaces. Telegram links need the bare username.
+  const bot = (process.env.BOT_USERNAME ?? 'NextTutorBot').trim().replace(/^@/, '');
   return NextResponse.json({
     token,
     telegramUrl: `https://t.me/${bot}?start=login_${token}`,
