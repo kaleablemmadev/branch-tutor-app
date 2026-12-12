@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Send } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 
 export default function TutorDone({ searchParams }: { searchParams: Promise<{ sefer?: string }> }) {
@@ -15,6 +16,7 @@ export default function TutorDone({ searchParams }: { searchParams: Promise<{ se
 async function DoneContent({ searchParams }: { searchParams: Promise<{ sefer?: string }> }) {
   const { sefer } = await searchParams;
   const pending = sefer === 'pending';
+  const bot = process.env.BOT_USERNAME?.replace(/^@/, '') || 'NextTutorBot';
   return (
     <main className="rise space-y-6 pt-10 text-center">
       <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-100 dark:bg-emerald-900/40">
@@ -30,7 +32,10 @@ async function DoneContent({ searchParams }: { searchParams: Promise<{ sefer?: s
           </CardContent>
         </Card>
       ) : null}
-      <Button asChild size="lg" className="w-full"><Link href="/tutor">Go to my dashboard</Link></Button>
+      <Button asChild size="lg" className="w-full">
+        <a href={`https://t.me/${bot}?start=menu`} target="_blank" rel="noopener noreferrer"><Send className="h-4 w-4" /> Open the bot for alerts</a>
+      </Button>
+      <Button asChild variant="outline" size="lg" className="w-full"><Link href="/tutor">Go to my dashboard</Link></Button>
     </main>
   );
 }
