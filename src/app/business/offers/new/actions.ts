@@ -77,8 +77,11 @@ export async function createOffer(formData: FormData) {
     redirect('/business/offers/new?error=hours');
   }
 
-  const genderRaw = String(formData.get('preferredTutorGender') ?? 'ANY');
-  const preferredTutorGender = genderRaw === 'MALE' || genderRaw === 'FEMALE' ? genderRaw : null;
+  const genderRaw = String(formData.get('preferredTutorGender') ?? '');
+  if (genderRaw !== 'ANY' && genderRaw !== 'MALE' && genderRaw !== 'FEMALE') {
+    redirect('/business/offers/new?error=gender');
+  }
+  const preferredTutorGender = genderRaw;
   const requirements = String(formData.get('requirements') ?? '').trim().slice(0, 200) || null;
 
   const monthlySalaryEtb = salaryUnit === 'MONTH'
