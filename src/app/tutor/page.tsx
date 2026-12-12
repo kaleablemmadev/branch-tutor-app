@@ -6,6 +6,7 @@ import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
 import OfferSearch, { type OfferCard } from './search/OfferSearch';
 import DetailsCard from './DetailsCard';
+import NotificationBar from '@/components/NotificationBar';
 import { Card, CardContent } from '@/components/ui/card';
 import { pool } from '@/lib/db';
 
@@ -51,6 +52,7 @@ async function TutorHome() {
       <header className="rise space-y-1">
         <p className="text-sm font-medium text-primary">Branch Tutor</p>
         <h1 className="text-3xl font-semibold tracking-tight">Open offers</h1>
+        <NotificationBar />
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_300px] lg:items-start">
