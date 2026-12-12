@@ -25,6 +25,11 @@ export async function saveTutor(formData: FormData) {
   const seferRaw = String(formData.get('seferId') ?? '');
   const seferId = (await getApprovedSefers()).find((s) => s.id === seferRaw && s.subCity === subCity)?.id ?? null;
 
+  // Phone number: shared only after an application is accepted by both sides.
+  const phoneRaw = String(formData.get('phoneNumber') ?? '').trim();
+  const phone = phoneRaw === '' ? null : phoneRaw.replace(/\s+/g, '');
+  if (phone !== null && !/^\+?[0-9]{9,15}$/.test(phone)) redirect('/register/tutor?error=phone');
+
   // Optional answers, with the same limits as the bot.
   const subjects = parseSubjects(String(formData.get('subjects') ?? ''));
   if (subjects.error) redirect(`/register/tutor?error=${subjects.error}`);
@@ -43,13 +48,13 @@ export async function saveTutor(formData: FormData) {
   try {
     await client.query('BEGIN');
     const { rows } = await client.query<{ auditRef: string; created: boolean }>(
-      `INSERT INTO "TelegramSubscriber" ("telegramId", "sourceChannel", "subCity", grades, "seferId", subjects, gender, "minSalaryEtb")
-       VALUES ($1, 'app', $2, $3::text[], $4, $5::text[], $6, $7)
+      `INSERT INTO "TelegramSubscriber" ("telegramId", "sourceChannel", "subCity", grades, "seferId", subjects, gender, "minSalaryEtb", "phoneNumber")
+       VALUES ($1, 'app', $2, $3::text[], $4, $5::text[], $6, $7, $8)
        ON CONFLICT ("telegramId") DO UPDATE
          SET "subCity" = EXCLUDED."subCity", grades = EXCLUDED.grades, "seferId" = EXCLUDED."seferId",
-             subjects = EXCLUDED.subjects, gender = EXCLUDED.gender, "minSalaryEtb" = EXCLUDED."minSalaryEtb"
+             subjects = EXCLUDED.subjects, gender = EXCLUDED.gender, "minSalaryEtb" = EXCLUDED."minSalaryEtb", "phoneNumber" = EXCLUDED."phoneNumber"
        RETURNING "auditRef", (xmax = 0) AS created`,
-      [telegramId, subCity, grades, seferId, subjects.values, gender, minSalary],
+      [telegramId, subCity, grades, seferId, subjects.values, gender, minSalary, phone],
     );
     if (rows[0]?.created) {
       await client.query(

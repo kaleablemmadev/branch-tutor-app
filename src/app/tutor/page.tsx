@@ -7,6 +7,7 @@ import { SUB_CITIES } from '@/lib/areas';
 import OfferSearch, { type OfferCard } from './search/OfferSearch';
 import DetailsCard from './DetailsCard';
 import { Card, CardContent } from '@/components/ui/card';
+import { pool } from '@/lib/db';
 
 function pay(salaryUnit: string, salaryAmountEtb: number | null, monthly: number): string {
   return salaryUnit === 'HOUR' && salaryAmountEtb
@@ -19,6 +20,13 @@ async function TutorHome() {
   if (!session) redirect('/signin?next=/tutor');
   const profile = await getTutorProfile(Number(session.telegramId));
   if (!profile) redirect('/register/tutor');
+
+  const { rows: appliedRows } = await pool.query<{ offerId: string }>(
+    `SELECT a."offerId" FROM "Application" a JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
+     WHERE s."telegramId" = $1`,
+    [Number(session.telegramId)],
+  );
+  const appliedIds = appliedRows.map((r) => r.offerId);
 
   // Newest open offers first. Search and filters run on the device.
   const rows = await searchOffers({ grades: [], areas: [], gender: null, tutorGender: profile.gender }, 100);
@@ -47,7 +55,7 @@ async function TutorHome() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_300px] lg:items-start">
         <div className="min-w-0">
-          <OfferSearch offers={offers} grades={GRADES} areas={SUB_CITIES} />
+          <OfferSearch offers={offers} grades={GRADES} areas={SUB_CITIES} appliedIds={appliedIds} hasPhone={Boolean(profile.phoneNumber)} />
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-6">

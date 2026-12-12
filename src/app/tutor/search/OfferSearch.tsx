@@ -22,7 +22,52 @@ export type OfferCard = {
   postedAt: string;
 };
 
-type Props = { offers: OfferCard[]; grades: readonly string[]; areas: readonly string[] };
+type Props = {
+  offers: OfferCard[];
+  grades: readonly string[];
+  areas: readonly string[];
+  appliedIds: string[];
+  hasPhone: boolean;
+};
+
+function ApplyButton({ offerId, initiallyApplied, hasPhone }: { offerId: string; initiallyApplied: boolean; hasPhone: boolean }) {
+  const [applied, setApplied] = useState(initiallyApplied);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function apply() {
+    setBusy(true);
+    setError(null);
+    const res = await fetch('/api/applications', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ offerId }),
+    });
+    setBusy(false);
+    if (res.ok) { setApplied(true); return; }
+    setError('This offer is no longer open to you.');
+  }
+
+  if (applied) {
+    return <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700">✓ Applied</span>;
+  }
+  if (!hasPhone) {
+    return <a href="/register/tutor" className="text-xs font-medium text-primary underline-offset-4 hover:underline">Add your phone number to apply</a>;
+  }
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <button
+        type="button"
+        onClick={apply}
+        disabled={busy}
+        className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-md shadow-emerald-600/20 transition-all duration-200 hover:-translate-y-px hover:shadow-lg active:scale-[0.97] disabled:opacity-60"
+      >
+        {busy ? 'Applying…' : 'Apply'}
+      </button>
+      {error ? <span className="text-xs text-red-600">{error}</span> : null}
+    </div>
+  );
+}
 
 const GENDERS = [
   { key: '', label: 'Any' },
@@ -51,7 +96,7 @@ function toggle<T>(list: T[], value: T): T[] {
 
 // Filters run on the device, so every change is instant. The rules match the bot's /search:
 // grades overlap, sub-city is one of the chosen, and gender matches the offer or accepts any.
-export default function OfferSearch({ offers, grades, areas }: Props) {
+export default function OfferSearch({ offers, grades, areas, appliedIds, hasPhone }: Props) {
   const [query, setQuery] = useState('');
   const [grade, setGrade] = useState<string[]>([]);
   const [area, setArea] = useState<string[]>([]);
@@ -154,7 +199,10 @@ export default function OfferSearch({ offers, grades, areas }: Props) {
                   {o.subCity}{o.locationDetail ? ` · ${o.locationDetail}` : ''} · {o.subjects.join(', ') || o.subject || 'Subject not specified'}
                 </p>
                 {o.requirements ? <p className="text-sm">{o.requirements}</p> : null}
-                <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="h-3 w-3" /> {o.agencyName}</p>
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="h-3 w-3" /> {o.agencyName}</p>
+                  <ApplyButton offerId={o.id} initiallyApplied={appliedIds.includes(o.id)} hasPhone={hasPhone} />
+                </div>
               </Card>
             </li>
           ))}

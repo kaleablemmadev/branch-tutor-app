@@ -13,7 +13,7 @@ type Props = {
   subCities: readonly string[];
   grades: readonly string[];
   sefers: Sefer[];
-  current: { subCity: string; grades: string[]; seferId: string | null; pendingSefer: string | null; subjects: string[]; gender: string | null; minSalaryEtb: number | null } | null;
+  current: { subCity: string; grades: string[]; seferId: string | null; pendingSefer: string | null; subjects: string[]; gender: string | null; minSalaryEtb: number | null; phoneNumber: string | null } | null;
   salaries: readonly number[];
 };
 
@@ -135,6 +135,15 @@ export default function TutorFields({ subCities, grades, sefers, current, salari
             </label>
           ))}
         </div>
+      </Step>
+
+      <Step n={7} title="Your phone number">
+        <Card>
+          <CardContent className="space-y-2 p-4">
+            <Input name="phoneNumber" inputMode="tel" defaultValue={current?.phoneNumber ?? ''} placeholder="0911 234 567" />
+            <p className="text-xs text-muted-foreground">Needed to apply. It is shared with a business only after it accepts your application.</p>
+          </CardContent>
+        </Card>
       </Step>
 
       <Step n={6} title="Lowest monthly salary (optional)">
