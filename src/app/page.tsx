@@ -1,71 +1,37 @@
-import { Suspense } from 'react';
 import Link from 'next/link';
-import { getSession } from '@/lib/session';
-import { getAccount } from '@/lib/account';
+import { Card } from '@/components/ui/card';
+import { GraduationCap, Briefcase, Users, ChevronRight } from 'lucide-react';
 
-async function Dashboard() {
-  const session = await getSession();
-
-  if (!session) {
-    return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
-        <h1 className="text-2xl font-semibold">Branch Tutor</h1>
-        <p className="text-sm text-gray-600">Who are you?</p>
-        <Link className="rounded-lg bg-black px-4 py-3 text-center text-white" href="/register/tutor">I am a tutor</Link>
-        <Link className="rounded-lg border px-4 py-3 text-center" href="/register/business">I am a tutoring business</Link>
-        <Link className="rounded-lg border px-4 py-3 text-center" href="/register/parent">I am a parent</Link>
-        <Link className="text-center text-sm underline" href="/signin">Already registered? Sign in</Link>
-      </main>
-    );
-  }
-
-  const account = await getAccount(session.telegramId);
-  const nothing = !account.tutor && !account.business && !account.isParent;
-
-  return (
-    <main className="mx-auto max-w-md space-y-5 p-6">
-      <h1 className="text-2xl font-semibold">Branch Tutor</h1>
-
-      {account.tutor ? (
-        <section className="space-y-2 rounded-lg border p-4">
-          <h2 className="font-medium">Tutor</h2>
-          <p className="text-sm">Sub-city: {account.tutor.subCity}</p>
-          <p className="text-sm">Grades: {account.tutor.grades.length ? account.tutor.grades.join(', ') : 'none yet'}</p>
-          <p className="text-sm text-gray-600">Status: {account.tutor.status}</p>
-          <Link className="text-sm underline" href="/register/tutor">Change my area or grades</Link>
-        </section>
-      ) : (
-        <Link className="rounded-lg bg-black px-4 py-3 text-center text-white" href="/register/tutor">Register as a tutor</Link>
-      )}
-
-      {account.business ? (
-        <section className="space-y-2 rounded-lg border p-4">
-          <h2 className="font-medium">Business</h2>
-          <p className="text-sm">{account.business.name}</p>
-          <p className="text-sm text-gray-600">Status: {account.business.status === 'PENDING_APPROVAL' ? 'waiting for approval' : account.business.status.toLowerCase()}</p>
-        </section>
-      ) : null}
-
-      {account.isParent ? (
-        <section className="rounded-lg border p-4">
-          <h2 className="font-medium">Parent</h2>
-          <p className="text-sm text-gray-600">You have a parent account. Requests are coming soon in the app.</p>
-        </section>
-      ) : null}
-
-      {nothing ? <p className="text-sm text-gray-600">No account found for this Telegram user yet.</p> : null}
-
-      <form action="/api/auth/logout" method="post">
-        <button type="submit" className="text-sm underline">Sign out</button>
-      </form>
-    </main>
-  );
-}
+const roles = [
+  { href: '/register/tutor', label: 'I am a tutor', hint: 'Get matching offers on Telegram', icon: GraduationCap },
+  { href: '/register/business', label: 'I run a business', hint: 'Post tutoring offers', icon: Briefcase },
+  { href: '/register/parent', label: 'I am a parent', hint: 'Request a tutor for your child', icon: Users },
+];
 
 export default function Home() {
   return (
-    <Suspense fallback={<p className="p-6 text-sm">Loading…</p>}>
-      <Dashboard />
-    </Suspense>
+    <main className="space-y-8">
+      <header className="rise space-y-2">
+        <p className="text-sm font-medium text-primary">Branch Tutor</p>
+        <h1 className="text-3xl font-semibold tracking-tight">Who are you?</h1>
+        <p className="text-muted-foreground">Pick one to get started. It takes about a minute.</p>
+      </header>
+      <div className="space-y-3">
+        {roles.map((r, i) => (
+          <Link key={r.href} href={r.href} className="rise block" style={{ animationDelay: `${i * 80}ms` }}>
+            <Card className="flex items-center gap-4 p-5 hover:-translate-y-0.5 hover:border-primary/40">
+              <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent text-accent-foreground">
+                <r.icon className="h-5 w-5" />
+              </span>
+              <span className="flex-1">
+                <span className="block font-medium">{r.label}</span>
+                <span className="block text-sm text-muted-foreground">{r.hint}</span>
+              </span>
+              <ChevronRight className="h-5 w-5 text-muted-foreground" />
+            </Card>
+          </Link>
+        ))}
+      </div>
+    </main>
   );
 }

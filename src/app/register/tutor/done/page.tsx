@@ -1,13 +1,36 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
+import { CheckCircle2, Clock } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 
-export default function TutorDone() {
+export default function TutorDone({ searchParams }: { searchParams: Promise<{ sefer?: string }> }) {
   return (
-    <main className="mx-auto max-w-md space-y-3 p-6">
-      <h1 className="text-xl font-semibold">You are registered</h1>
-      <p className="text-sm text-gray-600">
-        Matching offers will reach you on Telegram. You can change your area and grades any time in the bot.
-      </p>
-      <Link className="inline-block rounded-lg bg-black px-4 py-3 text-white" href="/tutor">Go to my dashboard</Link>
+    <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}>
+      <DoneContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function DoneContent({ searchParams }: { searchParams: Promise<{ sefer?: string }> }) {
+  const { sefer } = await searchParams;
+  const pending = sefer === 'pending';
+  return (
+    <main className="rise space-y-6 pt-10 text-center">
+      <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-100 dark:bg-emerald-900/40">
+        <CheckCircle2 className="h-9 w-9 text-emerald-600 dark:text-emerald-300" />
+      </div>
+      <h1 className="text-3xl font-semibold tracking-tight">You are registered</h1>
+      <p className="text-muted-foreground">Matching offers will reach you on Telegram.</p>
+      {pending ? (
+        <Card>
+          <CardContent className="flex items-center gap-3 p-4 text-left text-sm">
+            <Clock className="h-5 w-5 shrink-0 text-amber-500" />
+            Your proposed sefer is waiting for admin approval. It will attach to your profile once approved.
+          </CardContent>
+        </Card>
+      ) : null}
+      <Button asChild size="lg" className="w-full"><Link href="/tutor">Go to my dashboard</Link></Button>
     </main>
   );
 }
