@@ -4,7 +4,7 @@ import SignInClient from './SignInClient';
 async function NextFromParams({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
   // Only allow in-app redirects.
-  const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : '/tutor';
   return <SignInClient next={safeNext} />;
 }
 
