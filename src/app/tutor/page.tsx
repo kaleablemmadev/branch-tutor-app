@@ -36,6 +36,13 @@ async function TutorHome() {
     [Number(session.telegramId)],
   );
   const appliedIds = appliedRows.map((r) => r.offerId);
+  const { rows: availabilityRows } = await pool.query<{ days: number }>(
+    `SELECT count(*)::int AS days FROM "TutorAvailability" av
+     JOIN "TelegramSubscriber" s ON s.id = av."subscriberId"
+     WHERE s."telegramId" = $1`,
+    [Number(session.telegramId)],
+  );
+  const availableDays = availabilityRows[0]?.days ?? 0;
   const { rows: savedRows } = await pool.query<{ offerId: string }>(
     `SELECT f."offerId" FROM "SavedOffer" f
      JOIN "TelegramSubscriber" s ON s.id = f."subscriberId"
@@ -75,6 +82,7 @@ async function TutorHome() {
     { label: 'Grades', complete: profile.grades.length > 0 },
     { label: 'Subjects', complete: profile.subjects.length > 0 },
     { label: 'Gender', complete: Boolean(profile.gender) },
+    { label: 'Weekly availability', complete: availableDays > 0 },
   ];
   const completedProfileItems = profileChecklist.filter((item) => item.complete).length;
   const profilePercent = Math.round((completedProfileItems / profileChecklist.length) * 100);
@@ -96,6 +104,14 @@ async function TutorHome() {
         <PushOptIn />
         <NotificationBar t={t} />
       </header>
+
+      <Card className="rise">
+        <CardContent className="grid grid-cols-3 divide-x p-4">
+          <div className="px-2"><p className="text-xs text-muted-foreground">Applications</p><p className="mt-1 text-2xl font-semibold tabular-nums">{appliedIds.length}</p></div>
+          <div className="px-2"><p className="text-xs text-muted-foreground">Saved offers</p><p className="mt-1 text-2xl font-semibold tabular-nums">{savedIds.length}</p></div>
+          <div className="px-2"><p className="text-xs text-muted-foreground">Available days</p><p className="mt-1 text-2xl font-semibold tabular-nums">{availableDays}/7</p></div>
+        </CardContent>
+      </Card>
 
       {profilePercent < 100 ? (
         <Card className="rise">
