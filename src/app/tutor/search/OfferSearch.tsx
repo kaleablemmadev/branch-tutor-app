@@ -5,7 +5,7 @@ import type { Strings } from '@/lib/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Search, X, Calendar, UserRound, Users, Building2, SlidersHorizontal, Bookmark } from 'lucide-react';
+import { Search, X, Calendar, UserRound, Users, Building2, SlidersHorizontal, Bookmark, Clock3, Trash2 } from 'lucide-react';
 
 export type OfferCard = {
   id: string;
@@ -21,6 +21,15 @@ export type OfferCard = {
   requirements: string | null;
   agencyName: string;
   postedAt: string;
+};
+
+type SavedSearch = {
+  id: string;
+  name: string;
+  query: string;
+  grades: string[];
+  areas: string[];
+  gender: string | null;
 };
 
 type Props = {
@@ -138,23 +147,35 @@ function toggle<T>(list: T[], value: T): T[] {
 export default function OfferSearch({ t, offers, grades, areas, appliedIds, savedIds, hasPhone }: Props) {
   // Offers posted since this device last opened the list. Stored per device, so it only drives a hint.
   const [newCount, setNewCount] = useState(0);
+  const [query, setQuery] = useState('');
+  const [grade, setGrade] = useState<string[]>([]);
+  const [area, setArea] = useState<string[]>([]);
+  const [gender, setGender] = useState<string>('');
+  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
+  const [searchName, setSearchName] = useState('');
+  const [searchError, setSearchError] = useState('');
+  const [savingSearch, setSavingSearch] = useState(false);
+  const [recentIds, setRecentIds] = useState<string[]>([]);
+  const deferredQuery = useDeferredValue(query);
+
   useEffect(() => {
     try {
       const last = Number(window.localStorage.getItem('bt_last_seen') ?? 0);
       setNewCount(offers.filter((o) => new Date(o.postedAt).getTime() > last).length);
       window.localStorage.setItem('bt_last_seen', String(Date.now()));
+      const recent = JSON.parse(window.localStorage.getItem('bt_recent_offers') ?? '[]');
+      if (Array.isArray(recent)) setRecentIds(recent.filter((id): id is string => typeof id === 'string').slice(0, 8));
     } catch {
       setNewCount(0);
     }
+    fetch('/api/saved-searches').then(async (response) => {
+      if (!response.ok) return;
+      const data = await response.json() as { searches?: SavedSearch[] };
+      setSavedSearches(data.searches ?? []);
+    }).catch(() => undefined);
     // Run once per visit, not on every change of the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const [query, setQuery] = useState('');
-  const [grade, setGrade] = useState<string[]>([]);
-  const [area, setArea] = useState<string[]>([]);
-  const [gender, setGender] = useState<string>('');
-  const deferredQuery = useDeferredValue(query);
 
   const visible = useMemo(() => {
     const q = deferredQuery.trim().toLowerCase();
@@ -171,6 +192,53 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
 
   const activeCount = grade.length + area.length + (gender ? 1 : 0);
   const clearAll = () => { setQuery(''); setGrade([]); setArea([]); setGender(''); };
+  const recentlyViewed = recentIds.map((id) => offers.find((offer) => offer.id === id)).filter((offer): offer is OfferCard => Boolean(offer)).slice(0, 4);
+
+  async function saveSearch() {
+    const name = searchName.trim();
+    if (!name) { setSearchError('Give this search a name first.'); return; }
+    setSavingSearch(true);
+    setSearchError('');
+    try {
+      const response = await fetch('/api/saved-searches', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name, query, grades: grade, areas: area, gender: gender || null }),
+      });
+      const data = await response.json() as { search?: SavedSearch };
+      if (!response.ok || !data.search) throw new Error('Could not save search');
+      setSavedSearches((current) => [data.search!, ...current.filter((item) => item.id !== data.search!.id && item.name !== data.search!.name)].slice(0, 30));
+      setSearchName('');
+    } catch {
+      setSearchError('Could not save this search. Please try again.');
+    } finally {
+      setSavingSearch(false);
+    }
+  }
+
+  function applySearch(search: SavedSearch) {
+    setQuery(search.query);
+    setGrade(search.grades ?? []);
+    setArea(search.areas ?? []);
+    setGender(search.gender ?? '');
+  }
+
+  async function deleteSearch(id: string) {
+    const response = await fetch('/api/saved-searches', {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id }),
+    });
+    if (response.ok) setSavedSearches((current) => current.filter((item) => item.id !== id));
+  }
+
+  function rememberOffer(id: string) {
+    setRecentIds((current) => {
+      const next = [id, ...current.filter((item) => item !== id)].slice(0, 8);
+      try { window.localStorage.setItem('bt_recent_offers', JSON.stringify(next)); } catch { /* storage is optional */ }
+      return next;
+    });
+  }
 
   return (
     <div className="space-y-5">
@@ -235,6 +303,38 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
         </p>
       </div>
 
+      <Card className="space-y-3 p-4">
+        <div className="flex items-center gap-2 text-sm font-semibold"><Bookmark className="h-4 w-4" /> Saved searches</div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input value={searchName} onChange={(event) => setSearchName(event.target.value)} placeholder="Name this search" maxLength={80} aria-label="Saved search name" />
+          <button type="button" onClick={saveSearch} disabled={savingSearch || (!query.trim() && !activeCount)} className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
+            {savingSearch ? 'Saving…' : 'Save current search'}
+          </button>
+        </div>
+        {searchError ? <p className="text-xs text-red-600">{searchError}</p> : null}
+        {savedSearches.length ? (
+          <ul className="flex flex-wrap gap-2">
+            {savedSearches.map((search) => (
+              <li key={search.id} className="inline-flex items-center gap-1 rounded-full border bg-background pl-3 pr-1 py-1">
+                <button type="button" onClick={() => applySearch(search)} className="text-xs font-medium hover:text-primary">{search.name}</button>
+                <button type="button" onClick={() => deleteSearch(search.id)} aria-label={`Delete ${search.name}`} className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-3 w-3" /></button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-xs text-muted-foreground">Save a search to reuse its keywords and filters later.</p>}
+      </Card>
+
+      {recentlyViewed.length ? (
+        <section className="space-y-2">
+          <h2 className="flex items-center gap-2 text-sm font-semibold"><Clock3 className="h-4 w-4" /> Recently viewed</h2>
+          <div className="flex flex-wrap gap-2">
+            {recentlyViewed.map((offer) => (
+              <a key={offer.id} href={`/tutor/offers/${offer.id}`} className="max-w-full truncate rounded-full border bg-card px-3 py-1.5 text-xs hover:border-primary/50 hover:text-primary">{offer.title}</a>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {visible.length === 0 ? (
         <div className="rise py-10 text-center">
           <p className="text-sm text-muted-foreground">{t.tryFewer}</p>
@@ -245,7 +345,7 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
             <li key={o.id} className="rise" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
               <Card className="space-y-3 p-5 hover:-translate-y-0.5">
                 <div className="flex items-start justify-between gap-3">
-                  <h3 className="font-semibold leading-snug"><a href={`/tutor/offers/${o.id}`} className="hover:underline underline-offset-4">{o.title}</a></h3>
+                  <h3 className="font-semibold leading-snug"><a href={`/tutor/offers/${o.id}`} onClick={() => rememberOffer(o.id)} className="hover:underline underline-offset-4">{o.title}</a></h3>
                   <Badge variant="success" className="shrink-0">{o.payLabel}</Badge>
                 </div>
                 <div className="flex flex-wrap gap-2 text-xs">
