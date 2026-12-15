@@ -11,12 +11,13 @@ import { markAllParentNotificationsRead, markParentNotificationRead } from './ac
 
 type NotificationRow = { id: string; category: string; title: string; message: string; href: string; createdAt: Date; readAt: Date | null };
 
-async function ParentNotificationsContent({ searchParams }: { searchParams: Promise<{ category?: string; read?: string }> }) {
+async function ParentNotificationsContent({ searchParams }: { searchParams: Promise<{ category?: string; read?: string; q?: string }> }) {
   await connection();
   const params = await searchParams;
   const categories = ['REQUEST_UPDATES', 'TUTOR_INTRODUCTIONS', 'PLACEMENT_UPDATES'];
   const categoryFilter = categories.includes(params.category ?? '') ? params.category! : 'ALL';
   const readFilter = ['UNREAD', 'READ'].includes(params.read ?? '') ? params.read! : 'ALL';
+  const searchTerm = String(params.q ?? '').trim().slice(0, 80);
   const session = await getSession();
   if (!session) redirect('/signin?next=/parent/notifications');
   const { rows: parents } = await pool.query<{ id: string }>(
@@ -28,7 +29,8 @@ async function ParentNotificationsContent({ searchParams }: { searchParams: Prom
      FROM "ParentNotification" WHERE "parentId" = $1
        AND ($2 = 'ALL' OR category = $2)
        AND ($3 = 'ALL' OR ($3 = 'UNREAD' AND "readAt" IS NULL) OR ($3 = 'READ' AND "readAt" IS NOT NULL))
-     ORDER BY "createdAt" DESC LIMIT 100`, [parents[0].id, categoryFilter, readFilter],
+       AND ($4 = '' OR title ILIKE '%' || $4 || '%' OR message ILIKE '%' || $4 || '%')
+     ORDER BY "createdAt" DESC LIMIT 100`, [parents[0].id, categoryFilter, readFilter, searchTerm],
   );
   const { rows: unreadRows } = await pool.query<{ count: number }>(
     `SELECT count(*)::int AS count FROM "ParentNotification" WHERE "parentId" = $1 AND "readAt" IS NULL`,
@@ -38,7 +40,8 @@ async function ParentNotificationsContent({ searchParams }: { searchParams: Prom
   return <main className="space-y-5">
     <Link href="/parent" className="inline-flex items-center gap-2 text-sm text-muted-foreground"><ArrowLeft className="h-4 w-4"/> Parent workspace</Link>
     <header className="flex items-center justify-between gap-3"><div><p className="text-sm font-medium text-primary">Parent workspace</p><h1 className="text-3xl font-semibold tracking-tight">Updates</h1><p className="text-sm text-muted-foreground">{unread} unread updates</p></div><Bell className="h-7 w-7 text-primary"/></header>
-    <form method="get" className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_160px_auto]">
+    <form method="get" className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_1fr_160px_auto]">
+      <input type="search" name="q" defaultValue={searchTerm} maxLength={80} placeholder="Search updates…" aria-label="Search notification title or message" className="h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm"/>
       <select name="category" defaultValue={categoryFilter} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="ALL">All update types</option><option value="REQUEST_UPDATES">Request updates</option><option value="TUTOR_INTRODUCTIONS">Tutor introductions</option><option value="PLACEMENT_UPDATES">Placement updates</option></select>
       <select name="read" defaultValue={readFilter} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="ALL">Read and unread</option><option value="UNREAD">Unread only</option><option value="READ">Read only</option></select>
       <Button type="submit" variant="outline">Filter updates</Button>
