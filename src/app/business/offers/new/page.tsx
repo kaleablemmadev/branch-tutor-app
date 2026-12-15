@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowLeft, Sparkles } from 'lucide-react';
 import { getSession } from '@/lib/session';
+import { pool } from '@/lib/db';
 import { getAccount } from '@/lib/account';
 import { getApprovedSefers } from '@/lib/sefers';
 import OfferForm from './OfferForm';
@@ -16,7 +17,16 @@ export default async function NewOfferPage({ searchParams }: { searchParams: Pro
   const business = (await getAccount(session.telegramId)).business;
   if (!business || !business.permissions.includes('offers:create') || !['ACTIVE', 'TRIAL'].includes(business.status)) redirect('/business');
 
-  const [{ error }, sefers] = await Promise.all([searchParams, getApprovedSefers()]);
+  const [{ error }, sefers, similarOffers] = await Promise.all([
+    searchParams,
+    getApprovedSefers(),
+    pool.query<{ id: string; title: string; subCity: string; gradeLevels: string[]; locationDetail: string | null; monthlySalaryEtb: number }>(
+      `SELECT id, title, "subCity", "gradeLevels", "locationDetail", "monthlySalaryEtb"
+       FROM "TutoringOffer" WHERE "organizationId" = $1 AND status = 'OPEN'
+       ORDER BY "postedAt" DESC LIMIT 40`,
+      [business.organizationId],
+    ),
+  ]);
 
   return (
     <main className="wide mx-auto max-w-5xl space-y-7">
@@ -30,7 +40,7 @@ export default async function NewOfferPage({ searchParams }: { searchParams: Pro
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Create a tutoring offer</h1>
         <p className="text-base leading-7 text-muted-foreground">Give great tutors the details they need to picture the opportunity. Your offer will be saved to the same system used by the Telegram bot.</p>
       </header>
-      <OfferForm sefers={sefers} error={error} />
+      <OfferForm sefers={sefers} error={error} similarOffers={similarOffers.rows} />
     </main>
   );
 }
