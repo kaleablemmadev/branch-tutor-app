@@ -17,6 +17,7 @@ export type Applicant = {
   phoneRevealedAt: Date | null;
   documents: ApplicantDoc[];
   ownerNote: string | null;
+  tutorReply: string | null;
   tutorConfirmedAt: Date | null;
   ownerConfirmedAt: Date | null;
   lastAgencyReminderAt: Date | null;
@@ -27,6 +28,7 @@ const SELECT = `
   SELECT s."telegramId"::text AS "tutorId", COALESCE(s."firstName", 'Tutor') AS name,
          s."subCity", sf.name AS "seferName", s.grades, s.gender, s."phoneNumber" AS phone,
          a.status, a."pipelineStage", a."appliedAt", a."phoneRevealedAt", a."ownerNote",
+         reply."tutorReply",
          p."tutorConfirmedAt", p."ownerConfirmedAt",
          (SELECT max(e."createdAt") FROM "AuditEvent" e
           WHERE e.action = 'PLACEMENT_REMINDER_SENT_BY_AGENCY'
@@ -42,7 +44,16 @@ const SELECT = `
   JOIN "TutoringOffer" t ON t.id = a."offerId"
   JOIN "Organization" o ON o.id = t."organizationId"
   LEFT JOIN "Sefer" sf ON sf.id = s."seferId"
-  LEFT JOIN "PlacementOutcome" p ON p."subscriberId" = s.id AND p."offerId" = a."offerId"`;
+  LEFT JOIN "PlacementOutcome" p ON p."subscriberId" = s.id AND p."offerId" = a."offerId"
+  LEFT JOIN LATERAL (
+    SELECT e.metadata->>'reply' AS "tutorReply"
+    FROM "AuditEvent" e
+    WHERE e.action = 'APPLICANT_NOTE_REPLIED_BY_TUTOR'
+      AND e.metadata->>'offerId' = a."offerId"
+      AND e.metadata->>'tutorTelegramId' = s."telegramId"::text
+      AND e.metadata->>'noteAtReply' = a."ownerNote"
+    ORDER BY e."createdAt" DESC LIMIT 1
+  ) reply ON true`;
 
 // Applicants for one offer, only if the signed-in user has applicant-view access.
 export async function listApplicants(offerId: string, ownerTelegramId: number): Promise<Applicant[]> {
@@ -78,6 +89,7 @@ function toApplicant(r: Record<string, unknown>): Applicant {
     phoneRevealedAt: (r.phoneRevealedAt as Date | null) ?? null,
     documents: (r.documents as ApplicantDoc[]) ?? [],
     ownerNote: (r.ownerNote as string | null) ?? null,
+    tutorReply: (r.tutorReply as string | null) ?? null,
     tutorConfirmedAt: (r.tutorConfirmedAt as Date | null) ?? null,
     ownerConfirmedAt: (r.ownerConfirmedAt as Date | null) ?? null,
     lastAgencyReminderAt: (r.lastAgencyReminderAt as Date | null) ?? null,
