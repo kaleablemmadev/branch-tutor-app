@@ -18,6 +18,7 @@ test('retry delay backs off and honours Telegram retry_after', () => {
 test('Telegram errors are classified', () => {
   assert.equal(classifyTelegramError(429), 'RETRY');
   assert.equal(classifyTelegramError(500), 'RETRY');
+  assert.equal(classifyTelegramError(404), 'RETRY');
   assert.equal(classifyTelegramError(403), 'PERMANENT');
   assert.equal(classifyTelegramError(400), 'PERMANENT');
 });
