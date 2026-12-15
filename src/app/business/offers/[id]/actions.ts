@@ -160,7 +160,6 @@ export async function updateApplicantStage(formData: FormData) {
   if (!updated.length) redirect(`/business/offers/${offerId}?error=applicant_stage`);
   await recordOfferAuditEvent(Number(session.telegramId), offerId, 'APPLICANT_STAGE_UPDATED', { tutorTelegramId: Number(tutorId), stage });
   if (status === 'ACCEPTED' || status === 'REJECTED') {
-    const decision = status === 'ACCEPTED' ? 'accepted' : 'not selected';
     await sendTelegramMessage(
       Number(tutorId),
       status === 'ACCEPTED'
