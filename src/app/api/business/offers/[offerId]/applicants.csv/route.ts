@@ -9,7 +9,7 @@ function csvCell(value: unknown): string {
     : value === null || value === undefined ? ''
     : String(value);
   const safe = /^[=+@-]/.test(raw) ? `'${raw}` : raw;
-  return /[",\r\n]/.test(safe) ? \`"\${safe.replace(/"/g, '""')}"\` : safe;
+  return /[",\r\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe;
 }
 
 export async function GET(_request: Request, { params }: { params: Promise<{ offerId: string }> }) {
