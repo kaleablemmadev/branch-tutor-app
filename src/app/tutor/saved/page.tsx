@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowLeft, Bookmark, MapPin, Wallet } from 'lucide-react';
@@ -19,7 +20,7 @@ type SavedOfferRow = {
   status: string;
 };
 
-export default async function SavedOffersPage() {
+async function SavedOffersContent() {
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor/saved');
 
@@ -69,5 +70,14 @@ export default async function SavedOffersPage() {
         </ul>
       )}
     </main>
+  );
+}
+
+
+export default function SavedOffersPage() {
+  return (
+    <Suspense fallback={<main className="wide p-6 text-sm text-muted-foreground">Loading…</main>}>
+      <SavedOffersContent />
+    </Suspense>
   );
 }
