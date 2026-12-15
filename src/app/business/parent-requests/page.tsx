@@ -17,7 +17,7 @@ type AssignmentRow = {
   budgetEtb: number | null; preferredTutorGender: string | null; status: string; sentAt: Date; replacementOfRequestId: string | null;
 };
 type TutorRow = { id: string; name: string; subCity: string | null; grades: string[]; subjects: string[]; gender: string | null; matchSummary: string; matchScore: number };
-type ShareRow = { id: string; assignmentId: string; tutorName: string; responseStatus: string; expiresAt: Date; revokedAt: Date | null };
+type ShareRow = { id: string; assignmentId: string; tutorName: string; responseStatus: string; responseNote: string | null; respondedAt: Date | null; expiresAt: Date; revokedAt: Date | null };
 type FeedbackRow = { assignmentId: string; rating: number; category: string; comment: string | null; createdAt: Date };
 
 async function BusinessParentRequestsContent({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
@@ -99,7 +99,7 @@ async function BusinessParentRequestsContent({ searchParams }: { searchParams: P
   ) : { rows: [] as FeedbackRow[] };
   const { rows: shares } = assignmentIds.length ? await pool.query<ShareRow>(
     `SELECT ps.id, ps."assignmentId", COALESCE(s."firstName", 'Tutor') AS "tutorName",
-            ps."responseStatus", ps."expiresAt", ps."revokedAt"
+            ps."responseStatus", ps."responseNote", ps."respondedAt", ps."expiresAt", ps."revokedAt"
      FROM "ParentTutorShare" ps
      JOIN "TelegramSubscriber" s ON s.id = ps."subscriberId"
      WHERE ps."assignmentId" = ANY($1::text[])
@@ -132,7 +132,7 @@ async function BusinessParentRequestsContent({ searchParams }: { searchParams: P
       <ul className="space-y-4">
         {assignments.map((a) => {
           const matchingTutors = rankedTutorsByAssignment.get(a.assignmentId) ?? [];
-          const requestShares = shares.filter((s) => s.assignmentId === a.assignmentId).map((s) => ({ ...s, expiresAt: new Date(s.expiresAt).toISOString(), revokedAt: s.revokedAt ? new Date(s.revokedAt).toISOString() : null }));
+          const requestShares = shares.filter((s) => s.assignmentId === a.assignmentId).map((s) => ({ ...s, expiresAt: new Date(s.expiresAt).toISOString(), respondedAt: s.respondedAt ? new Date(s.respondedAt).toISOString() : null, revokedAt: s.revokedAt ? new Date(s.revokedAt).toISOString() : null }));
           return <li key={a.assignmentId}><Card><CardContent className="space-y-4 p-5">
             <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold">{a.gradeLevel} · {a.subCity}</p><p className="text-xs text-muted-foreground">Received {new Date(a.sentAt).toLocaleDateString('en-GB')} · {a.sessionsPerWeek} sessions/week{a.budgetEtb ? ` · ${a.budgetEtb.toLocaleString()} ETB/month` : ''}</p>{a.replacementOfRequestId ? <p className="mt-1 text-xs font-medium text-primary">Replacement request</p> : null}</div><Badge variant={a.status === 'PAID' || a.status === 'PLACED' ? 'success' : 'warning'}>{a.status.toLowerCase()}</Badge></div>
             {a.locationDetail || a.weakSubjects ? <div className="rounded-lg bg-muted/40 p-3 text-sm">{a.locationDetail ? <p>Location: {a.locationDetail}</p> : null}{a.weakSubjects ? <p>Subjects: {a.weakSubjects}</p> : null}</div> : null}

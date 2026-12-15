@@ -79,10 +79,10 @@ async function ParentRequestDetailContent({ params, searchParams }: { params: Pr
   const feedbackByAssignment = new Map(feedbackRows.map((feedback) => [feedback.assignmentId, feedback]));
   const { rows: tutorIntroductions } = await pool.query<{
     id: string; tutorName: string; subCity: string | null; grades: string[]; subjects: string[];
-    gender: string | null; responseStatus: string; expiresAt: Date; revokedAt: Date | null; respondedAt: Date | null;
+    gender: string | null; responseStatus: string; responseNote: string | null; expiresAt: Date; revokedAt: Date | null; respondedAt: Date | null;
   }>(
     `SELECT ps.id, COALESCE(s."firstName", 'Tutor') AS "tutorName", s."subCity",
-            s.grades, s.subjects, s.gender, ps."responseStatus", ps."expiresAt",
+            s.grades, s.subjects, s.gender, ps."responseStatus", ps."responseNote", ps."expiresAt",
             ps."revokedAt", ps."respondedAt"
      FROM "ParentTutorShare" ps
      JOIN "TelegramSubscriber" s ON s.id = ps."subscriberId"
@@ -123,7 +123,7 @@ async function ParentRequestDetailContent({ params, searchParams }: { params: Pr
             <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{tutor.tutorName}</p><Badge variant={tutor.responseStatus === 'INTERESTED' ? 'success' : tutor.responseStatus === 'PENDING' ? (inactive ? 'secondary' : 'warning') : 'default'}>{statusLabel}</Badge></div>
             <p className="text-sm text-muted-foreground">{tutor.subCity ?? 'Area not listed'} · {tutor.gender ?? 'Gender not specified'}</p>
             <p className="text-sm"><span className="text-muted-foreground">Grades:</span> {tutor.grades.join(', ') || 'Not listed'} · <span className="text-muted-foreground">Subjects:</span> {tutor.subjects.join(', ') || 'Not listed'}</p>
-            <p className="text-xs text-muted-foreground">{tutor.respondedAt ? `Responded ${new Date(tutor.respondedAt).toLocaleDateString('en-GB')}` : `Introduction link expires ${new Date(tutor.expiresAt).toLocaleDateString('en-GB')}`}</p>
+            <p className="text-xs text-muted-foreground">{tutor.respondedAt ? `Responded ${new Date(tutor.respondedAt).toLocaleDateString('en-GB')}` : `Introduction link expires ${new Date(tutor.expiresAt).toLocaleDateString('en-GB')}`}</p>{tutor.responseNote ? <p className="whitespace-pre-wrap rounded-md bg-muted/50 p-3 text-sm">Your note: {tutor.responseNote}</p> : null}
           </li>;
         })}</ul>
       </CardContent></Card> : null}

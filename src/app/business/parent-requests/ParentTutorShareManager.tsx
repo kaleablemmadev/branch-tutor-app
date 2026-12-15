@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 
 type TutorOption = { id: string; name: string; subCity: string | null; grades: string[]; subjects: string[]; gender: string | null; matchSummary: string; matchScore: number };
-type Share = { id: string; tutorName: string; responseStatus: string; expiresAt: string; revokedAt: string | null };
+type Share = { id: string; tutorName: string; responseStatus: string; responseNote: string | null; respondedAt: string | null; expiresAt: string; revokedAt: string | null };
 
 export default function ParentTutorShareManager({ assignmentId, tutors, initialShares, canManage }: {
   assignmentId: string; tutors: TutorOption[]; initialShares: Share[]; canManage: boolean;
@@ -30,7 +30,7 @@ export default function ParentTutorShareManager({ assignmentId, tutors, initialS
       if (!response.ok) throw new Error(data.error ?? 'Could not create the link.');
       setLink(`${window.location.origin}/parent/tutor/${data.token}`);
       const tutor = tutors.find((t) => t.id === selected);
-      setShares((current) => [{ id: data.id, tutorName: tutor?.name ?? 'Tutor', responseStatus: 'PENDING', expiresAt: data.expiresAt, revokedAt: null }, ...current]);
+      setShares((current) => [{ id: data.id, tutorName: tutor?.name ?? 'Tutor', responseStatus: 'PENDING', responseNote: null, respondedAt: null, expiresAt: data.expiresAt, revokedAt: null }, ...current]);
       setSelected('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong.');
@@ -75,7 +75,7 @@ export default function ParentTutorShareManager({ assignmentId, tutors, initialS
         const expired = new Date(share.expiresAt).getTime() <= Date.now();
         const inactive = Boolean(share.revokedAt) || expired;
         return <li key={share.id} className="flex items-center justify-between gap-3 py-2">
-          <div className="min-w-0"><p className="truncate text-sm font-medium">{share.tutorName}</p><p className="text-xs text-muted-foreground">Parent response: {share.responseStatus.toLowerCase().replace('_',' ')} · Expires {new Date(share.expiresAt).toLocaleDateString('en-GB')}</p></div>
+          <div className="min-w-0"><p className="truncate text-sm font-medium">{share.tutorName}</p><p className="text-xs text-muted-foreground">Parent response: {share.responseStatus.toLowerCase().replace('_',' ')}{share.respondedAt ? ` · ${new Date(share.respondedAt).toLocaleDateString('en-GB')}` : ''} · Expires {new Date(share.expiresAt).toLocaleDateString('en-GB')}</p>{share.responseNote ? <p className="mt-2 whitespace-pre-wrap rounded-md bg-muted/50 p-2 text-sm">Parent note: {share.responseNote}</p> : null}</div>
           <div className="flex shrink-0 items-center gap-2"><Badge variant={inactive ? 'secondary' : share.responseStatus === 'INTERESTED' ? 'success' : 'default'}>{share.revokedAt ? 'revoked' : expired ? 'expired' : share.responseStatus.toLowerCase()}</Badge>{canManage && !inactive ? <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => revoke(share.id)} aria-label="Revoke share link"><X className="h-4 w-4"/></Button> : null}</div>
         </li>;
       })}</ul> : null}
