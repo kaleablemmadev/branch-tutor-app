@@ -73,10 +73,10 @@ async function BusinessAnalyticsContent() {
           AND NOT EXISTS (SELECT 1 FROM "ExternalTutorApplication" a WHERE a."offerId" = t.id)) AS "offersWithoutApplicants",
        ((SELECT count(*)::int FROM "OfferApplication" a
          JOIN "TutoringOffer" t ON t.id = a."offerId"
-         WHERE t."organizationId" = $1 AND a.status = 'PENDING' AND a."appliedAt" < now() - interval '3 days') +
+         WHERE t."organizationId" = $1 AND t.status = 'OPEN' AND a.status = 'PENDING' AND a."appliedAt" < now() - interval '3 days') +
         (SELECT count(*)::int FROM "ExternalTutorApplication" a
          JOIN "TutoringOffer" t ON t.id = a."offerId"
-         WHERE t."organizationId" = $1 AND a."pipelineStage" IN ('NEW','REVIEWING','SHORTLISTED')
+         WHERE t."organizationId" = $1 AND t.status = 'OPEN' AND a."pipelineStage" IN ('NEW','REVIEWING','SHORTLISTED')
            AND a."createdAt" < now() - interval '3 days')) AS "staleApplications"`,
     [access.organizationId],
   );
