@@ -46,6 +46,16 @@ export default function OfferActions({ t, offerId, title, initiallyApplied, init
     }
   }
 
+  function shareWhatsApp() {
+    const url = `${window.location.origin}/tutor/offers/${offerId}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(title + ' ' + url)}`, '_blank', 'noopener,noreferrer');
+  }
+
+  function shareTelegram() {
+    const url = `${window.location.origin}/tutor/offers/${offerId}`;
+    window.open(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(title)}`, '_blank', 'noopener,noreferrer');
+  }
+
   async function share() {
     const url = `${window.location.origin}/tutor/offers/${offerId}`;
     try {
@@ -69,10 +79,8 @@ export default function OfferActions({ t, offerId, title, initiallyApplied, init
         <Button type="button" variant="outline" size="lg" onClick={share} aria-label={t.share}>
           <Share2 className="h-4 w-4" /> {copied ? t.linkCopied : t.share}
         </Button>
-        <a className="hidden sm:inline-flex rounded-xl border px-3 py-2 text-xs font-medium hover:bg-muted"
-          href={`https://wa.me/?text=${encodeURIComponent(title + ' ' + window.location.origin + '/tutor/offers/' + offerId)}`} target="_blank" rel="noreferrer">WhatsApp</a>
-        <a className="hidden sm:inline-flex rounded-xl border px-3 py-2 text-xs font-medium hover:bg-muted"
-          href={`https://t.me/share/url?url=${encodeURIComponent(window.location.origin + '/tutor/offers/' + offerId)}&text=${encodeURIComponent(title)}`} target="_blank" rel="noreferrer">Telegram</a>
+        <Button type="button" variant="outline" size="sm" onClick={shareWhatsApp} className="hidden sm:inline-flex">WhatsApp</Button>
+        <Button type="button" variant="outline" size="sm" onClick={shareTelegram} className="hidden sm:inline-flex">Telegram</Button>
         <Button asChild variant="outline" size="lg" aria-label="Download card">
           <a href={`/api/offers/${offerId}/card`} download><ImageIcon className="h-4 w-4" /></a>
         </Button>
