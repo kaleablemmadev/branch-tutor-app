@@ -9,7 +9,7 @@ function hashToken(token: string) {
 }
 
 async function authorizedAssignment(assignmentId: string, telegramId: number) {
-  const { rows } = await pool.query<{ id: string; requestId: string; status: string; gradeLevel: string; subCity: string }>(
+  const { rows } = await pool.query<{ id: string; requestId: string; parentId: string; status: string; gradeLevel: string; subCity: string }>(
     `SELECT a.id, a."requestId", r."parentId", a.status, r."gradeLevel", r."subCity"
      FROM "Assignment" a
      JOIN "ParentRequest" r ON r.id = a."requestId"
