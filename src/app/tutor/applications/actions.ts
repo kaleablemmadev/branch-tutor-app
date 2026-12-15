@@ -87,3 +87,14 @@ export async function replyToBusinessNote(formData: FormData) {
        ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
      VALUES (
        $1, 'TUTOR', 'APPLICANT_NOTE_REPLIED_BY_TUTOR', 'OFFER',
+       CASE WHEN $2::text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN $2::uuid ELSE NULL END,
+       jsonb_build_object('offerId', $2, 'tutorTelegramId', $3::text, 'noteAtReply', $4, 'reply', $5)
+     )`,
+    [target[0].auditRef, offerId, telegramId, target[0].ownerNote, reply],
+  );
+  const message = 'A tutor replied to your note on "' + target[0].offerTitle + '":\n\n' + reply + '\n\nOpen the offer applicant list in BranchTutor to review the reply.';
+  await sendTelegramMessage(Number(target[0].ownerTelegramId), message);
+  revalidatePath('/tutor/applications');
+  revalidatePath('/business/offers/' + offerId);
+  redirect('/tutor/applications?replied=1');
+}
