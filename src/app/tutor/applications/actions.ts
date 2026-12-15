@@ -92,7 +92,7 @@ export async function replyToBusinessNote(formData: FormData) {
      )`,
     [target[0].auditRef, offerId, telegramId, target[0].ownerNote, reply],
   );
-  const message = 'A tutor replied to your note on "' + target[0].offerTitle + '":\n\n' + reply + '\n\nOpen the offer applicant list in BranchTutor to review the reply.';
+  const message = 'A tutor replied to your note on "' + target[0].offerTitle + '":\n\n' + reply + "\n\nOpen the offer's applicant list in Branch Tutor to review the reply.";
   await sendTelegramMessage(Number(target[0].ownerTelegramId), message);
   revalidatePath('/tutor/applications');
   revalidatePath('/business/offers/' + offerId);
