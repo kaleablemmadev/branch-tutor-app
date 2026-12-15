@@ -7,7 +7,7 @@ function csvCell(value: unknown): string {
     : Array.isArray(value) ? value.join('; ')
     : value === null || value === undefined ? ''
     : String(value);
-  return /[",\r\n]/.test(raw) ? `"${raw.replace(/"/g, '""')}"` : raw;
+  return /[",\r\n]/.test(raw) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 export async function GET(request: Request) {
