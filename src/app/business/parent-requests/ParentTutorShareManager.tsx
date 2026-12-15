@@ -8,8 +8,8 @@ import { Badge } from '@/components/ui/badge';
 type TutorOption = { id: string; name: string; subCity: string | null; grades: string[]; subjects: string[]; gender: string | null };
 type Share = { id: string; tutorName: string; responseStatus: string; expiresAt: string; revokedAt: string | null };
 
-export default function ParentTutorShareManager({ assignmentId, tutors, initialShares }: {
-  assignmentId: string; tutors: TutorOption[]; initialShares: Share[];
+export default function ParentTutorShareManager({ assignmentId, tutors, initialShares, canManage }: {
+  assignmentId: string; tutors: TutorOption[]; initialShares: Share[]; canManage: boolean;
 }) {
   const [selected, setSelected] = useState('');
   const [shares, setShares] = useState(initialShares);
@@ -62,7 +62,7 @@ export default function ParentTutorShareManager({ assignmentId, tutors, initialS
   return (
     <section className="space-y-3 rounded-xl border p-4">
       <div><h3 className="font-semibold">Introduce a tutor to the parent</h3><p className="text-xs text-muted-foreground">Each link reveals one tutor only and expires after 14 days. No tutor phone number is shared.</p></div>
-      {tutors.length ? <div className="flex flex-col gap-2 sm:flex-row">
+      {canManage && tutors.length ? <div className="flex flex-col gap-2 sm:flex-row">
         <select value={selected} onChange={(e) => setSelected(e.target.value)} className="h-10 min-w-0 flex-1 rounded-lg border bg-background px-3 text-sm">
           <option value="">Choose a matching tutor</option>
           {tutors.map((t) => <option key={t.id} value={t.id}>{t.name} · {t.subCity ?? ''} · {t.grades.join(', ')}</option>)}
@@ -73,7 +73,7 @@ export default function ParentTutorShareManager({ assignmentId, tutors, initialS
       {link ? <div className="space-y-2 rounded-lg bg-muted/50 p-3"><p className="text-xs font-medium">New parent link</p><p className="break-all text-sm">{link}</p><Button type="button" variant="outline" size="sm" onClick={copyLink}>{copied ? <Check className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}{copied ? 'Copied' : 'Copy link'}</Button></div> : null}
       {shares.length ? <ul className="divide-y">{shares.map((share) => <li key={share.id} className="flex items-center justify-between gap-3 py-2">
         <div className="min-w-0"><p className="truncate text-sm font-medium">{share.tutorName}</p><p className="text-xs text-muted-foreground">Parent response: {share.responseStatus.toLowerCase().replace('_',' ')} · Expires {new Date(share.expiresAt).toLocaleDateString('en-GB')}</p></div>
-        <div className="flex shrink-0 items-center gap-2"><Badge variant={share.revokedAt ? 'secondary' : share.responseStatus === 'INTERESTED' ? 'success' : 'outline'}>{share.revokedAt ? 'revoked' : share.responseStatus.toLowerCase()}</Badge>{!share.revokedAt ? <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => revoke(share.id)} aria-label="Revoke share link"><X className="h-4 w-4"/></Button> : null}</div>
+        <div className="flex shrink-0 items-center gap-2"><Badge variant={share.revokedAt ? 'secondary' : share.responseStatus === 'INTERESTED' ? 'success' : 'outline'}>{share.revokedAt ? 'revoked' : share.responseStatus.toLowerCase()}</Badge>{canManage && !share.revokedAt ? <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => revoke(share.id)} aria-label="Revoke share link"><X className="h-4 w-4"/></Button> : null}</div>
       </li>)}</ul> : null}
     </section>
   );
