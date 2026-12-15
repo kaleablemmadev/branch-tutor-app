@@ -14,6 +14,7 @@ const BOT = process.env.BOT_USERNAME?.replace(/^@/, '') || 'NextTutorBot';
 const ERRORS: Record<string, string> = {
   wrong_code: 'That code is not right. Copy it exactly from your group or channel.',
   not_added: 'The bot has not seen one of your chats yet. Add the bot as an admin, then try again.',
+  sample: 'Please write the sample offer, between 20 and 3000 characters.',
 };
 
 async function Verify({ error }: { error?: string }) {
@@ -76,6 +77,11 @@ async function Verify({ error }: { error?: string }) {
               <Input id={`code_${c.kind}`} name={`code_${c.kind}`} inputMode="numeric" maxLength={6} required placeholder="6-digit code" />
             </div>
           ))}
+          <div className="space-y-2">
+            <Label htmlFor="sampleOffer">Sample offer</Label>
+            <p className="text-xs text-muted-foreground">Write one offer the way you want your posts to look, with the real details. The admin uses it to set up your template.</p>
+            <textarea id="sampleOffer" name="sampleOffer" required minLength={20} maxLength={3000} rows={8} className="w-full resize-y rounded-xl border border-input bg-background px-3 py-3 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/20" placeholder="📢 Tutor needed for Grade 8 Mathematics…" />
+          </div>
           <Button type="submit" size="lg" className="w-full">Submit for approval</Button>
         </form>
       )}

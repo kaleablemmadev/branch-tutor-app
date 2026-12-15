@@ -19,6 +19,11 @@ export async function verifyBusinessCodes(formData: FormData) {
   );
   if (chats.length === 0) redirect('/register/business');
 
+  // The owner's sample offer. The admin uses it to build the business template at approval.
+  const sample = String(formData.get('sampleOffer') ?? '').trim();
+  if (sample.length < 20 || sample.length > 3000) redirect('/register/business/done?error=sample');
+  await pool.query(`UPDATE "BusinessSignup" SET "sampleOffer" = $2 WHERE "telegramId" = $1`, [telegramId, sample]);
+
   const pending = chats.filter((c) => !c.verified);
   for (const c of pending) {
     if (!c.chatId || !c.code) redirect('/register/business/done?error=not_added');
@@ -43,11 +48,11 @@ export async function verifyBusinessCodes(formData: FormData) {
     const { rows } = await client.query<{ auditRef: string }>(
       `INSERT INTO "Organization"
          (id, name, "telegramUsername", "telegramUserId", "ownerUsername", "paymentReference",
-          "groupChatId", "channelChatId", "postDestination", status)
-       VALUES ($1, $2, $3, $4, $5, NULL, $6, $7, $8, 'PENDING_APPROVAL')
+          "groupChatId", "channelChatId", "postDestination", status, "postTemplate")
+       VALUES ($1, $2, $3, $4, $5, NULL, $6, $7, $8, 'PENDING_APPROVAL', $9)
        RETURNING "auditRef"`,
       [orgId, signup.businessName, signup.telegramUsername, telegramId, signup.ownerUsername,
-        group?.chatId ?? null, channel?.chatId ?? null, signup.destination],
+        group?.chatId ?? null, channel?.chatId ?? null, signup.destination, sample],
     );
     await client.query(
       `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
@@ -64,6 +69,6 @@ export async function verifyBusinessCodes(formData: FormData) {
     client.release();
   }
 
-  await notifyAdmin(`New business waiting for approval\n\nName: ${signup.businessName}\nOwner: @${signup.ownerUsername}\n\nReview it with /signups in the bot.`);
+  await notifyAdmin(`New business waiting for approval\n\nName: ${signup.businessName}\nOwner: @${signup.ownerUsername}\n\nSample offer:\n${sample}\n\nReview it with /signups in the bot. Approving asks for the template.`);
   redirect('/register/business');
 }
