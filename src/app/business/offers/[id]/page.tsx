@@ -116,7 +116,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
 
       {canViewApplicants ? <Card><CardContent className="space-y-3 p-4"><div><p className="font-semibold">Find applicants</p><p className="text-xs text-muted-foreground">Filter registered and external applicants by stage or search their name, location, grade, subject or revealed contact details.</p></div><form method="get" className="grid gap-2 sm:grid-cols-[1fr_180px_auto]"><input name="q" defaultValue={q ?? ''} maxLength={80} placeholder="Name, location, grade, subject…" className="h-10 min-w-0 rounded-lg border bg-background px-3 text-sm"/><select name="stage" defaultValue={stageFilter} className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="ALL">All stages</option>{stageOptions.map((value) => <option key={value} value={value}>{value.replaceAll('_',' ').toLowerCase()}</option>)}</select><Button type="submit" size="sm">Filter</Button></form><p className="text-xs text-muted-foreground" aria-live="polite">Showing {filteredTotal} of {applicants.length + externalApplicants.length} applicants.</p></CardContent></Card> : null}
       {canManageInvites ? <ExternalTutorInviteManager offerId={id} offerOpen={rows[0].status === 'OPEN'} /> : null}
-      {canViewApplicants ? <ApplicantComparison applicants={applicants} /> : null}
+      {canViewApplicants ? <ApplicantComparison applicants={filteredApplicants} /> : null}
 
       {filteredExternalApplicants.length ? (
         <section className="space-y-3">
