@@ -17,7 +17,12 @@ export async function setBusinessVerified(formData: FormData) {
   await requireAdmin();
   const orgId = String(formData.get('orgId') ?? '');
   const verify = String(formData.get('verify') ?? '') === '1';
-  await pool.query(`UPDATE "Organization" SET "verifiedAt" = $2 WHERE id = $1`, [orgId, verify ? new Date() : null]);
+  const { rows } = await pool.query<{ auditRef: string | null; name: string }>(
+    `UPDATE "Organization" SET "verifiedAt" = $2 WHERE id = $1 AND status IN ('ACTIVE', 'TRIAL')
+     RETURNING "auditRef"::text AS "auditRef", name`,
+    [orgId, verify ? new Date() : null],
+  );
+  if (rows[0]) await recordAdminAudit(verify ? 'BUSINESS_VERIFIED' : 'BUSINESS_VERIFICATION_REMOVED', 'ORGANIZATION', rows[0].auditRef, { organizationId: orgId, name: rows[0].name });
   revalidatePath('/admin');
 }
 
@@ -26,8 +31,28 @@ export async function setReportStatus(formData: FormData) {
   const id = String(formData.get('id') ?? '');
   const status = String(formData.get('status') ?? '');
   if (status !== 'REVIEWED' && status !== 'DISMISSED') return;
-  await pool.query(`UPDATE "Report" SET status = $2 WHERE id = $1`, [id, status]);
+  const { rows } = await pool.query<{ offerId: string | null; organizationId: string | null }>(
+    `UPDATE "Report" SET status = $2 WHERE id = $1 AND status = 'OPEN'
+     RETURNING "offerId", "organizationId"`,
+    [id, status],
+  );
+  if (rows[0]) await recordAdminAudit(status === 'REVIEWED' ? 'REPORT_REVIEWED' : 'REPORT_DISMISSED', 'REPORT', null, { reportId: id, offerId: rows[0].offerId, organizationId: rows[0].organizationId });
   revalidatePath('/admin');
+}
+
+async function recordAdminAudit(action: string, entityType: string, entityRef: string | null, metadata: Record<string, unknown> = {}) {
+  const session = await getSession();
+  if (!session) notFound();
+  const { rows } = await pool.query<{ auditRef: string }>(
+    `SELECT "auditRef"::text AS "auditRef" FROM "TelegramSubscriber" WHERE "telegramId" = $1`,
+    [Number(session.telegramId)],
+  );
+  if (!rows[0]) throw new Error('Admin audit identity was not found.');
+  await pool.query(
+    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
+     VALUES ($1::uuid, 'ADMIN', $2, $3, $4::uuid, $5::jsonb)`,
+    [rows[0].auditRef, action, entityType, entityRef, JSON.stringify(metadata)],
+  );
 }
 
 async function callTelegram(method: string, payload: Record<string, unknown>) {
@@ -47,7 +72,8 @@ async function callTelegram(method: string, payload: Record<string, unknown>) {
       console.error(`Telegram ${method} failed with status ${response.status}.`);
       return false;
     }
-    return true;
+    const result = await response.json().catch(() => null) as { ok?: boolean } | null;
+    return response.ok && result?.ok === true;
   } catch (error) {
     console.error(`Telegram ${method} failed:`, error);
     return false;
@@ -208,6 +234,7 @@ export async function setSeferStatus(formData: FormData) {
     [id, status],
   );
   if (!rows[0]) return;
+  await recordAdminAudit(status === 'APPROVED' ? 'SEFER_APPROVED' : 'SEFER_REJECTED', 'SEFER', null, { seferId: id, name: rows[0].name, subCity: rows[0].subCity });
   if (rows[0].proposedByTelegramId) {
     await callTelegram('sendMessage', {
       chat_id: Number(rows[0].proposedByTelegramId),
@@ -352,6 +379,36 @@ export async function bulkSetReportStatus(formData: FormData) {
   if (rows[0]?.changedCount) revalidatePath('/admin');
 }
 
+
+
+export async function sendPendingBusinessReminder(formData: FormData) {
+  await requireAdmin();
+  const orgId = String(formData.get('orgId') ?? '').trim();
+  if (!orgId || orgId.length > 100) return;
+
+  const { rows } = await pool.query<{ id: string; name: string; telegramUserId: string | null; auditRef: string; lastReminderAt: Date | null }>(
+    `SELECT o.id, o.name, o."telegramUserId"::text AS "telegramUserId", o."auditRef"::text AS "auditRef",
+       (SELECT max(e."createdAt") FROM "AuditEvent" e
+        WHERE e.action = 'BUSINESS_APPROVAL_REMINDER_SENT' AND e."entityRef" = o."auditRef") AS "lastReminderAt"
+     FROM "Organization" o WHERE o.id = $1 AND o.status = 'PENDING_APPROVAL'`,
+    [orgId],
+  );
+  const business = rows[0];
+  if (!business?.telegramUserId) return;
+  if (business.lastReminderAt && Date.now() - new Date(business.lastReminderAt).getTime() < 24 * 60 * 60 * 1000) return;
+
+  const sent = await callTelegram('sendMessage', {
+    chat_id: Number(business.telegramUserId),
+    text: 'A quick update from NextTutor: your business registration is still awaiting review. You do not need to submit it again. We will notify you when the review is complete.',
+  });
+  if (!sent) throw new Error('The reminder could not be delivered through Telegram.');
+  await recordAdminAudit('BUSINESS_APPROVAL_REMINDER_SENT', 'ORGANIZATION', business.auditRef, {
+    organizationId: business.id,
+    organizationName: business.name,
+    cooldownHours: 24,
+  });
+  revalidatePath('/admin');
+}
 
 export async function activateBusinessSubscription(formData: FormData) {
   await requireAdmin();
