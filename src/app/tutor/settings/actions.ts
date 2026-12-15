@@ -2,8 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
+import { del } from '@vercel/blob';
 import { pool } from '@/lib/db';
-import { getSession } from '@/lib/session';
+import { getSession, SESSION_COOKIE } from '@/lib/session';
 
 // The same stored values the bot's /settings writes.
 export async function updateAlerts(formData: FormData) {
@@ -53,4 +55,51 @@ export async function undoTooFarSefer(formData: FormData) {
   );
   revalidatePath('/tutor/settings');
   revalidatePath('/tutor');
+}
+
+// Permanently deletes the tutor's account data, the same as the bot's account departure for tutors.
+// Documents and the profile photo are removed from private storage too.
+export async function deleteTutorAccount(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/tutor/settings');
+  if (String(formData.get('confirm') ?? '') !== 'DELETE') redirect('/tutor/settings?error=confirm');
+
+  const telegramId = Number(session.telegramId);
+  const { rows } = await pool.query<{ id: string; auditRef: string }>(
+    `SELECT id, "auditRef" FROM "TelegramSubscriber" WHERE "telegramId" = $1`,
+    [telegramId],
+  );
+  const tutor = rows[0];
+  if (!tutor) redirect('/tutor/settings?error=notfound');
+
+  const { rows: docs } = await pool.query<{ blobPath: string }>(
+    `SELECT "blobPath" FROM "TutorDocument" WHERE "subscriberId" = $1`,
+    [tutor.id],
+  );
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`DELETE FROM "Feedback" WHERE "fromTelegramId" = $1 AND role = 'TUTOR'`, [telegramId]);
+    await client.query(
+      `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType") VALUES ($1, 'TUTOR', 'ACCOUNT_LEFT', 'TUTOR')`,
+      [tutor.auditRef],
+    );
+    // Cascades remove preferences, delivery history, applications, responses, sefer exclusions, documents and queued notifications.
+    await client.query(`DELETE FROM "TelegramSubscriber" WHERE id = $1`, [tutor.id]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  for (const d of docs) {
+    await del(d.blobPath).catch((err) => console.error('Could not remove a deleted document:', err));
+  }
+
+  const jar = await cookies();
+  jar.delete(SESSION_COOKIE);
+  redirect('/?deleted=1');
 }

@@ -5,7 +5,7 @@ import { ArrowLeft, Bell, BellOff, Pause, Play, Ban } from 'lucide-react';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { getTutorProfile } from '@/lib/tutors';
-import { updateAlerts, undoTooFarSefer } from './actions';
+import { updateAlerts, undoTooFarSefer, deleteTutorAccount } from './actions';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -85,6 +85,16 @@ async function SettingsContent() {
           <input type="hidden" name="action" value="stop" />
           <Button type="submit" variant="outline" className="w-full text-red-600 hover:text-red-700 dark:text-red-300"><Ban className="h-4 w-4" /> Stop all messages</Button>
         </form>
+        <Card className="lg:col-span-2 border-red-200">
+          <CardContent className="space-y-3 p-5">
+            <p className="font-semibold text-red-700">Delete my tutor account</p>
+            <p className="text-sm text-muted-foreground">This permanently deletes your profile, preferences, documents, photo, application history and delivery history. It cannot be undone. Your Telegram chat with the bot stays, but NextTutor stops messaging you.</p>
+            <form action={deleteTutorAccount} className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <input name="confirm" required pattern="DELETE" placeholder="Type DELETE to confirm" className="h-10 flex-1 rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-red-400" />
+              <Button type="submit" variant="ghost" className="bg-red-600 text-white hover:bg-red-700 hover:text-white">Delete account</Button>
+            </form>
+          </CardContent>
+        </Card>
         {tooFar.length ? (
           <Card className="lg:col-span-2">
             <CardContent className="space-y-3 p-5">
