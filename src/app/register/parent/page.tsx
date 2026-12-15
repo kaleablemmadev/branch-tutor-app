@@ -15,6 +15,7 @@ import { Phone, Users, MapPin, BookOpen, CalendarDays, Wallet, UserRound, Sticky
 const ERRORS: Record<string, string> = {
   contact: 'Please enter a phone number or Telegram @username.',
   grades: 'Please choose at least one grade.',
+  child: 'Please choose a child profile or enter a name for a new one.',
   area: 'Please choose a sub-city.',
   sessions: 'Please choose how many sessions per week.',
   budget: `Please enter a monthly budget between ${BUDGET_MIN} and ${BUDGET_MAX} ETB.`,
