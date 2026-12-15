@@ -48,6 +48,27 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
   const o = rows[0];
   if (!o) notFound();
 
+  const { rows: similarOffers } = await pool.query<{
+    id: string; title: string; subCity: string; gradeLevels: string[];
+    subjects: string[]; salaryUnit: string; salaryAmountEtb: number; monthlySalaryEtb: number;
+  }>(
+    `SELECT t.id, t.title, t."subCity", t."gradeLevels", t.subjects,
+            t."salaryUnit", t."salaryAmountEtb", t."monthlySalaryEtb"
+     FROM "TutoringOffer" t
+     JOIN "Organization" org ON org.id = t."organizationId"
+     WHERE t.id <> $1 AND t.status = 'OPEN' AND org.status IN ('ACTIVE', 'TRIAL')
+       AND (t."preferredTutorGender" IS NULL OR ($6::text IS NOT NULL AND t."preferredTutorGender" = $6))
+       AND (t."gradeLevels" && $2::text[] OR t.subjects && $3::text[] OR t."subCity" = $4)
+       AND ${canSeeOfferSql('t', '$5::bigint')}
+     ORDER BY
+       (CASE WHEN t."subCity" = $4 THEN 4 ELSE 0 END +
+        CASE WHEN t."gradeLevels" && $2::text[] THEN 3 ELSE 0 END +
+        CASE WHEN cardinality($3::text[]) > 0 AND t.subjects && $3::text[] THEN 2 ELSE 0 END) DESC,
+       t."postedAt" DESC
+     LIMIT 4`,
+    [id, o.gradeLevels, o.subjects, o.subCity, Number(session.telegramId), profile.gender],
+  );
+
   const pay = o.salaryUnit === 'HOUR'
     ? `${o.salaryAmountEtb.toLocaleString()} ETB / hour`
     : `${o.salaryAmountEtb.toLocaleString()} ETB / month`;
@@ -114,6 +135,31 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
       </Card>
 
       <OfferActions t={t} offerId={o.id} title={o.title} initiallyApplied={o.applied} initiallySaved={o.saved} isOpen={o.status === 'OPEN'} hasPhone={Boolean(profile.phoneNumber)} />
+
+      {similarOffers.length ? (
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-lg font-semibold">Similar opportunities</h2>
+            <p className="text-sm text-muted-foreground">Other open offers matching this offer's grades, subjects, or area.</p>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {similarOffers.map((offer) => (
+              <li key={offer.id}>
+                <Card className="h-full transition-colors hover:border-primary/50">
+                  <CardContent className="space-y-2 p-4">
+                    <Link href={`/tutor/offers/${offer.id}`} className="font-medium underline-offset-4 hover:underline">{offer.title}</Link>
+                    <p className="text-xs text-muted-foreground">{offer.gradeLevels.join(', ')} · {offer.subCity}</p>
+                    <p className="text-sm font-semibold text-primary">
+                      {offer.salaryAmountEtb.toLocaleString()} ETB / {offer.salaryUnit === 'HOUR' ? 'hour' : 'month'}
+                    </p>
+                    {offer.subjects.length ? <p className="text-xs text-muted-foreground">{offer.subjects.join(', ')}</p> : null}
+                  </CardContent>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </main>
   );
 }
