@@ -13,7 +13,7 @@ async function authorizedAssignment(assignmentId: string, telegramId: number) {
      FROM "Assignment" a
      JOIN "ParentRequest" r ON r.id = a."requestId"
      JOIN "Organization" o ON o.id = a."organizationId"
-     WHERE a.id = $1 AND a.status IN ('ACCEPTED','PAID')
+     WHERE a.id = $1 AND a.status IN ('ACCEPTED','PAID') AND o.status IN ('ACTIVE','TRIAL','PENDING_APPROVAL')
        AND (o."telegramUserId" = $2 OR EXISTS (
          SELECT 1 FROM "OrganizationMember" m
          WHERE m."organizationId" = o.id AND m."telegramUserId" = $2
