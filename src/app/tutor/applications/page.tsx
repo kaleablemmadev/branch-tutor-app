@@ -11,7 +11,26 @@ import { confirmPlacementTutor, remindBusinessPlacement } from '../actions-featu
 import { withdrawApplication, replyToBusinessNote } from './actions';
 import { getStrings } from '@/lib/i18n';
 
-async function MyApplications({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; minPay?: string; replied?: string }> }) {
+type ApplicationStageEvent = { stage: string; createdAt: Date };
+
+function ApplicationStageHistory({ events }: { events: ApplicationStageEvent[] }) {
+  if (!events.length) return null;
+  return (
+    <div className="rounded-lg bg-muted/30 p-3 text-xs">
+      <p className="mb-2 font-medium">Application history</p>
+      <ol className="space-y-1.5 text-muted-foreground">
+        {events.slice(0, 5).map((event, index) => (
+          <li key={`${event.createdAt.toISOString()}-${index}`}>
+            <span className="font-medium text-foreground">{event.stage.toLowerCase().replaceAll('_', ' ')}</span>
+            {' · '}{new Date(event.createdAt).toLocaleString('en-GB')}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+async function MyApplications({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; minPay?: string; replied?: string; withdrawn?: string }> }) {
   const params = await searchParams;
   const allowedStatuses = ['PENDING', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'];
   const statusFilter = allowedStatuses.includes(params.status ?? '') ? params.status! : 'ALL';
@@ -59,6 +78,22 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
      LIMIT 100`,
     [Number(session.telegramId), statusFilter, searchTerm, minPay],
   );
+  const offerIds = rows.map((row) => row.offerId);
+  const { rows: historyRows } = offerIds.length ? await pool.query<{ offerId: string; stage: string; createdAt: Date }>(
+    `SELECT metadata->>'offerId' AS "offerId", metadata->>'stage' AS stage, "createdAt"
+     FROM "AuditEvent"
+     WHERE action IN ('APPLICANT_STAGE_UPDATED', 'TUTOR_APPLICATION_WITHDRAWN')
+       AND metadata->>'tutorTelegramId' = $1
+       AND metadata->>'offerId' = ANY($2::text[])
+     ORDER BY "createdAt" DESC LIMIT 300`,
+    [String(session.telegramId), offerIds],
+  ) : { rows: [] as { offerId: string; stage: string; createdAt: Date }[] };
+  const historyByOffer = new Map<string, ApplicationStageEvent[]>();
+  for (const event of historyRows) {
+    const existing = historyByOffer.get(event.offerId) ?? [];
+    existing.push({ stage: event.stage ?? 'UPDATED', createdAt: event.createdAt });
+    historyByOffer.set(event.offerId, existing);
+  }
 
   return (
     <main className="wide space-y-6 pb-16">
@@ -68,6 +103,7 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
         <p className="text-sm text-muted-foreground">{t.applicationsSub}</p>
       </div>
       {params.replied === '1' ? <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your reply was sent to the business.</p> : null}
+      {params.withdrawn === '1' ? <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your application was withdrawn.</p> : null}
       <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {([{ key: 'PENDING', label: 'Pending' }, { key: 'ACCEPTED', label: 'Accepted' }, { key: 'REJECTED', label: 'Rejected' }, { key: 'WITHDRAWN', label: 'Withdrawn' }] as const).map((item) => (
           <Link key={item.key} href={statusHref(item.key)} aria-current={statusFilter === item.key ? 'page' : undefined} className={`rounded-xl border p-3 transition hover:border-primary/50 ${statusFilter === item.key ? 'border-primary bg-primary/5' : ''}`}>
@@ -99,6 +135,7 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
                     </div>
                     <Badge variant={r.status === 'ACCEPTED' ? 'success' : r.status === 'REJECTED' || r.status === 'WITHDRAWN' ? 'secondary' : 'warning'}>{r.status.toLowerCase()}</Badge>
                   </div>
+                  <ApplicationStageHistory events={historyByOffer.get(r.offerId) ?? []} />
                   {r.status === 'PENDING' ? <form action={withdrawApplication} className="border-t pt-3"><input type="hidden" name="offerId" value={r.offerId} /><Button type="submit" size="sm" variant="outline">Withdraw application</Button></form> : null}
                   {r.ownerNote ? <div className="space-y-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
                     <p className="font-medium">Note from the business</p><p className="whitespace-pre-wrap">{r.ownerNote}</p>
@@ -141,7 +178,7 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
   );
 }
 
-export default function MyApplicationsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; minPay?: string; replied?: string }> }) {
+export default function MyApplicationsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; minPay?: string; replied?: string; withdrawn?: string }> }) {
   return (
     <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}>
       <MyApplications searchParams={searchParams} />

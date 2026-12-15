@@ -10,13 +10,26 @@ export async function withdrawApplication(formData: FormData) {
   if (!session) redirect('/signin?next=/tutor/applications');
   const offerId = String(formData.get('offerId') ?? '').trim();
   if (!offerId || offerId.length > 100) redirect('/tutor/applications');
-  const { rows } = await pool.query<{ offerTitle: string; ownerTelegramId: string | null; tutorName: string | null }>(
+  const { rows } = await pool.query<{ offerTitle: string; ownerTelegramId: string | null; tutorName: string | null; auditRef: string | null }>(
     `UPDATE "OfferApplication" a SET status = 'WITHDRAWN', "pipelineStage" = 'WITHDRAWN', "decidedAt" = now()
      FROM "TelegramSubscriber" s, "TutoringOffer" t, "Organization" o
      WHERE s.id = a."subscriberId" AND s."telegramId" = $1 AND a."offerId" = $2 AND a.status = 'PENDING'
        AND t.id = a."offerId" AND o.id = t."organizationId"
-     RETURNING t.title AS "offerTitle", o."telegramUserId"::text AS "ownerTelegramId", s."firstName" AS "tutorName"`,
+     RETURNING t.title AS "offerTitle", o."telegramUserId"::text AS "ownerTelegramId",
+               s."firstName" AS "tutorName", s."auditRef" AS "auditRef"`,
     [Number(session.telegramId), offerId]);
+  if (rows[0]?.auditRef) {
+    await pool.query(
+      `INSERT INTO "AuditEvent"
+         ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
+       VALUES (
+         $1, 'TUTOR', 'TUTOR_APPLICATION_WITHDRAWN', 'OFFER',
+         CASE WHEN $2::text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN $2::uuid ELSE NULL END,
+         jsonb_build_object('offerId', $2, 'tutorTelegramId', $3::text, 'stage', 'WITHDRAWN')
+       )`,
+      [rows[0].auditRef, offerId, Number(session.telegramId)],
+    );
+  }
   if (rows[0]?.ownerTelegramId) {
     await sendTelegramMessage(Number(rows[0].ownerTelegramId), `${rows[0].tutorName || 'A tutor'} withdrew their application for "${rows[0].offerTitle}".`)
       .catch((error) => console.error('Could not notify business about withdrawn application:', error));
