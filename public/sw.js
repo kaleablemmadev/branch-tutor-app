@@ -1,4 +1,42 @@
-// Shows one tutor offer notification at a time. The same tag replaces the previous one.
+const CACHE_NAME = 'branch-tutor-shell-v1';
+const SHELL = ['/offline.html', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg'];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+
+  // Authenticated APIs and private dashboard HTML are never cached.
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_next/data/')) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request).catch(async () => {
+      const cached = await caches.match('/offline.html');
+      return cached || new Response('You are offline. Reconnect and try again.', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    }));
+    return;
+  }
+
+  if (url.pathname.startsWith('/_next/static/') || SHELL.includes(url.pathname)) {
+    event.respondWith(caches.match(request).then((cached) => cached || fetch(request).then((response) => {
+      if (response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+      }
+      return response;
+    })));
+  }
+});
+
+// Preserve Branch Tutor web-push notifications.
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = {}; }
@@ -7,6 +45,8 @@ self.addEventListener('push', (event) => {
     body: data.body || 'Open Branch Tutor to see it.',
     tag: 'branch-tutor-offers',
     renotify: true,
+    icon: '/icon-192.svg',
+    badge: '/icon-192.svg',
     data: { url: data.url || '/tutor' },
   }));
 });
