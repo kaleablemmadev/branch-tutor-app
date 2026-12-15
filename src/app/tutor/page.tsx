@@ -10,6 +10,7 @@ import OfferSearch, { type OfferCard } from './search/OfferSearch';
 import DetailsCard from './DetailsCard';
 import NotificationBar from '@/components/NotificationBar';
 import PushOptIn from '@/components/PushOptIn';
+import InstallAppButton from '@/components/InstallAppButton';
 import TutorWelcomeTour from './TutorWelcomeTour';
 import LanguageToggle from '@/components/LanguageToggle';
 import { getStrings } from '@/lib/i18n';
@@ -88,6 +89,7 @@ async function TutorHome() {
           <Link href="/tutor/applications" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition hover:bg-muted"><ClipboardList className="h-4 w-4" /> My applications</Link>
           <Link href="/tutor/saved" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition hover:bg-muted"><Bookmark className="h-4 w-4" /> Saved offers</Link>
           <TutorWelcomeTour />
+          <InstallAppButton />
         </div>
         <PushOptIn />
         <NotificationBar t={t} />
