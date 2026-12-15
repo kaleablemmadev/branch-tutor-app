@@ -21,12 +21,21 @@ async function ChildrenContent({ searchParams }: { searchParams: Promise<{ error
     [Number(session.telegramId)],
   );
   if (!parents[0]) redirect('/register/parent');
-  const { rows: children } = await pool.query<{ id: string; name: string; createdAt: Date; requestCount: number }>(
-    `SELECT c.id, c.name, c."createdAt", count(r.id)::int AS "requestCount"
+  const { rows: children } = await pool.query<{ id: string; name: string; createdAt: Date; requestCount: number; latestRequestId: string | null; latestRequestGrade: string | null; latestRequestArea: string | null; latestRequestStatus: string | null; latestRequestAt: Date | null }>(
+    `SELECT c.id, c.name, c."createdAt", count(r.id)::int AS "requestCount",
+            latest.id AS "latestRequestId", latest."gradeLevel" AS "latestRequestGrade",
+            latest."subCity" AS "latestRequestArea", latest.status AS "latestRequestStatus",
+            latest."createdAt" AS "latestRequestAt"
      FROM "ParentChild" c
      LEFT JOIN "ParentRequest" r ON r."childId" = c.id AND r."parentId" = c."parentId"
+     LEFT JOIN LATERAL (
+       SELECT pr.id, pr."gradeLevel", pr."subCity", pr.status, pr."createdAt"
+       FROM "ParentRequest" pr
+       WHERE pr."childId" = c.id AND pr."parentId" = c."parentId"
+       ORDER BY pr."createdAt" DESC LIMIT 1
+     ) latest ON true
      WHERE c."parentId" = $1
-     GROUP BY c.id
+     GROUP BY c.id, latest.id, latest."gradeLevel", latest."subCity", latest.status, latest."createdAt"
      ORDER BY c."createdAt" ASC`,
     [parents[0].id],
   );
@@ -54,6 +63,13 @@ async function ChildrenContent({ searchParams }: { searchParams: Promise<{ error
         {children.length === 0 ? <p className="text-sm text-muted-foreground">No child profiles yet. Add one above or create one when submitting your first request.</p> : null}
         {children.map((child) => <Card key={child.id}><CardContent className="space-y-3 p-4">
           <div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><Baby className="h-5 w-5 shrink-0 text-primary"/><div className="min-w-0"><p className="font-medium">{child.name}</p><p className="text-xs text-muted-foreground">{child.requestCount} {child.requestCount === 1 ? 'request' : 'requests'}</p></div></div></div>
+          {child.latestRequestId ? <div className="rounded-lg bg-muted/50 p-3">
+            <p className="text-xs font-medium text-muted-foreground">Most recent request</p>
+            <Link href={`/parent/${child.latestRequestId}`} className="mt-1 block text-sm font-medium underline-offset-4 hover:underline">
+              {child.latestRequestGrade} · {child.latestRequestArea}
+            </Link>
+            <p className="mt-1 text-xs text-muted-foreground">{child.latestRequestStatus?.toLowerCase()} · {child.latestRequestAt ? new Date(child.latestRequestAt).toLocaleDateString('en-GB') : ''}</p>
+          </div> : <p className="text-xs text-muted-foreground">No tutoring requests yet.</p>}
           <form action={renameParentChild} className="flex flex-col gap-2 sm:flex-row">
             <input type="hidden" name="childId" value={child.id}/>
             <Input name="name" required maxLength={60} defaultValue={child.name} aria-label={`Rename ${child.name}`}/>
