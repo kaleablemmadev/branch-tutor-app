@@ -15,12 +15,15 @@ import ExternalTutorInviteManager from './ExternalTutorInviteManager';
 import ApplicantComparison from './ApplicantComparison';
 import { saveOwnerNote, confirmPlacementOwner, updateApplicantStage, updateExternalApplicantStage, setOfferStatus } from './actions';
 
-async function Applicants({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string }> }) {
+async function Applicants({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string; stage?: string; q?: string }> }) {
   await connection();
   const session = await getSession();
   if (!session) redirect('/signin?next=/business');
   const { id } = await params;
-  const { updated } = await searchParams;
+  const { updated, stage, q } = await searchParams;
+  const stageOptions = ['NEW', 'REVIEWING', 'SHORTLISTED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'];
+  const stageFilter = stageOptions.includes(stage ?? '') ? stage! : 'ALL';
+  const searchTerm = String(q ?? '').trim().slice(0, 80).toLocaleLowerCase();
   const access = await getBusinessAccess(session.telegramId);
   const canEditOffers = access?.permissions.includes('offers:edit') ?? false;
   const canViewApplicants = access?.permissions.some((permission) => permission === 'applicants:view' || permission === 'applicants:manage') ?? false;
@@ -58,6 +61,15 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
      ORDER BY a."createdAt" DESC`,
     [id, Number(session.telegramId)],
   )).rows : [];
+
+  const matchesText = (values: unknown[]) => !searchTerm || values.some((value) => String(value ?? '').toLocaleLowerCase().includes(searchTerm));
+  const filteredApplicants = applicants.filter((a) =>
+    (stageFilter === 'ALL' || a.pipelineStage === stageFilter) &&
+    matchesText([a.name, a.subCity, a.seferName, ...a.grades, a.gender, a.phone]));
+  const filteredExternalApplicants = externalApplicants.filter((a) =>
+    (stageFilter === 'ALL' || a.pipelineStage === stageFilter) &&
+    matchesText([a.fullName, a.phoneNumber, a.subCity, ...a.grades, ...a.subjects, a.gender]));
+  const filteredTotal = filteredApplicants.length + filteredExternalApplicants.length;
 
   return (
     <main className="wide space-y-6 pb-16">
@@ -102,14 +114,15 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
         <Card><CardContent className="p-4 text-sm text-muted-foreground">You can view this offer, but your team permissions do not include applicant access.</CardContent></Card>
       )}
 
+      {canViewApplicants ? <Card><CardContent className="space-y-3 p-4"><div><p className="font-semibold">Find applicants</p><p className="text-xs text-muted-foreground">Filter registered and external applicants by stage or search their name, location, grade, subject or revealed contact details.</p></div><form method="get" className="grid gap-2 sm:grid-cols-[1fr_180px_auto]"><input name="q" defaultValue={q ?? ''} maxLength={80} placeholder="Name, location, grade, subject…" className="h-10 min-w-0 rounded-lg border bg-background px-3 text-sm"/><select name="stage" defaultValue={stageFilter} className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="ALL">All stages</option>{stageOptions.map((value) => <option key={value} value={value}>{value.replaceAll('_',' ').toLowerCase()}</option>)}</select><Button type="submit" size="sm">Filter</Button></form><p className="text-xs text-muted-foreground" aria-live="polite">Showing {filteredTotal} of {applicants.length + externalApplicants.length} applicants.</p></CardContent></Card> : null}
       {canManageInvites ? <ExternalTutorInviteManager offerId={id} offerOpen={rows[0].status === 'OPEN'} /> : null}
       {canViewApplicants ? <ApplicantComparison applicants={applicants} /> : null}
 
-      {externalApplicants.length ? (
+      {filteredExternalApplicants.length ? (
         <section className="space-y-3">
           <div><h2 className="text-xl font-semibold tracking-tight">External tutor applications</h2><p className="text-sm text-muted-foreground">Applications submitted through private links by tutors without a Branch Tutor account.</p></div>
           <ul className="grid gap-4 md:grid-cols-2">
-            {externalApplicants.map((a) => (
+            {filteredExternalApplicants.map((a) => (
               <li key={a.id}>
                 <Card><CardContent className="space-y-3 p-5">
                   <div className="flex items-start justify-between gap-3"><div><p className="font-semibold">{a.fullName}</p><p className="text-xs text-muted-foreground">Applied {new Date(a.createdAt).toLocaleDateString('en-GB')}</p></div><Badge variant={a.pipelineStage === 'ACCEPTED' ? 'success' : a.pipelineStage === 'REJECTED' ? 'secondary' : 'warning'}>{a.pipelineStage.toLowerCase()}</Badge></div>
@@ -141,9 +154,11 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
 
       {!canViewApplicants ? null : applicants.length === 0 && externalApplicants.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-muted-foreground">No applicants yet. Tutors who tap Apply will appear here.</CardContent></Card>
+      ) : filteredTotal === 0 ? (
+        <Card><CardContent className="p-8 text-center text-muted-foreground">No applicants match these filters. Try another stage or search term.</CardContent></Card>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
-          {applicants.map((a) => (
+          {filteredApplicants.map((a) => (
             <li key={a.tutorId}>
               <Card>
                 <CardContent className="space-y-4 p-5">
@@ -217,7 +232,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
   );
 }
 
-export default function OfferApplicantsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string }> }) {
+export default function OfferApplicantsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string; stage?: string; q?: string }> }) {
   return (
     <Suspense fallback={<p className="p-8 text-center text-muted-foreground">Loading applicants…</p>}>
       <Applicants params={params} searchParams={searchParams} />
