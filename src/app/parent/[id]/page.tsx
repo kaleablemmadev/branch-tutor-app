@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { ParentProgressTimeline } from './ProgressTimeline';
 
 async function ParentRequestDetailContent({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; updated?: string; feedback?: string }> }) {
   await connection();
@@ -86,6 +87,7 @@ async function ParentRequestDetailContent({ params, searchParams }: { params: Pr
         <div><h2 className="font-semibold">Agency responses</h2><p className="text-sm text-muted-foreground">See which agencies have received or accepted this request.</p></div>
         {agencies.length ? <ul className="divide-y">{agencies.map((a) => <li key={a.id} className="space-y-1 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{a.name}</p><Badge variant={a.status === 'PLACED' ? 'success' : a.status === 'SENT' ? 'warning' : 'secondary'}>{a.status.toLowerCase()}</Badge></div><p className="text-sm text-muted-foreground">{assignmentLabel(a)}</p><p className="text-xs text-muted-foreground">{a.reviewCount >= 3 && a.averageRating !== null ? `Parent rating: ${a.averageRating.toFixed(1)}/5 from ${a.reviewCount} reviews` : 'Building parent review history'} · {a.completedPlacements} confirmed placements</p><p className="text-xs text-muted-foreground">Received {new Date(a.sentAt).toLocaleDateString('en-GB')}{a.acceptedAt ? ` · Accepted ${new Date(a.acceptedAt).toLocaleDateString('en-GB')}` : ''}{a.paidAt ? ` · Payment ${new Date(a.paidAt).toLocaleDateString('en-GB')}` : ''}{a.placedAt ? ` · Placed ${new Date(a.placedAt).toLocaleDateString('en-GB')}` : ''}</p></li>)}</ul> : <p className="py-3 text-sm text-muted-foreground">No agency has responded to this request yet.</p>}
       </CardContent></Card>
+      <ParentProgressTimeline requestId={id} />
       {agencies.some((a) => a.status === 'PLACED') ? <form action={createReplacementRequest}><input type="hidden" name="requestId" value={id}/><Button type="submit" variant="outline" className="w-full">Request a replacement tutor</Button></form> : null}
       <form action={createRequestFromPrevious}><input type="hidden" name="requestId" value={id}/><Button type="submit" variant="outline" className="w-full">Create a new request using these details</Button></form>
       {agencies.filter((a) => a.status === 'PLACED').map((a) => {
