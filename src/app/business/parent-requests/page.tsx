@@ -1,4 +1,5 @@
 import { connection } from 'next/server';
+import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Users } from 'lucide-react';
@@ -18,7 +19,7 @@ type TutorRow = { id: string; name: string; subCity: string | null; grades: stri
 type ShareRow = { id: string; assignmentId: string; tutorName: string; responseStatus: string; expiresAt: Date; revokedAt: Date | null };
 type FeedbackRow = { assignmentId: string; rating: number; category: string; comment: string | null; createdAt: Date };
 
-export default async function BusinessParentRequestsPage() {
+async function BusinessParentRequestsContent() {
   await connection();
   const session = await getSession();
   if (!session) redirect('/signin?next=/business/parent-requests');
@@ -81,4 +82,8 @@ export default async function BusinessParentRequestsPage() {
       </ul>
     </main>
   );
+}
+
+export default function BusinessParentRequestsPage() {
+  return <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}><BusinessParentRequestsContent /></Suspense>;
 }
