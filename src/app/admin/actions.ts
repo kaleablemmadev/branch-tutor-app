@@ -272,3 +272,43 @@ export async function rejectBusinessSignup(formData: FormData) {
   }
   revalidatePath('/admin');
 }
+
+
+export async function setTutorAccountStatus(formData: FormData) {
+  await requireAdmin();
+  const tutorId = String(formData.get('tutorId') ?? '').trim();
+  const status = String(formData.get('status') ?? '').trim();
+  const reason = String(formData.get('reason') ?? '').trim().slice(0, 250);
+  if (!tutorId || !['ACTIVE', 'PAUSED'].includes(status)) return;
+  if (status === 'PAUSED' && reason.length < 5) return;
+
+  const session = await getSession();
+  if (!session) notFound();
+  const { rows: actors } = await pool.query<{ auditRef: string }>(
+    `SELECT "auditRef"::text AS "auditRef" FROM "TelegramSubscriber" WHERE "telegramId" = $1`,
+    [Number(session.telegramId)],
+  );
+  if (!actors[0]) throw new Error('Admin audit identity was not found.');
+
+  const { rows: tutors } = await pool.query<{ id: string; auditRef: string; previousStatus: string }>(
+    `UPDATE "TelegramSubscriber"
+     SET status = $2::"SubscriberStatus"
+     WHERE id = $1 AND status <> 'STOPPED'
+     RETURNING id, "auditRef"::text AS "auditRef", status::text AS "previousStatus"`,
+    [tutorId, status],
+  );
+  if (!tutors[0]) return;
+
+  await pool.query(
+    `INSERT INTO "AuditEvent"
+       ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
+     VALUES ($1::uuid, 'SYSTEM', $2, 'TUTOR', $3::uuid, $4::jsonb)`,
+    [
+      actors[0].auditRef,
+      status === 'PAUSED' ? 'TUTOR_ACCOUNT_PAUSED' : 'TUTOR_ACCOUNT_REACTIVATED',
+      tutors[0].auditRef,
+      JSON.stringify({ adminTelegramId: Number(session.telegramId), subscriberId: tutors[0].id, reason: reason || null }),
+    ],
+  );
+  revalidatePath('/admin');
+}
