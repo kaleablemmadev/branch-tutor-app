@@ -100,7 +100,7 @@ export async function GET(request: Request) {
   }
 
   const headers = rows.length ? Object.keys(rows[0]) : [];
-  const body = [headers.map(csvCell).join(','), ...rows.map((row) => headers.map((key) => csvCell(row[key])).join(','))].join('\r\n');
+  const body = '\uFEFF' + [headers.map(csvCell).join(','), ...rows.map((row) => headers.map((key) => csvCell(row[key])).join(','))].join('\r\n');
   return new Response(body, {
     headers: {
       'content-type': 'text/csv; charset=utf-8',
