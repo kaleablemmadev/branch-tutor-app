@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ArrowLeft, BookOpen, Clock3, GraduationCap, MapPin, Wallet } from 'lucide-react';
+import { ArrowLeft, BookOpen, Clock3, GraduationCap, MapPin, Wallet, AlertTriangle, Lightbulb } from 'lucide-react';
 import Link from 'next/link';
 import { createOffer } from './actions';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
 
 type Sefer = { id: string; name: string; subCity: string };
+type SimilarOffer = { id: string; title: string; subCity: string; gradeLevels: string[]; locationDetail: string | null; monthlySalaryEtb: number };
 
 const ERROR_TEXT: Record<string, string> = {
   grades: 'Choose at least one grade.',
@@ -25,9 +26,11 @@ const ERROR_TEXT: Record<string, string> = {
   gender: 'Choose Male, Female, or No preference for this offer.',
 };
 
-export default function OfferForm({ sefers, error }: { sefers: Sefer[]; error?: string }) {
+export default function OfferForm({ sefers, error, similarOffers = [] }: { sefers: Sefer[]; error?: string; similarOffers?: SimilarOffer[] }) {
   const [subCity, setSubCity] = useState('');
   const [salaryUnit, setSalaryUnit] = useState<'MONTH' | 'HOUR'>('MONTH');
+  const [selectedGrades, setSelectedGrades] = useState<string[]>([]);
+  const duplicates = similarOffers.filter((offer) => offer.subCity === subCity && selectedGrades.some((grade) => offer.gradeLevels.includes(grade)));
   const citySefers = useMemo(() => sefers.filter((s) => s.subCity === subCity), [sefers, subCity]);
 
   return (
@@ -37,6 +40,8 @@ export default function OfferForm({ sefers, error }: { sefers: Sefer[]; error?: 
           {ERROR_TEXT[error]}
         </div>
       ) : null}
+
+      {duplicates.length ? <Card className="border-amber-300 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/20"><CardContent className="space-y-2 p-4"><div className="flex items-center gap-2 font-semibold text-amber-900 dark:text-amber-200"><AlertTriangle className="h-4 w-4"/> Similar open offers already exist</div><p className="text-xs text-amber-900/80 dark:text-amber-200/80">Check whether one of these offers is still active before publishing another. You can still publish if this is a separate opportunity.</p><ul className="space-y-1">{duplicates.slice(0,5).map((offer) => <li key={offer.id} className="text-sm text-amber-950 dark:text-amber-100">{offer.title} · {offer.locationDetail || offer.subCity} · {offer.monthlySalaryEtb.toLocaleString()} ETB/month</li>)}</ul></CardContent></Card> : null}
 
       <Card>
         <CardHeader className="pb-3">
@@ -50,7 +55,7 @@ export default function OfferForm({ sefers, error }: { sefers: Sefer[]; error?: 
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {GRADES.map((grade) => (
                 <label key={grade} className="group cursor-pointer">
-                  <input type="checkbox" name="grades" value={grade} className="peer sr-only" />
+                  <input type="checkbox" name="grades" value={grade} onChange={(event) => setSelectedGrades((current) => event.target.checked ? [...current, grade] : current.filter((item) => item !== grade))} className="peer sr-only" />
                   <span className="flex min-h-10 items-center justify-center rounded-xl border border-border bg-background px-2 py-2 text-sm transition hover:border-primary/50 peer-checked:border-primary peer-checked:bg-accent peer-checked:font-semibold peer-checked:text-accent-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
                     {grade}
                   </span>
@@ -154,6 +159,8 @@ export default function OfferForm({ sefers, error }: { sefers: Sefer[]; error?: 
           <p className="mt-2 text-xs text-muted-foreground">Up to 200 characters.</p>
         </CardContent>
       </Card>
+
+      <Card><CardContent className="space-y-3 p-4"><div className="flex items-center gap-2 font-semibold"><Lightbulb className="h-4 w-4 text-primary"/> Before publishing</div><ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground"><li>Choose the most precise location you can share safely.</li><li>List the exact subjects and grade levels required.</li><li>Make the schedule and salary basis explicit.</li><li>Describe only genuine requirements; avoid discriminatory or unrelated criteria.</li></ul></CardContent></Card>
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
         <Button asChild variant="outline"><Link href="/business"><ArrowLeft className="h-4 w-4" /> Back to dashboard</Link></Button>
