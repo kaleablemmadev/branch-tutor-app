@@ -272,3 +272,42 @@ export async function rejectBusinessSignup(formData: FormData) {
   }
   revalidatePath('/admin');
 }
+
+
+export async function setTutorAccountStatus(formData: FormData) {
+  await requireAdmin();
+  const tutorId = String(formData.get('tutorId') ?? '').trim();
+  const status = String(formData.get('status') ?? '').trim();
+  const reason = String(formData.get('reason') ?? '').trim().slice(0, 250);
+  if (!tutorId || !['ACTIVE', 'PAUSED'].includes(status)) return;
+  if (status === 'PAUSED' && reason.length < 5) return;
+
+  const session = await getSession();
+  if (!session) notFound();
+  const { rows: updated } = await pool.query<{ id: string }>(
+    `WITH actor AS (
+       SELECT "auditRef" FROM "TelegramSubscriber" WHERE "telegramId" = $3
+     ),
+     changed AS (
+       UPDATE "TelegramSubscriber"
+       SET status = $2::"SubscriberStatus"
+       WHERE id = $1 AND status <> 'STOPPED' AND status <> $2::"SubscriberStatus"
+         AND EXISTS (SELECT 1 FROM actor)
+       RETURNING id, "auditRef"
+     ),
+     logged AS (
+       INSERT INTO "AuditEvent"
+         ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
+       SELECT actor."auditRef", 'SYSTEM',
+              CASE WHEN $2 = 'PAUSED' THEN 'TUTOR_ACCOUNT_PAUSED' ELSE 'TUTOR_ACCOUNT_REACTIVATED' END,
+              'TUTOR', changed."auditRef",
+              jsonb_build_object('adminTelegramId', $3::bigint, 'subscriberId', changed.id, 'reason', NULLIF($4, ''))
+       FROM actor CROSS JOIN changed
+       RETURNING id
+     )
+     SELECT changed.id FROM changed CROSS JOIN logged`,
+    [tutorId, status, Number(session.telegramId), reason],
+  );
+  if (!updated[0]) return;
+  revalidatePath('/admin');
+}

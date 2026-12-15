@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
-import { setBusinessVerified, setReportStatus, rejectBusinessLeaveRequest, approveBusinessLeaveRequest, setSeferStatus, approveBusinessSignup, rejectBusinessSignup } from './actions';
+import { setBusinessVerified, setReportStatus, rejectBusinessLeaveRequest, approveBusinessLeaveRequest, setSeferStatus, approveBusinessSignup, rejectBusinessSignup, setTutorAccountStatus } from './actions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DEFAULT_OFFER_TEMPLATE } from '@/lib/offer-template';
@@ -39,6 +39,35 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
     FROM generate_series(current_date - 6, current_date, interval '1 day') AS d
     ORDER BY d
   `);
+  const { rows: notificationHealth } = await pool.query<{
+    queued: number; sentToday: number; answeredToday: number; oldestQueuedAt: Date | null;
+    staleQueued: number;
+  }>(`
+    SELECT
+      count(*) FILTER (WHERE status = 'QUEUED')::int AS queued,
+      count(*) FILTER (WHERE status = 'SENT' AND "sentAt" >= current_date)::int AS "sentToday",
+      count(*) FILTER (WHERE status = 'ANSWERED' AND "answeredAt" >= current_date)::int AS "answeredToday",
+      min("createdAt") FILTER (WHERE status = 'QUEUED') AS "oldestQueuedAt",
+      count(*) FILTER (WHERE status = 'QUEUED' AND "createdAt" < now() - interval '15 minutes')::int AS "staleQueued"
+    FROM "AppNotification"
+  `);
+  const { rows: systemHealth } = await pool.query<{ databaseOk: boolean; subscribers: number; organizations: number; openOffers: number }>(`
+    SELECT true AS "databaseOk",
+      (SELECT count(*)::int FROM "TelegramSubscriber") AS subscribers,
+      (SELECT count(*)::int FROM "Organization" WHERE status IN ('ACTIVE','TRIAL')) AS organizations,
+      (SELECT count(*)::int FROM "TutoringOffer" WHERE status = 'OPEN') AS "openOffers"
+  `);
+  const { rows: tutorAccounts } = await pool.query<{
+    id: string; name: string; username: string | null; subCity: string | null; status: string; createdAt: Date;
+  }>(`
+    SELECT id, COALESCE(NULLIF("firstName", ''), 'Tutor') AS name, username, "subCity",
+           status::text AS status, "createdAt"
+    FROM "TelegramSubscriber"
+    WHERE status IN ('ACTIVE', 'PAUSED')
+    ORDER BY CASE WHEN status = 'PAUSED' THEN 0 ELSE 1 END, "createdAt" DESC
+    LIMIT 40
+  `);
+
   const { rows: businesses } = await pool.query<{ id: string; name: string; verified: boolean }>(
     `SELECT id, name, "verifiedAt" IS NOT NULL AS verified FROM "Organization"
      WHERE status IN ('ACTIVE','TRIAL') ORDER BY "createdAt" DESC LIMIT 50`,
@@ -152,6 +181,41 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
           </CardContent></Card>
         ))}
       </section>
+      <section className="grid gap-4 md:grid-cols-2">
+        <Card><CardContent className="space-y-3 p-5">
+          <div><p className="font-semibold">System health</p><p className="text-sm text-muted-foreground">Live read-only checks against the production database.</p></div>
+          <div className="flex items-center justify-between text-sm"><span>Database query</span><span className="font-medium text-emerald-700">{systemHealth[0]?.databaseOk ? 'Responding' : 'Unavailable'}</span></div>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-lg bg-muted/50 p-3"><p className="text-xl font-semibold tabular-nums">{systemHealth[0]?.subscribers ?? 0}</p><p className="text-xs text-muted-foreground">Tutors</p></div>
+            <div className="rounded-lg bg-muted/50 p-3"><p className="text-xl font-semibold tabular-nums">{systemHealth[0]?.organizations ?? 0}</p><p className="text-xs text-muted-foreground">Businesses</p></div>
+            <div className="rounded-lg bg-muted/50 p-3"><p className="text-xl font-semibold tabular-nums">{systemHealth[0]?.openOffers ?? 0}</p><p className="text-xs text-muted-foreground">Open offers</p></div>
+          </div>
+        </CardContent></Card>
+        <Card><CardContent className="space-y-3 p-5">
+          <div><p className="font-semibold">Notification queue</p><p className="text-sm text-muted-foreground">Queue health from the app notification records. This does not represent Telegram delivery failures.</p></div>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-lg bg-muted/50 p-3"><p className="text-xl font-semibold tabular-nums">{notificationHealth[0]?.queued ?? 0}</p><p className="text-xs text-muted-foreground">Queued</p></div>
+            <div className="rounded-lg bg-muted/50 p-3"><p className="text-xl font-semibold tabular-nums">{notificationHealth[0]?.sentToday ?? 0}</p><p className="text-xs text-muted-foreground">Sent today</p></div>
+            <div className="rounded-lg bg-muted/50 p-3"><p className="text-xl font-semibold tabular-nums">{notificationHealth[0]?.answeredToday ?? 0}</p><p className="text-xs text-muted-foreground">Answered today</p></div>
+          </div>
+          <p className={`text-sm ${(notificationHealth[0]?.staleQueued ?? 0) > 0 ? 'font-medium text-amber-700' : 'text-muted-foreground'}`}>{notificationHealth[0]?.staleQueued ?? 0} queued notifications older than 15 minutes{notificationHealth[0]?.oldestQueuedAt ? ` · oldest ${new Date(notificationHealth[0].oldestQueuedAt).toLocaleString('en-GB')}` : ''}.</p>
+        </CardContent></Card>
+      </section>
+      <Card><CardContent className="space-y-4 p-6">
+        <div><p className="font-semibold">Tutor account controls</p><p className="text-sm text-muted-foreground">Pause or reactivate a tutor account. Stopped accounts cannot be changed here. Every change is recorded in the admin audit history.</p></div>
+        <ul className="divide-y">
+          {tutorAccounts.map((tutor) => <li key={tutor.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div className="min-w-0"><p className="font-medium">{tutor.name}{tutor.username ? ` · @${tutor.username}` : ''}</p><p className="text-xs text-muted-foreground">{tutor.subCity ?? 'Location not set'} · {tutor.status.toLowerCase()} · Joined {new Date(tutor.createdAt).toLocaleDateString('en-GB')}</p></div>
+            <form action={setTutorAccountStatus} className="flex flex-wrap items-center gap-2">
+              <input type="hidden" name="tutorId" value={tutor.id}/>
+              <input type="hidden" name="status" value={tutor.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE'}/>
+              {tutor.status === 'ACTIVE' ? <input name="reason" required minLength={5} maxLength={250} placeholder="Reason for pause" aria-label={`Reason for pausing ${tutor.name}`} className="h-9 w-40 rounded-lg border bg-background px-2 text-xs"/> : null}
+              <Button type="submit" size="sm" variant={tutor.status === 'ACTIVE' ? 'outline' : 'default'}>{tutor.status === 'ACTIVE' ? 'Pause account' : 'Reactivate'}</Button>
+            </form>
+          </li>)}
+          {!tutorAccounts.length ? <li className="py-3 text-sm text-muted-foreground">No tutor accounts found.</li> : null}
+        </ul>
+      </CardContent></Card>
       <Card><CardContent className="space-y-4 p-5">
         <p className="font-semibold">Clean-up review</p>
         <p className="text-sm text-muted-foreground">{cleanup.staleOffers} open offers older than 30 days. {cleanup.quietTutors} tutors registered over 90 days ago with no application in 90 days. Review these and close or follow up. Nothing is removed automatically.</p>
