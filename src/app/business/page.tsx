@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import OffersList from './OffersList';
+import { getStrings } from '@/lib/i18n';
 
 type OfferRow = { id: string; title: string; status: string; subCity: string; postedAt: Date; applicants: number; monthlySalaryEtb: number; salaryUnit: string };
 type Benchmark = { median: number | null; samples: number };
@@ -28,6 +29,7 @@ async function benchmarkFor(subCity: string): Promise<Benchmark> {
 
 async function BusinessHome({ searchParams }: { searchParams: Promise<{ created?: string; location?: string; error?: string }> }) {
   await connection();
+  const { t } = await getStrings();
   const session = await getSession();
   if (!session) redirect('/signin?next=/business');
   const account = (await getAccount(session.telegramId)).business;
@@ -82,7 +84,7 @@ async function BusinessHome({ searchParams }: { searchParams: Promise<{ created?
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{account.name}</h1>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={approved ? 'success' : 'warning'}>{approved ? (account.status === 'TRIAL' ? 'Trial account' : 'Approved business') : 'Waiting for approval'}</Badge>
-            <span className="text-xs text-muted-foreground">Your tutoring opportunities, all in one place</span>
+            <span className="text-xs text-muted-foreground">{t.bizTagline}</span>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -107,7 +109,7 @@ async function BusinessHome({ searchParams }: { searchParams: Promise<{ created?
         <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">You have reached the five-offer trial limit. Register your business to continue posting.</div>
       ) : null}
       {error === 'not_approved' ? (
-        <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">Your business must be approved before you can publish offers.</div>
+        <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">{t.bizNeedApproval}</div>
       ) : null}
 
       <section className="relative isolate overflow-hidden rounded-[2rem] bg-[#0b513b] px-6 py-7 text-white shadow-[0_18px_50px_-24px_rgba(6,78,59,0.65)] sm:px-9 sm:py-9">
@@ -120,15 +122,15 @@ async function BusinessHome({ searchParams }: { searchParams: Promise<{ created?
             <p className="max-w-xl text-sm leading-6 text-emerald-50/80 sm:text-base">Create clear tutoring offers, reach tutors whose preferences match, and keep track of every opportunity from one calm workspace.</p>
           </div>
           <div className="flex flex-wrap gap-3">
-            {approved && account.permissions.includes('offers:create') ? <Button asChild size="lg" className="bg-white text-emerald-950 hover:bg-emerald-50"><Link href="/business/offers/new">Create an offer <ArrowUpRight className="h-4 w-4" /></Link></Button> : !approved ? <span className="rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-emerald-50">Offer publishing unlocks after approval</span> : null}
+            {approved && account.permissions.includes('offers:create') ? <Button asChild size="lg" className="bg-white text-emerald-950 hover:bg-emerald-50"><Link href="/business/offers/new">{t.bizCreateOffer} <ArrowUpRight className="h-4 w-4" /></Link></Button> : !approved ? <span className="rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-emerald-50">Offer publishing unlocks after approval</span> : null}
           </div>
         </div>
       </section>
 
       <section className="grid gap-3 sm:grid-cols-3">
-        <Card><CardContent className="flex items-center justify-between p-5"><div><p className="text-sm text-muted-foreground">Total offers</p><p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{offers.length}</p></div><span className="grid h-11 w-11 place-items-center rounded-2xl bg-accent text-accent-foreground"><BriefcaseBusiness className="h-5 w-5" /></span></CardContent></Card>
-        <Card><CardContent className="flex items-center justify-between p-5"><div><p className="text-sm text-muted-foreground">Open offers</p><p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{openCount}</p></div><span className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"><CheckCircle2 className="h-5 w-5" /></span></CardContent></Card>
-        <Card><CardContent className="flex items-center justify-between p-5"><div><p className="text-sm text-muted-foreground">Closed offers</p><p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{closedCount}</p></div><span className="grid h-11 w-11 place-items-center rounded-2xl bg-secondary text-secondary-foreground"><Clock3 className="h-5 w-5" /></span></CardContent></Card>
+        <Card><CardContent className="flex items-center justify-between p-5"><div><p className="text-sm text-muted-foreground">{t.bizTotalOffers}</p><p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{offers.length}</p></div><span className="grid h-11 w-11 place-items-center rounded-2xl bg-accent text-accent-foreground"><BriefcaseBusiness className="h-5 w-5" /></span></CardContent></Card>
+        <Card><CardContent className="flex items-center justify-between p-5"><div><p className="text-sm text-muted-foreground">{t.bizOpenOffers}</p><p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{openCount}</p></div><span className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"><CheckCircle2 className="h-5 w-5" /></span></CardContent></Card>
+        <Card><CardContent className="flex items-center justify-between p-5"><div><p className="text-sm text-muted-foreground">{t.bizClosedOffers}</p><p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{closedCount}</p></div><span className="grid h-11 w-11 place-items-center rounded-2xl bg-secondary text-secondary-foreground"><Clock3 className="h-5 w-5" /></span></CardContent></Card>
       </section>
 
       {!approved ? (
@@ -138,7 +140,7 @@ async function BusinessHome({ searchParams }: { searchParams: Promise<{ created?
       <section className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-4">
           <div className="flex items-end justify-between gap-3">
-            <div><h2 className="text-xl font-semibold tracking-tight">Your offers</h2><p className="mt-1 text-sm text-muted-foreground">The latest opportunities posted by your business.</p></div>
+            <div><h2 className="text-xl font-semibold tracking-tight">{t.bizYourOffers}</h2><p className="mt-1 text-sm text-muted-foreground">The latest opportunities posted by your business.</p></div>
             <span className="text-xs text-muted-foreground">{offers.length} shown</span>
           </div>
           <OffersList offers={offers.map((o) => ({ id: o.id, title: o.title, status: o.status, subCity: o.subCity, postedAt: new Date(o.postedAt).toISOString(), applicants: o.applicants, monthlySalaryEtb: Number(o.monthlySalaryEtb), salaryUnit: o.salaryUnit }))} />
