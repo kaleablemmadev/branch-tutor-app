@@ -76,7 +76,7 @@ export default function ParentTutorShareManager({ assignmentId, tutors, initialS
         const inactive = Boolean(share.revokedAt) || expired;
         return <li key={share.id} className="flex items-center justify-between gap-3 py-2">
           <div className="min-w-0"><p className="truncate text-sm font-medium">{share.tutorName}</p><p className="text-xs text-muted-foreground">Parent response: {share.responseStatus.toLowerCase().replace('_',' ')} · Expires {new Date(share.expiresAt).toLocaleDateString('en-GB')}</p></div>
-          <div className="flex shrink-0 items-center gap-2"><Badge variant={inactive ? 'secondary' : share.responseStatus === 'INTERESTED' ? 'success' : 'outline'}>{share.revokedAt ? 'revoked' : expired ? 'expired' : share.responseStatus.toLowerCase()}</Badge>{canManage && !inactive ? <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => revoke(share.id)} aria-label="Revoke share link"><X className="h-4 w-4"/></Button> : null}</div>
+          <div className="flex shrink-0 items-center gap-2"><Badge variant={inactive ? 'secondary' : share.responseStatus === 'INTERESTED' ? 'success' : 'default'}>{share.revokedAt ? 'revoked' : expired ? 'expired' : share.responseStatus.toLowerCase()}</Badge>{canManage && !inactive ? <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => revoke(share.id)} aria-label="Revoke share link"><X className="h-4 w-4"/></Button> : null}</div>
         </li>;
       })}</ul> : null}
     </section>
