@@ -57,20 +57,22 @@ export async function rejectBusinessLeaveRequest(formData: FormData) {
   await requireAdmin();
   const requestId = String(formData.get('requestId') ?? '').trim();
   if (!requestId) return;
-  const { rows } = await pool.query<{ organizationId: string; telegramUserId: string | null }>(
-    `UPDATE "LeaveRequest" SET status = 'REJECTED', "decidedAt" = now()
-     WHERE id = $1 AND status = 'PENDING'
-     RETURNING "organizationId"`,
+  const { rows } = await pool.query<{ organizationId: string; telegramUserId: string | null; auditRef: string }>(
+    `UPDATE "LeaveRequest" r SET status = 'REJECTED', "decidedAt" = now()
+     FROM "Organization" o
+     WHERE r.id = $1 AND r.status = 'PENDING' AND o.id = r."organizationId"
+     RETURNING r."organizationId", o."telegramUserId"::text AS "telegramUserId", o."auditRef"::text AS "auditRef"`,
     [requestId],
   );
   if (!rows[0]) return;
-  const { rows: org } = await pool.query<{ telegramUserId: string | null }>(
-    `SELECT "telegramUserId"::text AS "telegramUserId" FROM "Organization" WHERE id = $1`,
-    [rows[0].organizationId],
+  await pool.query(
+    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
+     VALUES ($1::uuid, 'AGENCY', 'LEAVE_REQUEST_REJECTED', 'ORGANIZATION', $2)`,
+    [rows[0].auditRef, rows[0].organizationId],
   );
-  if (org[0]?.telegramUserId) {
+  if (rows[0].telegramUserId) {
     await callTelegram('sendMessage', {
-      chat_id: Number(org[0].telegramUserId),
+      chat_id: Number(rows[0].telegramUserId),
       text: 'Your leave request was not approved yet. Please contact NextTutor so we can settle your account.',
     });
   }
@@ -81,7 +83,7 @@ export async function rejectBusinessLeaveRequest(formData: FormData) {
 export async function approveBusinessLeaveRequest(formData: FormData) {
   await requireAdmin();
   const requestId = String(formData.get('requestId') ?? '').trim();
-  if (!requestId || formData.get('settledConfirmed') !== 'yes') return;
+  if (!requestId || formData.get('settledConfirmed') !== 'yes') return;\n  if (!process.env.BOT_TOKEN) throw new Error('Cannot approve a business departure without the Telegram bot token configured.');
 
   const client = await pool.connect();
   let outcome: {
