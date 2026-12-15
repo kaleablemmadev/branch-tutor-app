@@ -10,7 +10,9 @@ import { Badge } from '@/components/ui/badge';
 
 type NotificationRow = {
   id: string;
+  type: string;
   offerId: string | null;
+  gradeLevel: string | null;
   title: string | null;
   subCity: string | null;
   monthlySalaryEtb: number | null;
@@ -28,16 +30,20 @@ async function TutorNotificationsContent({ searchParams }: { searchParams: Promi
   if (!session) redirect('/signin?next=/tutor/notifications');
 
   const { rows } = await pool.query<NotificationRow>(
-    `SELECT n.id, n.payload->>'offerId' AS "offerId", t.title, t."subCity",
+    `SELECT n.id, n.type, n.payload->>'offerId' AS "offerId",
+            n.payload->>'gradeLevel' AS "gradeLevel",
+            CASE WHEN n.type = 'PARENT_INTRODUCTION' THEN 'Your tutor profile was shared with a parent' ELSE t.title END AS title,
+            COALESCE(t."subCity", n.payload->>'subCity') AS "subCity",
             t."monthlySalaryEtb", n.status, n."createdAt"
      FROM "AppNotification" n
      JOIN "TelegramSubscriber" s ON s.id = n."subscriberId"
      LEFT JOIN "TutoringOffer" t ON t.id = n.payload->>'offerId'
-     WHERE s."telegramId" = $1 AND n.type = 'OFFER'
+     WHERE s."telegramId" = $1 AND n.type IN ('OFFER', 'PARENT_INTRODUCTION')
        AND ($2 = 'ALL' OR n.status = $2)
-       AND ($3 = '' OR COALESCE(t.title, 'Tutoring offer') ILIKE '%' || $3 || '%'
-            OR COALESCE(t."subCity", '') ILIKE '%' || $3 || '%')
-       AND ($4 = 0 OR t."monthlySalaryEtb" >= $4)
+       AND ($3 = '' OR (CASE WHEN n.type = 'PARENT_INTRODUCTION' THEN 'Your tutor profile was shared with a parent' ELSE COALESCE(t.title, 'Tutoring offer') END) ILIKE '%' || $3 || '%'
+            OR COALESCE(t."subCity", n.payload->>'subCity', '') ILIKE '%' || $3 || '%'
+            OR COALESCE(n.payload->>'gradeLevel', '') ILIKE '%' || $3 || '%')
+       AND ($4 = 0 OR (n.type = 'OFFER' AND t."monthlySalaryEtb" >= $4))
      ORDER BY n."createdAt" DESC
      LIMIT 100`,
     [Number(session.telegramId), statusFilter, searchTerm, minPay],
@@ -50,7 +56,7 @@ async function TutorNotificationsContent({ searchParams }: { searchParams: Promi
       </Link>
       <header className="space-y-2">
         <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight"><Bell className="h-7 w-7 text-primary" /> Notification centre</h1>
-        <p className="text-sm text-muted-foreground">Your latest offer notifications, including queued and previously delivered offers.</p>
+        <p className="text-sm text-muted-foreground">Offer alerts and updates when an agency shares your profile with a parent.</p>
       </header>
 
       <form method="get" className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_160px_190px_auto]">
@@ -70,17 +76,17 @@ async function TutorNotificationsContent({ searchParams }: { searchParams: Promi
               <Card>
                 <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0 space-y-1">
-                    {item.offerId ? (
+                    {item.type === 'OFFER' && item.offerId ? (
                       <Link href={`/tutor/offers/${item.offerId}`} className="font-medium underline-offset-4 hover:underline">
                         {item.title ?? 'Tutoring offer'}
                       </Link>
                     ) : (
-                      <p className="font-medium">Tutoring offer</p>
+                      <p className="font-medium">{item.title ?? 'Tutoring offer'}</p>
                     )}
-                    <p className="text-sm text-muted-foreground">{item.subCity ?? 'Location unavailable'}{item.monthlySalaryEtb != null ? ` · ${Number(item.monthlySalaryEtb).toLocaleString('en-ET')} ETB/month` : ''} · {new Date(item.createdAt).toLocaleString('en-GB')}</p>
+                    <p className="text-sm text-muted-foreground">{item.subCity ?? 'Location unavailable'}{item.type === 'PARENT_INTRODUCTION' ? ` · ${item.gradeLevel ?? 'Tutoring'}` : item.monthlySalaryEtb != null ? ` · ${Number(item.monthlySalaryEtb).toLocaleString('en-ET')} ETB/month` : ''} · {new Date(item.createdAt).toLocaleString('en-GB')}</p>
                   </div>
-                  <Badge variant={item.status === 'ANSWERED' ? 'success' : item.status === 'QUEUED' ? 'warning' : 'secondary'}>
-                    {item.status === 'ANSWERED' ? 'Responded' : item.status === 'QUEUED' ? 'Waiting' : 'Delivered'}
+                  <Badge variant={item.type === 'PARENT_INTRODUCTION' ? 'success' : item.status === 'ANSWERED' ? 'success' : item.status === 'QUEUED' ? 'warning' : 'secondary'}>
+                    {item.type === 'PARENT_INTRODUCTION' ? 'Profile shared' : item.status === 'ANSWERED' ? 'Responded' : item.status === 'QUEUED' ? 'Waiting' : 'Delivered'}
                   </Badge>
                 </CardContent>
               </Card>

@@ -84,6 +84,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ ass
       [assignment.requestId, assignmentId, subscriberId, tokenHash, telegramId],
     );
     created = rows[0] ?? null;
+    if (created) {
+      await client.query(
+        `INSERT INTO "AppNotification" ("subscriberId", type, payload, status, "sentAt")
+         VALUES ($1, 'PARENT_INTRODUCTION',
+                 jsonb_build_object('shareId', $2, 'gradeLevel', $3, 'subCity', $4),
+                 'SENT', now())`,
+        [subscriberId, created.id, assignment.gradeLevel, assignment.subCity],
+      );
+    }
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
