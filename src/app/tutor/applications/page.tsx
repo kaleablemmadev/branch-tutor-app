@@ -11,18 +11,20 @@ import { confirmPlacementTutor, remindBusinessPlacement } from '../actions-featu
 import { withdrawApplication } from './actions';
 import { getStrings } from '@/lib/i18n';
 
-async function MyApplications({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
+async function MyApplications({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; minPay?: string }> }) {
   const params = await searchParams;
   const allowedStatuses = ['PENDING', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'];
   const statusFilter = allowedStatuses.includes(params.status ?? '') ? params.status! : 'ALL';
   const searchTerm = String(params.q ?? '').trim().slice(0, 80);
+  const minPayValue = Number(params.minPay);
+  const minPay = Number.isFinite(minPayValue) && minPayValue > 0 ? Math.min(Math.floor(minPayValue), 1000000) : 0;
   const { t } = await getStrings();
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor/applications');
   const { rows } = await pool.query<{
-    offerId: string; title: string; subCity: string; status: string; appliedAt: Date; decidedAt: Date | null; ownerNote: string | null; tutorConfirmedAt: Date | null; ownerConfirmedAt: Date | null; lastReminderAt: Date | null;
+    offerId: string; title: string; subCity: string; monthlySalaryEtb: number; status: string; appliedAt: Date; decidedAt: Date | null; ownerNote: string | null; tutorConfirmedAt: Date | null; ownerConfirmedAt: Date | null; lastReminderAt: Date | null;
   }>(
-    `SELECT t.id AS "offerId", t.title, t."subCity", a.status, a."appliedAt", a."decidedAt", a."ownerNote",
+    `SELECT t.id AS "offerId", t.title, t."subCity", t."monthlySalaryEtb", a.status, a."appliedAt", a."decidedAt", a."ownerNote",
             p."tutorConfirmedAt", p."ownerConfirmedAt",
             (SELECT max(e."createdAt") FROM "AuditEvent" e
              WHERE e.action = 'PLACEMENT_REMINDER_SENT_BY_TUTOR'
@@ -35,9 +37,10 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
      WHERE s."telegramId" = $1
        AND ($2 = 'ALL' OR a.status = $2)
        AND ($3 = '' OR t.title ILIKE '%' || $3 || '%' OR t."subCity" ILIKE '%' || $3 || '%')
+       AND ($4 = 0 OR t."monthlySalaryEtb" >= $4)
      ORDER BY a."appliedAt" DESC
      LIMIT 100`,
-    [Number(session.telegramId), statusFilter, searchTerm],
+    [Number(session.telegramId), statusFilter, searchTerm, minPay],
   );
 
   return (
@@ -47,9 +50,10 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
         <h1 className="text-3xl font-semibold tracking-tight">{t.applicationsTitle}</h1>
         <p className="text-sm text-muted-foreground">{t.applicationsSub}</p>
       </div>
-      <form method="get" className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_180px_auto]">
+      <form method="get" className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_160px_190px_auto]">
         <input name="q" defaultValue={searchTerm} maxLength={80} placeholder="Search offer title or area…" className="h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm"/>
         <select name="status" defaultValue={statusFilter} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="ACCEPTED">Accepted</option><option value="REJECTED">Rejected</option><option value="WITHDRAWN">Withdrawn</option></select>
+        <input type="number" name="minPay" min="0" max="1000000" step="100" defaultValue={minPay || ""} placeholder="Minimum ETB/month" aria-label="Minimum monthly pay in ETB" className="h-10 rounded-lg border border-input bg-background px-3 text-sm"/>
         <Button type="submit" variant="outline">Filter</Button>
       </form>
       <p className="text-xs text-muted-foreground">Showing {rows.length} application{rows.length === 1 ? '' : 's'}{rows.length === 100 ? ' · latest 100' : ''}.</p>
