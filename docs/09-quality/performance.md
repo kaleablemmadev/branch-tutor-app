@@ -17,3 +17,6 @@ Tune indexes only after query-plan evidence; paginate unbounded lists; reduce re
 
 ## Applied optimization
 The tutor home dashboard previously made three sequential PostgreSQL round trips to load applied offer IDs, available-day count and saved offer IDs. These are now returned by one SQL statement using a single tutor lookup and three scalar aggregates. The displayed values and query result semantics are unchanged; this removes two request/response round trips from each tutor home load. Latency improvement still needs production measurement.
+
+## Applied optimization: administrator dashboard
+The admin dashboard had 17 sequential database queries on initial render. Its independent reads now run in four bounded batches (up to four concurrent queries), and the separate system-health query was removed because the same counts were already returned by the main metrics query. This reduces sequential database wait stages while keeping concurrency below the five-connection per-process pool maximum. Production latency impact still needs measurement.
