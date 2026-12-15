@@ -108,6 +108,14 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
     sourceFilter !== 'REGISTERED' &&
     matchesText([a.fullName, a.phoneNumber, a.subCity, ...a.grades, ...a.subjects, a.gender]));
   const filteredTotal = filteredApplicants.length + filteredExternalApplicants.length;
+  const stageHref = (value: string) => {
+    const params = new URLSearchParams();
+    if (value !== 'ALL') params.set('stage', value);
+    if (searchTerm) params.set('q', q ?? '');
+    if (sourceFilter !== 'ALL') params.set('source', sourceFilter);
+    const query = params.toString();
+    return `/business/offers/${id}${query ? `?${query}` : ''}#applicants`;
+  };
 
   return (
     <main className="wide space-y-6 pb-16">
@@ -143,17 +151,21 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
           ['REJECTED', 'Rejected', 'text-rose-700'],
           ['WITHDRAWN', 'Withdrawn', 'text-muted-foreground'],
         ] as const).map(([stage, label, color]) => (
-          <Card key={stage}><CardContent className="flex items-center justify-between p-4">
-            <div><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-1 text-2xl font-semibold tabular-nums ${color}`}>{applicants.filter((a) => a.pipelineStage === stage).length + externalApplicants.filter((a) => a.pipelineStage === stage).length}</p></div>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardContent></Card>
+          <Link key={stage} href={stageHref(stage)} aria-label={`Show ${label.toLowerCase()} applicants`} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Card className={stageFilter === stage ? 'border-primary ring-1 ring-primary/30' : 'transition-colors hover:border-primary/50'}>
+              <CardContent className="flex items-center justify-between p-4">
+                <div><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-1 text-2xl font-semibold tabular-nums ${color}`}>{applicants.filter((a) => a.pipelineStage === stage).length + externalApplicants.filter((a) => a.pipelineStage === stage).length}</p></div>
+                <Users className="h-4 w-4 text-muted-foreground" />
+              </CardContent>
+            </Card>
+          </Link>
         ))}
       </section>
       ) : (
         <Card><CardContent className="p-4 text-sm text-muted-foreground">You can view this offer, but your team permissions do not include applicant access.</CardContent></Card>
       )}
 
-      {canViewApplicants ? <Card><CardContent className="space-y-3 p-4"><div><p className="font-semibold">Find applicants</p><p className="text-xs text-muted-foreground">Filter registered and external applicants by stage or search their name, location, grade, subject or revealed contact details.</p></div><form method="get" className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_160px_160px_auto]"><input name="q" defaultValue={q ?? ''} maxLength={80} placeholder="Name, location, grade, subject…" className="h-10 min-w-0 rounded-lg border bg-background px-3 text-sm"/><select name="stage" defaultValue={stageFilter} className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="ALL">All stages</option>{stageOptions.map((value) => <option key={value} value={value}>{value.replaceAll('_',' ').toLowerCase()}</option>)}</select><select name="source" defaultValue={sourceFilter} aria-label="Applicant source" className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="ALL">All sources</option><option value="REGISTERED">Branch Tutor accounts</option><option value="EXTERNAL">External applicants</option></select><Button type="submit" size="sm">Filter</Button></form><p className="text-xs text-muted-foreground" aria-live="polite">Showing {filteredTotal} {sourceFilter === 'ALL' ? 'applicants' : sourceFilter === 'REGISTERED' ? 'registered applicants' : 'external applicants'} of {applicants.length + externalApplicants.length} total.</p></CardContent></Card> : null}
+      {canViewApplicants ? <Card id="applicants"><CardContent className="space-y-3 p-4"><div><p className="font-semibold">Find applicants</p><p className="text-xs text-muted-foreground">Filter registered and external applicants by stage or search their name, location, grade, subject or revealed contact details.</p></div><form method="get" className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_160px_160px_auto]"><input name="q" defaultValue={q ?? ''} maxLength={80} placeholder="Name, location, grade, subject…" className="h-10 min-w-0 rounded-lg border bg-background px-3 text-sm"/><select name="stage" defaultValue={stageFilter} className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="ALL">All stages</option>{stageOptions.map((value) => <option key={value} value={value}>{value.replaceAll('_',' ').toLowerCase()}</option>)}</select><select name="source" defaultValue={sourceFilter} aria-label="Applicant source" className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="ALL">All sources</option><option value="REGISTERED">Branch Tutor accounts</option><option value="EXTERNAL">External applicants</option></select><Button type="submit" size="sm">Filter</Button></form><p className="text-xs text-muted-foreground" aria-live="polite">Showing {filteredTotal} {sourceFilter === 'ALL' ? 'applicants' : sourceFilter === 'REGISTERED' ? 'registered applicants' : 'external applicants'} of {applicants.length + externalApplicants.length} total.</p></CardContent></Card> : null}
       {canManageInvites ? <ExternalTutorInviteManager offerId={id} offerOpen={rows[0].status === 'OPEN'} /> : null}
       {canViewApplicants ? <ApplicantComparison applicants={filteredApplicants} /> : null}
       {canViewApplicants ? <ExternalApplicantComparison applicants={filteredExternalApplicants} /> : null}
@@ -295,7 +307,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
   );
 }
 
-export default function OfferApplicantsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string; stage?: string; q?: string }> }) {
+export default function OfferApplicantsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string; stage?: string; q?: string; source?: string }> }) {
   return (
     <Suspense fallback={<p className="p-8 text-center text-muted-foreground">Loading applicants…</p>}>
       <Applicants params={params} searchParams={searchParams} />
