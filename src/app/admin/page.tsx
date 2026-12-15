@@ -19,123 +19,138 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
   const searchKinds = ['Business', 'Tutor', 'Parent', 'Parent request', 'Offer', 'Application', 'External application', 'Sefer', 'Specific location', 'Parent feedback', 'Audit event'];
   const kindFilter = searchKinds.includes(params.kind ?? '') ? params.kind! : 'ALL';
 
-  const { rows: [m] } = await pool.query<Record<string, number>>(`
-    SELECT
-      (SELECT count(*)::int FROM "TelegramSubscriber") AS tutors,
-      (SELECT count(*)::int FROM "TelegramSubscriber" WHERE status = 'ACTIVE') AS "tutorsActive",
-      (SELECT count(*)::int FROM "TelegramSubscriber" WHERE "phoneNumber" IS NOT NULL) AS "tutorsWithPhone",
-      (SELECT count(*)::int FROM "Organization" WHERE status = 'PENDING_APPROVAL') AS "businessesPending",
-      (SELECT count(*)::int FROM "Organization" WHERE status = 'ACTIVE') AS "businessesActive",
-      (SELECT count(*)::int FROM "Organization" WHERE status = 'TRIAL') AS "businessesTrial",
-      (SELECT count(*)::int FROM "TutoringOffer" WHERE status = 'OPEN') AS "offersOpen",
-      (SELECT count(*)::int FROM "TutoringOffer" WHERE "postedAt" > now() - interval '7 days') AS "offersThisWeek",
-      ((SELECT count(*)::int FROM "OfferApplication" WHERE "appliedAt" > now() - interval '7 days') +
-       (SELECT count(*)::int FROM "ExternalTutorApplication" WHERE "createdAt" > now() - interval '7 days')) AS "applicationsThisWeek",
-      ((SELECT count(*)::int FROM "OfferApplication" WHERE status = 'PENDING') +
-       (SELECT count(*)::int FROM "ExternalTutorApplication" WHERE "pipelineStage" IN ('NEW','REVIEWING','SHORTLISTED'))) AS "applicationsPending",
-      ((SELECT count(*)::int FROM "OfferApplication" WHERE status = 'ACCEPTED') +
-       (SELECT count(*)::int FROM "ExternalTutorApplication" WHERE "pipelineStage" = 'ACCEPTED')) AS "applicationsAccepted",
-      (SELECT count(*)::int FROM "ExternalTutorApplication" WHERE "createdAt" > now() - interval '7 days') AS "externalApplicationsThisWeek",
-      (SELECT count(*)::int FROM "ExternalTutorApplication") AS "externalApplicationsTotal",
-      (SELECT count(*)::int FROM "ParentRequest" WHERE "createdAt" > now() - interval '7 days') AS "requestsThisWeek"
-  `);
+  // Four bounded batches keep the admin dashboard from paying for 16 sequential
+  // database round trips while avoiding an unbounded burst against the shared pool.
+  const [metricsResult, dailyResult, notificationHealthResult, tutorAccountsResult] = await Promise.all([
+    pool.query<Record<string, number>>( `
+      SELECT
+        (SELECT count(*)::int FROM "TelegramSubscriber") AS tutors,
+        (SELECT count(*)::int FROM "TelegramSubscriber" WHERE status = 'ACTIVE') AS "tutorsActive",
+        (SELECT count(*)::int FROM "TelegramSubscriber" WHERE "phoneNumber" IS NOT NULL) AS "tutorsWithPhone",
+        (SELECT count(*)::int FROM "Organization" WHERE status = 'PENDING_APPROVAL') AS "businessesPending",
+        (SELECT count(*)::int FROM "Organization" WHERE status = 'ACTIVE') AS "businessesActive",
+        (SELECT count(*)::int FROM "Organization" WHERE status = 'TRIAL') AS "businessesTrial",
+        (SELECT count(*)::int FROM "TutoringOffer" WHERE status = 'OPEN') AS "offersOpen",
+        (SELECT count(*)::int FROM "TutoringOffer" WHERE "postedAt" > now() - interval '7 days') AS "offersThisWeek",
+        ((SELECT count(*)::int FROM "OfferApplication" WHERE "appliedAt" > now() - interval '7 days') +
+         (SELECT count(*)::int FROM "ExternalTutorApplication" WHERE "createdAt" > now() - interval '7 days')) AS "applicationsThisWeek",
+        ((SELECT count(*)::int FROM "OfferApplication" WHERE status = 'PENDING') +
+         (SELECT count(*)::int FROM "ExternalTutorApplication" WHERE "pipelineStage" IN ('NEW','REVIEWING','SHORTLISTED'))) AS "applicationsPending",
+        ((SELECT count(*)::int FROM "OfferApplication" WHERE status = 'ACCEPTED') +
+         (SELECT count(*)::int FROM "ExternalTutorApplication" WHERE "pipelineStage" = 'ACCEPTED')) AS "applicationsAccepted",
+        (SELECT count(*)::int FROM "ExternalTutorApplication" WHERE "createdAt" > now() - interval '7 days') AS "externalApplicationsThisWeek",
+        (SELECT count(*)::int FROM "ExternalTutorApplication") AS "externalApplicationsTotal",
+        (SELECT count(*)::int FROM "ParentRequest" WHERE "createdAt" > now() - interval '7 days') AS "requestsThisWeek"
+    `),
+    pool.query<{ day: string; applications: number }>(`
+      SELECT to_char(d::date, 'DD Mon') AS day,
+             ((SELECT count(*)::int FROM "OfferApplication" a WHERE a."appliedAt"::date = d::date) +
+              (SELECT count(*)::int FROM "ExternalTutorApplication" a WHERE a."createdAt"::date = d::date)) AS applications
+      FROM generate_series(current_date - 6, current_date, interval '1 day') AS d
+      ORDER BY d
+    `),
+    pool.query<{
+      queued: number; sentToday: number; answeredToday: number; oldestQueuedAt: Date | null;
+      staleQueued: number;
+    }>(`
+      SELECT
+        count(*) FILTER (WHERE status = 'QUEUED')::int AS queued,
+        count(*) FILTER (WHERE status = 'SENT' AND "sentAt" >= current_date)::int AS "sentToday",
+        count(*) FILTER (WHERE status = 'ANSWERED' AND "answeredAt" >= current_date)::int AS "answeredToday",
+        min("createdAt") FILTER (WHERE status = 'QUEUED') AS "oldestQueuedAt",
+        count(*) FILTER (WHERE status = 'QUEUED' AND "createdAt" < now() - interval '15 minutes')::int AS "staleQueued"
+      FROM "AppNotification"
+    `),
+    pool.query<{
+      id: string; name: string; username: string | null; subCity: string | null; status: string; createdAt: Date;
+    }>(`
+      SELECT id, COALESCE(NULLIF("firstName", ''), 'Tutor') AS name, username, "subCity",
+             status::text AS status, "createdAt"
+      FROM "TelegramSubscriber"
+      WHERE status IN ('ACTIVE', 'PAUSED')
+      ORDER BY CASE WHEN status = 'PAUSED' THEN 0 ELSE 1 END, "createdAt" DESC
+      LIMIT 40
+    `),
+  ]);
+  const m = metricsResult.rows[0];
+  const daily = dailyResult.rows;
+  const notificationHealth = notificationHealthResult.rows;
+  const tutorAccounts = tutorAccountsResult.rows;
+  // The metrics query already provides these counts. A second health query was redundant.
+  const systemHealth = [{
+    databaseOk: true,
+    subscribers: m.tutors,
+    organizations: m.businessesActive + m.businessesTrial,
+    openOffers: m.offersOpen,
+  }];
 
-  const { rows: daily } = await pool.query<{ day: string; applications: number }>(`
-    SELECT to_char(d::date, 'DD Mon') AS day,
-           ((SELECT count(*)::int FROM "OfferApplication" a WHERE a."appliedAt"::date = d::date) +
-            (SELECT count(*)::int FROM "ExternalTutorApplication" a WHERE a."createdAt"::date = d::date)) AS applications
-    FROM generate_series(current_date - 6, current_date, interval '1 day') AS d
-    ORDER BY d
-  `);
-  const { rows: notificationHealth } = await pool.query<{
-    queued: number; sentToday: number; answeredToday: number; oldestQueuedAt: Date | null;
-    staleQueued: number;
-  }>(`
-    SELECT
-      count(*) FILTER (WHERE status = 'QUEUED')::int AS queued,
-      count(*) FILTER (WHERE status = 'SENT' AND "sentAt" >= current_date)::int AS "sentToday",
-      count(*) FILTER (WHERE status = 'ANSWERED' AND "answeredAt" >= current_date)::int AS "answeredToday",
-      min("createdAt") FILTER (WHERE status = 'QUEUED') AS "oldestQueuedAt",
-      count(*) FILTER (WHERE status = 'QUEUED' AND "createdAt" < now() - interval '15 minutes')::int AS "staleQueued"
-    FROM "AppNotification"
-  `);
-  const { rows: systemHealth } = await pool.query<{ databaseOk: boolean; subscribers: number; organizations: number; openOffers: number }>(`
-    SELECT true AS "databaseOk",
-      (SELECT count(*)::int FROM "TelegramSubscriber") AS subscribers,
-      (SELECT count(*)::int FROM "Organization" WHERE status IN ('ACTIVE','TRIAL')) AS organizations,
-      (SELECT count(*)::int FROM "TutoringOffer" WHERE status = 'OPEN') AS "openOffers"
-  `);
-  const { rows: tutorAccounts } = await pool.query<{
-    id: string; name: string; username: string | null; subCity: string | null; status: string; createdAt: Date;
-  }>(`
-    SELECT id, COALESCE(NULLIF("firstName", ''), 'Tutor') AS name, username, "subCity",
-           status::text AS status, "createdAt"
-    FROM "TelegramSubscriber"
-    WHERE status IN ('ACTIVE', 'PAUSED')
-    ORDER BY CASE WHEN status = 'PAUSED' THEN 0 ELSE 1 END, "createdAt" DESC
-    LIMIT 40
-  `);
+  const [subscriptionTargetsResult, businessesResult, reportsResult, leaveRequestsResult] = await Promise.all([
+    pool.query<{
+      id: string; name: string; businessStatus: string; plan: string | null;
+      priceEtb: number | null; endsAt: Date | null; subscriptionStatus: string | null;
+    }>(`
+      SELECT o.id, o.name, o.status AS "businessStatus",
+             current.plan, current."priceEtb", current."endsAt", current.status AS "subscriptionStatus"
+      FROM "Organization" o
+      LEFT JOIN LATERAL (
+        SELECT plan, "priceEtb", "endsAt", status
+        FROM "Subscription" WHERE "organizationId" = o.id
+        ORDER BY "startsAt" DESC LIMIT 1
+      ) current ON true
+      WHERE o.status IN ('ACTIVE', 'TRIAL')
+      ORDER BY o.name LIMIT 50
+    `),
+    pool.query<{ id: string; name: string; verified: boolean }>(
+      `SELECT id, name, "verifiedAt" IS NOT NULL AS verified FROM "Organization"
+       WHERE status IN ('ACTIVE','TRIAL') ORDER BY "createdAt" DESC LIMIT 50`,
+    ),
+    pool.query<{ id: string; reason: string; createdAt: Date; orgName: string | null; offerTitle: string | null }>(
+      `SELECT r.id, r.reason, r."createdAt", o.name AS "orgName", t.title AS "offerTitle"
+       FROM "Report" r
+       LEFT JOIN "TutoringOffer" t ON t.id = r."offerId"
+       LEFT JOIN "Organization" o ON o.id = r."organizationId"
+       WHERE r.status = 'OPEN' ORDER BY r."createdAt" DESC LIMIT 50`,
+    ),
+    pool.query<{ id: string; name: string; telegramUsername: string; reasonCode: string; reasonText: string | null; requestedAt: Date }>(
+      `SELECT r.id, o.name, o."telegramUsername", r."reasonCode", r."reasonText", r."requestedAt"
+       FROM "LeaveRequest" r JOIN "Organization" o ON o.id = r."organizationId"
+       WHERE r.status = 'PENDING' ORDER BY r."requestedAt" ASC LIMIT 30`,
+    ),
+  ]);
+  const subscriptionTargets = subscriptionTargetsResult.rows;
+  const businesses = businessesResult.rows;
+  const reports = reportsResult.rows;
+  const leaveRequests = leaveRequestsResult.rows;
 
-  const { rows: subscriptionTargets } = await pool.query<{
-    id: string; name: string; businessStatus: string; plan: string | null;
-    priceEtb: number | null; endsAt: Date | null; subscriptionStatus: string | null;
-  }>(`
-    SELECT o.id, o.name, o.status AS "businessStatus",
-           current.plan, current."priceEtb", current."endsAt", current.status AS "subscriptionStatus"
-    FROM "Organization" o
-    LEFT JOIN LATERAL (
-      SELECT plan, "priceEtb", "endsAt", status
-      FROM "Subscription" WHERE "organizationId" = o.id
-      ORDER BY "startsAt" DESC LIMIT 1
-    ) current ON true
-    WHERE o.status IN ('ACTIVE', 'TRIAL')
-    ORDER BY o.name LIMIT 50
-  `);
+  const [seferProposalsResult, parentFeedbackResult, replacementRequestsResult, auditEventsResult] = await Promise.all([
+    pool.query<{ id: string; name: string; subCity: string; proposedByTelegramId: string | null }>(`
+      SELECT id, name, "subCity", "proposedByTelegramId"::text AS "proposedByTelegramId"
+      FROM "Sefer" WHERE status = 'PENDING' ORDER BY name LIMIT 50
+    `),
+    pool.query<{ id: string; rating: number; category: string; comment: string | null; createdAt: Date; agencyName: string; gradeLevel: string; subCity: string }>(`
+      SELECT f.id, f.rating, f.category, f.comment, f."createdAt", o.name AS "agencyName", r."gradeLevel", r."subCity"
+      FROM "ParentFeedback" f
+      JOIN "Assignment" a ON a.id = f."assignmentId"
+      JOIN "Organization" o ON o.id = a."organizationId"
+      JOIN "ParentRequest" r ON r.id = f."requestId"
+      ORDER BY f."createdAt" DESC LIMIT 30
+    `),
+    pool.query<{ id: string; gradeLevel: string; subCity: string; status: string; createdAt: Date; originalGrade: string }>(`
+      SELECT r.id, r."gradeLevel", r."subCity", r.status, r."createdAt", original."gradeLevel" AS "originalGrade"
+      FROM "ParentRequest" r JOIN "ParentRequest" original ON original.id = r."replacementOfRequestId"
+      ORDER BY r."createdAt" DESC LIMIT 30
+    `),
+    pool.query<{ createdAt: Date; actorType: string; action: string; entityType: string | null }>(`
+      SELECT "createdAt", "actorType", action, "entityType"
+      FROM "AuditEvent" ORDER BY "createdAt" DESC LIMIT 30
+    `),
+  ]);
+  const seferProposals = seferProposalsResult.rows;
+  const parentFeedback = parentFeedbackResult.rows;
+  const replacementRequests = replacementRequestsResult.rows;
+  const auditEvents = auditEventsResult.rows;
 
-  const { rows: businesses } = await pool.query<{ id: string; name: string; verified: boolean }>(
-    `SELECT id, name, "verifiedAt" IS NOT NULL AS verified FROM "Organization"
-     WHERE status IN ('ACTIVE','TRIAL') ORDER BY "createdAt" DESC LIMIT 50`,
-  );
-  const { rows: reports } = await pool.query<{ id: string; reason: string; createdAt: Date; orgName: string | null; offerTitle: string | null }>(
-    `SELECT r.id, r.reason, r."createdAt", o.name AS "orgName", t.title AS "offerTitle"
-     FROM "Report" r
-     LEFT JOIN "TutoringOffer" t ON t.id = r."offerId"
-     LEFT JOIN "Organization" o ON o.id = r."organizationId"
-     WHERE r.status = 'OPEN' ORDER BY r."createdAt" DESC LIMIT 50`,
-  );
-  const { rows: leaveRequests } = await pool.query<{ id: string; name: string; telegramUsername: string; reasonCode: string; reasonText: string | null; requestedAt: Date }>(
-    `SELECT r.id, o.name, o."telegramUsername", r."reasonCode", r."reasonText", r."requestedAt"
-     FROM "LeaveRequest" r JOIN "Organization" o ON o.id = r."organizationId"
-     WHERE r.status = 'PENDING' ORDER BY r."requestedAt" ASC LIMIT 30`,
-  );
-  const { rows: seferProposals } = await pool.query<{ id: string; name: string; subCity: string; proposedByTelegramId: string | null }>(
-    `SELECT id, name, "subCity", "proposedByTelegramId"::text AS "proposedByTelegramId"
-     FROM "Sefer" WHERE status = 'PENDING' ORDER BY name LIMIT 50`,
-  );
-  const { rows: parentFeedback } = await pool.query<{ id: string; rating: number; category: string; comment: string | null; createdAt: Date; agencyName: string; gradeLevel: string; subCity: string }>(
-    `SELECT f.id, f.rating, f.category, f.comment, f."createdAt", o.name AS "agencyName", r."gradeLevel", r."subCity"
-     FROM "ParentFeedback" f
-     JOIN "Assignment" a ON a.id = f."assignmentId"
-     JOIN "Organization" o ON o.id = a."organizationId"
-     JOIN "ParentRequest" r ON r.id = f."requestId"
-     ORDER BY f."createdAt" DESC LIMIT 30`,
-  );
-  const { rows: replacementRequests } = await pool.query<{ id: string; gradeLevel: string; subCity: string; status: string; createdAt: Date; originalGrade: string }>(
-    `SELECT r.id, r."gradeLevel", r."subCity", r.status, r."createdAt", original."gradeLevel" AS "originalGrade"
-     FROM "ParentRequest" r JOIN "ParentRequest" original ON original.id = r."replacementOfRequestId"
-     ORDER BY r."createdAt" DESC LIMIT 30`,
-  );
-  const { rows: auditEvents } = await pool.query<{ createdAt: Date; actorType: string; action: string; entityType: string | null }>(
-    `SELECT "createdAt", "actorType", action, "entityType"
-     FROM "AuditEvent" ORDER BY "createdAt" DESC LIMIT 30`,
-  );
-  const { rows: pendingBusinesses } = await pool.query<{ id: string; name: string; telegramUsername: string; ownerUsername: string | null; createdAt: Date; postDestination: string; postTemplate: string | null; lastReminderAt: Date | null }>(
-    `SELECT o.id, o.name, o."telegramUsername", o."ownerUsername", o."createdAt", o."postDestination", o."postTemplate",
-       (SELECT max(e."createdAt") FROM "AuditEvent" e
-        WHERE e.action = 'BUSINESS_APPROVAL_REMINDER_SENT' AND e."entityRef" = o."auditRef") AS "lastReminderAt"
-     FROM "Organization" o WHERE o.status = 'PENDING_APPROVAL' ORDER BY o."createdAt" ASC LIMIT 30`,
-  );
-  const { rows: searchResults } = term.length >= 2 ? await pool.query<{ kind: string; id: string; label: string; detail: string }>(
+  const searchResultsQuery = term.length >= 2 ? pool.query<{ kind: string; id: string; label: string; detail: string }>(
     `SELECT * FROM (
        SELECT 'Business'::text AS kind, o.id, o.name AS label, o.status AS detail
        FROM "Organization" o WHERE o.name ILIKE $1 OR o."telegramUsername" ILIKE $1
@@ -185,7 +200,33 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
        WHERE e.action ILIKE $1 OR COALESCE(e."entityType",'') ILIKE $1 OR e.metadata::text ILIKE $1
      ) results WHERE ($2 = 'ALL' OR kind = $2) ORDER BY kind, label LIMIT 60`,
     [`%${term}%`, kindFilter],
-  ) : { rows: [] as { kind: string; id: string; label: string; detail: string }[] };
+  ) : Promise.resolve({ rows: [] as { kind: string; id: string; label: string; detail: string }[] });
+
+  const [pendingBusinessesResult, searchResultsResult, staleOffersResult, cleanupResult] = await Promise.all([
+    pool.query<{ id: string; name: string; telegramUsername: string; ownerUsername: string | null; createdAt: Date; postDestination: string; postTemplate: string | null; lastReminderAt: Date | null }>(`
+      SELECT o.id, o.name, o."telegramUsername", o."ownerUsername", o."createdAt", o."postDestination", o."postTemplate",
+        (SELECT max(e."createdAt") FROM "AuditEvent" e
+         WHERE e.action = 'BUSINESS_APPROVAL_REMINDER_SENT' AND e."entityRef" = o."auditRef") AS "lastReminderAt"
+      FROM "Organization" o WHERE o.status = 'PENDING_APPROVAL' ORDER BY o."createdAt" ASC LIMIT 30
+    `),
+    searchResultsQuery,
+    pool.query<{ title: string; subCity: string; postedAt: Date }>(`
+      SELECT title, "subCity", "postedAt" FROM "TutoringOffer"
+      WHERE status = 'OPEN' AND "postedAt" < now() - interval '30 days'
+      ORDER BY "postedAt" ASC LIMIT 10
+    `),
+    pool.query<{ staleOffers: number; quietTutors: number }>(`
+      SELECT
+        (SELECT count(*)::int FROM "TutoringOffer" WHERE status = 'OPEN' AND "postedAt" < now() - interval '30 days') AS "staleOffers",
+        (SELECT count(*)::int FROM "TelegramSubscriber" s
+           WHERE s."createdAt" < now() - interval '90 days'
+             AND NOT EXISTS (SELECT 1 FROM "OfferApplication" a WHERE a."subscriberId" = s.id AND a."appliedAt" > now() - interval '90 days')) AS "quietTutors"
+    `),
+  ]);
+  const pendingBusinesses = pendingBusinessesResult.rows;
+  const searchResults = searchResultsResult.rows;
+  const staleOffers = staleOffersResult.rows;
+  const cleanup = cleanupResult.rows[0];
 
   const maxDaily = Math.max(1, ...daily.map((d) => d.applications));
 
