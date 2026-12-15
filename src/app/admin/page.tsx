@@ -27,15 +27,21 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
       (SELECT count(*)::int FROM "Organization" WHERE status = 'TRIAL') AS "businessesTrial",
       (SELECT count(*)::int FROM "TutoringOffer" WHERE status = 'OPEN') AS "offersOpen",
       (SELECT count(*)::int FROM "TutoringOffer" WHERE "postedAt" > now() - interval '7 days') AS "offersThisWeek",
-      (SELECT count(*)::int FROM "OfferApplication" WHERE "appliedAt" > now() - interval '7 days') AS "applicationsThisWeek",
-      (SELECT count(*)::int FROM "OfferApplication" WHERE status = 'PENDING') AS "applicationsPending",
-      (SELECT count(*)::int FROM "OfferApplication" WHERE status = 'ACCEPTED') AS "applicationsAccepted",
+      ((SELECT count(*)::int FROM "OfferApplication" WHERE "appliedAt" > now() - interval '7 days') +
+       (SELECT count(*)::int FROM "ExternalTutorApplication" WHERE "createdAt" > now() - interval '7 days')) AS "applicationsThisWeek",
+      ((SELECT count(*)::int FROM "OfferApplication" WHERE status = 'PENDING') +
+       (SELECT count(*)::int FROM "ExternalTutorApplication" WHERE "pipelineStage" IN ('NEW','REVIEWING','SHORTLISTED'))) AS "applicationsPending",
+      ((SELECT count(*)::int FROM "OfferApplication" WHERE status = 'ACCEPTED') +
+       (SELECT count(*)::int FROM "ExternalTutorApplication" WHERE "pipelineStage" = 'ACCEPTED')) AS "applicationsAccepted",
+      (SELECT count(*)::int FROM "ExternalTutorApplication" WHERE "createdAt" > now() - interval '7 days') AS "externalApplicationsThisWeek",
+      (SELECT count(*)::int FROM "ExternalTutorApplication") AS "externalApplicationsTotal",
       (SELECT count(*)::int FROM "ParentRequest" WHERE "createdAt" > now() - interval '7 days') AS "requestsThisWeek"
   `);
 
   const { rows: daily } = await pool.query<{ day: string; applications: number }>(`
     SELECT to_char(d::date, 'DD Mon') AS day,
-           (SELECT count(*)::int FROM "OfferApplication" a WHERE a."appliedAt"::date = d::date) AS applications
+           ((SELECT count(*)::int FROM "OfferApplication" a WHERE a."appliedAt"::date = d::date) +
+            (SELECT count(*)::int FROM "ExternalTutorApplication" a WHERE a."createdAt"::date = d::date)) AS applications
     FROM generate_series(current_date - 6, current_date, interval '1 day') AS d
     ORDER BY d
   `);
@@ -190,7 +196,8 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
     ['Tutors', m.tutors], ['Active tutors', m.tutorsActive], ['Tutors with phone', m.tutorsWithPhone],
     ['Businesses pending approval', m.businessesPending], ['Active businesses', m.businessesActive], ['Trial businesses', m.businessesTrial],
     ['Open offers', m.offersOpen], ['Offers this week', m.offersThisWeek], ['Applications this week', m.applicationsThisWeek],
-    ['Applications awaiting owner', m.applicationsPending], ['Accepted applications', m.applicationsAccepted], ['Parent requests this week', m.requestsThisWeek],
+    ['External applications this week', m.externalApplicationsThisWeek], ['External applications total', m.externalApplicationsTotal],
+    ['Applications awaiting review', m.applicationsPending], ['Accepted applications', m.applicationsAccepted], ['Parent requests this week', m.requestsThisWeek],
     ['Pending leave requests', leaveRequests.length], ['Pending sefer proposals', seferProposals.length],
     ['Parent feedback records', parentFeedback.length], ['Replacement requests', replacementRequests.length],
   ];
@@ -207,6 +214,7 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
           <a className="text-primary underline" href="/api/admin/export?type=parent-requests">Export parent requests</a>
           <a className="text-primary underline" href="/api/admin/export?type=offers">Export offers</a>
           <a className="text-primary underline" href="/api/admin/export?type=applications">Export applications</a>
+          <a className="text-primary underline" href="/api/admin/export?type=external-applications">Export external applications</a>
           <a className="text-primary underline" href="/api/admin/export?type=placements">Export placements</a>
           <a className="text-primary underline" href="/api/admin/export?type=parent-feedback">Export parent feedback</a>
           <a className="text-primary underline" href="/api/admin/export?type=locations">Export locations</a>
