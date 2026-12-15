@@ -26,7 +26,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className="font-sans antialiased">
         <ServiceWorkerRegistration />
-        <div className="mx-auto min-h-dvh w-full px-4 pb-14 pt-6 sm:px-6 sm:pt-8 [&>main]:mx-auto [&>main]:max-w-md [&>main.wide]:max-w-6xl">
+        <div className="mx-auto min-h-dvh w-full px-4 pb-20 pt-6 sm:px-6 sm:pt-8 [&_main]:mx-auto [&_main]:max-w-md [&_main.wide]:max-w-6xl">
           {children}
         </div>
       </body>
