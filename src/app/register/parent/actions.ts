@@ -14,7 +14,7 @@ export async function saveParentRequest(formData: FormData) {
   const telegramId = Number(session.telegramId);
 
   const contact = String(formData.get('contact') ?? '').trim().slice(0, 100);
-  const childName = String(formData.get('childName') ?? '').trim().slice(0, 60) || 'Child';
+  let childName = String(formData.get('childName') ?? '').trim().slice(0, 60) || 'Child';
   const selectedChildId = String(formData.get('childId') ?? '').trim() || null;
   if (contact.length < 3) redirect('/register/parent?error=contact');
 
@@ -49,10 +49,11 @@ export async function saveParentRequest(formData: FormData) {
     const parent = parentRows[0];
     let childId = selectedChildId;
     if (childId) {
-      const { rows: ownedChildren } = await client.query<{ id: string }>(
-        `SELECT id FROM "ParentChild" WHERE id = $1 AND "parentId" = $2`, [childId, parent.id],
+      const { rows: ownedChildren } = await client.query<{ id: string; name: string }>(
+        `SELECT id, name FROM "ParentChild" WHERE id = $1 AND "parentId" = $2`, [childId, parent.id],
       );
       if (!ownedChildren[0]) throw new Error('Selected child does not belong to this parent.');
+      childName = ownedChildren[0].name;
     } else {
       const { rows: childRows } = await client.query<{ id: string }>(
         `INSERT INTO "ParentChild" (id, "parentId", name) VALUES (gen_random_uuid()::text, $1, $2) RETURNING id`,
