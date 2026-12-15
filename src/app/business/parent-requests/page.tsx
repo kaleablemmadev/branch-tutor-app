@@ -68,7 +68,7 @@ export default async function BusinessParentRequestsPage() {
           return <li key={a.assignmentId}><Card><CardContent className="space-y-4 p-5">
             <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold">{a.gradeLevel} · {a.subCity}</p><p className="text-xs text-muted-foreground">Received {new Date(a.sentAt).toLocaleDateString('en-GB')} · {a.sessionsPerWeek} sessions/week{a.budgetEtb ? ` · ${a.budgetEtb.toLocaleString()} ETB/month` : ''}</p></div><Badge variant={a.status === 'PAID' ? 'success' : 'warning'}>{a.status.toLowerCase()}</Badge></div>
             {a.locationDetail || a.weakSubjects ? <div className="rounded-lg bg-muted/40 p-3 text-sm">{a.locationDetail ? <p>Location: {a.locationDetail}</p> : null}{a.weakSubjects ? <p>Subjects: {a.weakSubjects}</p> : null}</div> : null}
-            <ParentTutorShareManager assignmentId={a.assignmentId} tutors={matchingTutors} initialShares={requestShares}/>
+            <ParentTutorShareManager assignmentId={a.assignmentId} tutors={matchingTutors} initialShares={requestShares} canManage={access.permissions.includes('applicants:manage')}/>
           </CardContent></Card></li>;
         })}
       </ul>
