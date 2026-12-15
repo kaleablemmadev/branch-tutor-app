@@ -15,7 +15,8 @@ type AssignmentRow = {
   budgetEtb: number | null; status: string; sentAt: Date; replacementOfRequestId: string | null;
 };
 type TutorRow = { id: string; name: string; subCity: string | null; grades: string[]; subjects: string[]; gender: string | null };
-type ShareRow = { id: string; assignmentId: string; tutorName: string; responseStatus: string; expiresAt: Date; revokedAt: Date | null };\ntype FeedbackRow = { assignmentId: string; rating: number; category: string; comment: string | null; createdAt: Date };
+type ShareRow = { id: string; assignmentId: string; tutorName: string; responseStatus: string; expiresAt: Date; revokedAt: Date | null };
+type FeedbackRow = { assignmentId: string; rating: number; category: string; comment: string | null; createdAt: Date };
 
 export default async function BusinessParentRequestsPage() {
   await connection();
@@ -26,7 +27,7 @@ export default async function BusinessParentRequestsPage() {
 
   const { rows: assignments } = await pool.query<AssignmentRow>(
     `SELECT a.id AS "assignmentId", r.id AS "requestId", r."gradeLevel", r."subCity",
-            r."locationDetail", r."weakSubjects", r."sessionsPerWeek", r."budgetEtb",
+            r."locationDetail", r."weakSubjects", r."sessionsPerWeek", r."budgetEtb", r."replacementOfRequestId",
             a.status, a."sentAt"
      FROM "Assignment" a
      JOIN "ParentRequest" r ON r.id = a."requestId"
