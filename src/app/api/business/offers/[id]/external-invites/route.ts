@@ -2,13 +2,13 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
+import { hasBusinessPermissionForOffer } from '@/lib/business-access';
 
-async function ownedOffer(offerId: string, telegramId: number) {
+async function accessibleOffer(offerId: string, telegramId: number) {
+  if (!(await hasBusinessPermissionForOffer(offerId, telegramId, 'invites:manage'))) return null;
   const { rows } = await pool.query<{ id: string; status: string }>(
-    `SELECT t.id, t.status FROM "TutoringOffer" t
-     JOIN "Organization" o ON o.id = t."organizationId"
-     WHERE t.id = $1 AND o."telegramUserId" = $2 LIMIT 1`,
-    [offerId, telegramId],
+    `SELECT id, status FROM "TutoringOffer" WHERE id = $1 LIMIT 1`,
+    [offerId],
   );
   return rows[0] ?? null;
 }
@@ -17,7 +17,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
   const { id } = await params;
-  if (!(await ownedOffer(id, Number(session.telegramId)))) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  if (!(await accessibleOffer(id, Number(session.telegramId)))) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   const { rows } = await pool.query(
     `SELECT id, "createdAt", "expiresAt", "revokedAt", "usedAt"
      FROM "ExternalTutorInvite" WHERE "offerId" = $1
@@ -31,7 +31,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
   const { id } = await params;
-  const offer = await ownedOffer(id, Number(session.telegramId));
+  const offer = await accessibleOffer(id, Number(session.telegramId));
   if (!offer) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   if (offer.status !== 'OPEN') return NextResponse.json({ error: 'offer_closed' }, { status: 409 });
 
@@ -52,7 +52,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
   const { id } = await params;
-  if (!(await ownedOffer(id, Number(session.telegramId)))) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  if (!(await accessibleOffer(id, Number(session.telegramId)))) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   const body = (await request.json().catch(() => ({}))) as { inviteId?: string };
   const inviteId = String(body.inviteId ?? '').trim();
   if (!inviteId) return NextResponse.json({ error: 'invite_id' }, { status: 400 });
