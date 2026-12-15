@@ -56,9 +56,9 @@ async function recordAdminAudit(action: string, entityType: string, entityRef: s
 }
 
 async function callTelegram(method: string, payload: Record<string, unknown>) {
-  const token = process.env.BOT_TOKEN;
+  const token = process.env.BOT_TOKEN ?? process.env.TELEGRAM_BOT_TOKEN;
   if (!token) {
-    console.error(`Telegram ${method} skipped: BOT_TOKEN is not configured.`);
+    console.error(`Telegram ${method} skipped: neither BOT_TOKEN nor TELEGRAM_BOT_TOKEN is configured.`);
     return false;
   }
   try {
@@ -84,26 +84,44 @@ export async function rejectBusinessLeaveRequest(formData: FormData) {
   await requireAdmin();
   const requestId = String(formData.get('requestId') ?? '').trim();
   if (!requestId) return;
-  const { rows } = await pool.query<{ organizationId: string; telegramUserId: string | null; auditRef: string }>(
-    `UPDATE "LeaveRequest" r SET status = 'REJECTED', "decidedAt" = now()
-     FROM "Organization" o
-     WHERE r.id = $1 AND r.status = 'PENDING' AND o.id = r."organizationId"
-     RETURNING r."organizationId", o."telegramUserId"::text AS "telegramUserId", o."auditRef"::text AS "auditRef"`,
-    [requestId],
-  );
-  if (!rows[0]) return;
-  await pool.query(
-    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
-     VALUES ($1::uuid, 'AGENCY', 'LEAVE_REQUEST_REJECTED', 'ORGANIZATION', $2)`,
-    [rows[0].auditRef, rows[0].organizationId],
-  );
-  if (rows[0].telegramUserId) {
-    await callTelegram('sendMessage', {
-      chat_id: Number(rows[0].telegramUserId),
+
+  const client = await pool.connect();
+  let decision: { organizationId: string; telegramUserId: string | null; auditRef: string } | undefined;
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<{ organizationId: string; telegramUserId: string | null; auditRef: string }>(
+      `UPDATE "LeaveRequest" r SET status = 'REJECTED', "decidedAt" = now()
+       FROM "Organization" o
+       WHERE r.id = $1 AND r.status = 'PENDING' AND o.id = r."organizationId"
+       RETURNING r."organizationId", o."telegramUserId"::text AS "telegramUserId", o."auditRef"::text AS "auditRef"`,
+      [requestId],
+    );
+    decision = rows[0];
+    if (decision) {
+      await client.query(
+        `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
+         VALUES ($1::uuid, 'AGENCY', 'LEAVE_REQUEST_REJECTED', 'ORGANIZATION', $2::uuid)`,
+        [decision.auditRef, decision.organizationId],
+      );
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  if (!decision) return;
+  if (decision.telegramUserId) {
+    const sent = await callTelegram('sendMessage', {
+      chat_id: Number(decision.telegramUserId),
       text: 'Your leave request was not approved yet. Please contact NextTutor so we can settle your account.',
     });
+    if (!sent) console.error('Leave rejection was saved, but the Telegram notification could not be delivered.');
   }
   revalidatePath('/admin');
+  revalidatePath('/business');
   revalidatePath('/business/leave');
 }
 
@@ -111,7 +129,6 @@ export async function approveBusinessLeaveRequest(formData: FormData) {
   await requireAdmin();
   const requestId = String(formData.get('requestId') ?? '').trim();
   if (!requestId || formData.get('settledConfirmed') !== 'yes') return;
-  if (!process.env.BOT_TOKEN) throw new Error('Cannot approve a business departure without the Telegram bot token configured.');
 
   const client = await pool.connect();
   let outcome: {
@@ -254,52 +271,86 @@ export async function approveBusinessSignup(formData: FormData) {
   const invalid = validateOfferTemplate(template);
   if (invalid.length) throw new Error(`Unsupported offer template placeholders: ${invalid.map((name) => `{${name}}`).join(', ')}`);
 
-  const { rows } = await pool.query<{ id: string; name: string; telegramUserId: string | null; auditRef: string }>(
-    `UPDATE "Organization" SET status = 'ACTIVE', "postTemplate" = $2
-     WHERE id = $1 AND status = 'PENDING_APPROVAL'
-     RETURNING id, name, "telegramUserId"::text AS "telegramUserId", "auditRef"::text AS "auditRef"`,
-    [orgId, template],
-  );
-  if (!rows[0]) return;
-  await pool.query(
-    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
-     VALUES ($1::uuid, 'AGENCY', 'REGISTRATION_APPROVED', 'ORGANIZATION', $2)`,
-    [rows[0].auditRef, orgId],
-  );
-  if (rows[0].telegramUserId) {
-    await callTelegram('sendMessage', {
-      chat_id: Number(rows[0].telegramUserId),
+  const client = await pool.connect();
+  let business: { id: string; name: string; telegramUserId: string | null; auditRef: string } | undefined;
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<{ id: string; name: string; telegramUserId: string | null; auditRef: string }>(
+      `UPDATE "Organization" SET status = 'ACTIVE', "postTemplate" = $2
+       WHERE id = $1 AND status = 'PENDING_APPROVAL'
+       RETURNING id, name, "telegramUserId"::text AS "telegramUserId", "auditRef"::text AS "auditRef"`,
+      [orgId, template],
+    );
+    business = rows[0];
+    if (business) {
+      await client.query(
+        `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
+         VALUES ($1::uuid, 'AGENCY', 'REGISTRATION_APPROVED', 'ORGANIZATION', $2::uuid)`,
+        [business.auditRef, orgId],
+      );
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  if (!business) return;
+  if (business.telegramUserId) {
+    const sent = await callTelegram('sendMessage', {
+      chat_id: Number(business.telegramUserId),
       text: 'Your business is approved. Welcome to NextTutor! Your offers will use the template NextTutor set up with you. Send /new to create your first offer, or use the app.',
     });
+    if (!sent) console.error('Business approval was saved, but the Telegram notification could not be delivered.');
   }
   revalidatePath('/admin');
+  revalidatePath('/business');
 }
 
 export async function rejectBusinessSignup(formData: FormData) {
   await requireAdmin();
   const orgId = String(formData.get('orgId') ?? '').trim();
   if (!orgId) return;
-  const { rows } = await pool.query<{ name: string; telegramUsername: string; telegramUserId: string | null; auditRef: string }>(
-    `UPDATE "Organization" SET status = 'REJECTED'
-     WHERE id = $1 AND status = 'PENDING_APPROVAL'
-     RETURNING name, "telegramUsername", "telegramUserId"::text AS "telegramUserId", "auditRef"::text AS "auditRef"`,
-    [orgId],
-  );
-  if (!rows[0]) return;
-  await pool.query(
-    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
-     VALUES ($1::uuid, 'AGENCY', 'REGISTRATION_REJECTED', 'ORGANIZATION', $2)`,
-    [rows[0].auditRef, orgId],
-  );
-  if (rows[0].telegramUserId) {
-    await callTelegram('sendMessage', {
-      chat_id: Number(rows[0].telegramUserId),
+
+  const client = await pool.connect();
+  let business: { name: string; telegramUsername: string; telegramUserId: string | null; auditRef: string } | undefined;
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<{ name: string; telegramUsername: string; telegramUserId: string | null; auditRef: string }>(
+      `UPDATE "Organization" SET status = 'REJECTED'
+       WHERE id = $1 AND status = 'PENDING_APPROVAL'
+       RETURNING name, "telegramUsername", "telegramUserId"::text AS "telegramUserId", "auditRef"::text AS "auditRef"`,
+      [orgId],
+    );
+    business = rows[0];
+    if (business) {
+      await client.query(
+        `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
+         VALUES ($1::uuid, 'AGENCY', 'REGISTRATION_REJECTED', 'ORGANIZATION', $2::uuid)`,
+        [business.auditRef, orgId],
+      );
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  if (!business) return;
+  if (business.telegramUserId) {
+    const sent = await callTelegram('sendMessage', {
+      chat_id: Number(business.telegramUserId),
       text: 'Your business registration was not approved. Please contact NextTutor for more information.',
     });
+    if (!sent) console.error('Business rejection was saved, but the Telegram notification could not be delivered.');
   }
   revalidatePath('/admin');
+  revalidatePath('/business');
 }
-
 
 export async function setTutorAccountStatus(formData: FormData) {
   await requireAdmin();
