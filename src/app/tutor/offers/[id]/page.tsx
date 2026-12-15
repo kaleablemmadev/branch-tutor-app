@@ -69,6 +69,23 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
     [id, o.gradeLevels, o.subjects, o.subCity, Number(session.telegramId), profile.gender],
   );
 
+  const { rows: [salaryComparison] } = await pool.query<{
+    sampleSize: number; medianEtb: number | null; lowerQuartileEtb: number | null; upperQuartileEtb: number | null;
+  }>(
+    `SELECT count(*)::int AS "sampleSize",
+            percentile_cont(0.5) WITHIN GROUP (ORDER BY t."monthlySalaryEtb") AS "medianEtb",
+            percentile_cont(0.25) WITHIN GROUP (ORDER BY t."monthlySalaryEtb") AS "lowerQuartileEtb",
+            percentile_cont(0.75) WITHIN GROUP (ORDER BY t."monthlySalaryEtb") AS "upperQuartileEtb"
+     FROM "TutoringOffer" t
+     JOIN "Organization" org ON org.id = t."organizationId"
+     WHERE t.id <> $1 AND t.status = 'OPEN' AND org.status IN ('ACTIVE', 'TRIAL')
+       AND t."monthlySalaryEtb" > 0 AND t."subCity" = $4
+       AND (t."gradeLevels" && $2::text[] OR t.subjects && $3::text[])
+       AND (t."preferredTutorGender" IS NULL OR ($6::text IS NOT NULL AND t."preferredTutorGender" = $6))
+       AND ${canSeeOfferSql('t', '$5::bigint')}`,
+    [id, o.gradeLevels, o.subjects, o.subCity, Number(session.telegramId), profile.gender],
+  );
+
   const pay = o.salaryUnit === 'HOUR'
     ? `${o.salaryAmountEtb.toLocaleString()} ETB / hour`
     : `${o.salaryAmountEtb.toLocaleString()} ETB / month`;
@@ -135,6 +152,24 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
       </Card>
 
       <OfferActions t={t} offerId={o.id} title={o.title} initiallyApplied={o.applied} initiallySaved={o.saved} isOpen={o.status === 'OPEN'} hasPhone={Boolean(profile.phoneNumber)} />
+
+      {salaryComparison.sampleSize >= 3 && salaryComparison.medianEtb !== null ? (
+        <Card>
+          <CardContent className="space-y-2 p-5">
+            <h2 className="font-semibold">Local pay comparison</h2>
+            <p className="text-sm text-muted-foreground">
+              Median monthly pay across {salaryComparison.sampleSize} other open offers in {o.subCity} with overlapping grades or subjects.
+            </p>
+            <p className="text-2xl font-semibold text-primary">{Math.round(Number(salaryComparison.medianEtb)).toLocaleString()} ETB / month</p>
+            {salaryComparison.lowerQuartileEtb !== null && salaryComparison.upperQuartileEtb !== null ? (
+              <p className="text-xs text-muted-foreground">
+                Middle 50%: {Math.round(Number(salaryComparison.lowerQuartileEtb)).toLocaleString()}–{Math.round(Number(salaryComparison.upperQuartileEtb)).toLocaleString()} ETB / month.
+              </p>
+            ) : null}
+            <p className="text-xs text-muted-foreground">This is a market reference, not a guaranteed salary or an evaluation of this offer.</p>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {similarOffers.length ? (
         <section className="space-y-3">
