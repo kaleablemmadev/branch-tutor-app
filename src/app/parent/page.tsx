@@ -10,7 +10,7 @@ import { Plus, ChevronRight, UserRound } from 'lucide-react';
 
 type ChildRow = { id: string; name: string; requestCount: number };
 
-type RequestRow = { id: string; childName: string | null; gradeLevel: string; subCity: string; status: string; sessionsPerWeek: number; budgetEtb: number | null; createdAt: Date; agencyName: string | null; assignmentStatus: string | null };
+type RequestRow = { id: string; childLabel: string | null; gradeLevel: string; subCity: string; status: string; sessionsPerWeek: number; budgetEtb: number | null; createdAt: Date; agencyName: string | null; assignmentStatus: string | null };
 
 async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: string }> }) {
   const params = await searchParams;
@@ -31,10 +31,10 @@ async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: s
   );
 
   const { rows: requests } = await pool.query<RequestRow>(
-    `SELECT r.id, r."childName", r."gradeLevel", r."subCity", r.status, r."sessionsPerWeek", r."budgetEtb", r."createdAt",
+    `SELECT r.id, COALESCE(c.name, r."childName") AS "childLabel", r."gradeLevel", r."subCity", r.status, r."sessionsPerWeek", r."budgetEtb", r."createdAt",
             (SELECT o.name FROM "Assignment" a JOIN "Organization" o ON o.id = a."organizationId" WHERE a."requestId" = r.id ORDER BY a."sentAt" DESC LIMIT 1) AS "agencyName",
             (SELECT a.status FROM "Assignment" a WHERE a."requestId" = r.id ORDER BY a."sentAt" DESC LIMIT 1) AS "assignmentStatus"
-     FROM "ParentRequest" r WHERE r."parentId" = $1 ORDER BY r."createdAt" DESC LIMIT 50`,
+     FROM "ParentRequest" r LEFT JOIN "ParentChild" c ON c.id = r."childId" WHERE r."parentId" = $1 ORDER BY r."createdAt" DESC LIMIT 50`,
     [parent[0].id],
   );
 
@@ -59,7 +59,7 @@ async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: s
             <Link href={`/parent/${r.id}`} className="block">
               <Card className="flex items-center justify-between gap-3 p-4 transition-colors hover:border-primary/50">
                 <div className="min-w-0 space-y-1">
-                  <p className="font-medium">{r.childName ? r.childName + " · " : ""}{r.gradeLevel} · {r.subCity}</p>
+                  <p className="font-medium">{r.childLabel ? r.childLabel + " · " : ""}{r.gradeLevel} · {r.subCity}</p>
                   <p className="text-xs text-muted-foreground">{r.sessionsPerWeek}/week · {r.budgetEtb === null ? 'Budget not set' : `${r.budgetEtb.toLocaleString()} ETB`} · {new Date(r.createdAt).toLocaleDateString('en-GB')}</p>
                   {r.agencyName ? <p className="text-xs text-muted-foreground">{r.agencyName}: {(r.assignmentStatus ?? 'SENT').toLowerCase()}</p> : <p className="text-xs text-muted-foreground">Waiting for an agency</p>}
                 </div>
