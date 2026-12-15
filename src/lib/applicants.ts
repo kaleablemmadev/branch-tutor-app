@@ -12,6 +12,7 @@ export type Applicant = {
   gender: string | null;
   phone: string | null;
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+  pipelineStage: 'NEW' | 'REVIEWING' | 'SHORTLISTED' | 'ACCEPTED' | 'REJECTED';
   appliedAt: Date;
   phoneRevealedAt: Date | null;
   documents: ApplicantDoc[];
@@ -23,7 +24,7 @@ export type Applicant = {
 const SELECT = `
   SELECT s."telegramId"::text AS "tutorId", COALESCE(s."firstName", 'Tutor') AS name,
          s."subCity", sf.name AS "seferName", s.grades, s.gender, s."phoneNumber" AS phone,
-         a.status, a."appliedAt", a."phoneRevealedAt", a."ownerNote",
+         a.status, a."pipelineStage", a."appliedAt", a."phoneRevealedAt", a."ownerNote",
          p."tutorConfirmedAt", p."ownerConfirmedAt",
          COALESCE((SELECT json_agg(json_build_object('kind', d.kind, 'blobPath', d."blobPath", 'mimeType', d."mimeType")
                    ORDER BY d.kind)
@@ -64,6 +65,7 @@ function toApplicant(r: Record<string, unknown>): Applicant {
     gender: (r.gender as string | null) ?? null,
     phone: revealed ? ((r.phone as string | null) ?? null) : null,
     status: r.status as Applicant['status'],
+    pipelineStage: (r.pipelineStage as Applicant['pipelineStage']) ?? (r.status === 'ACCEPTED' || r.status === 'REJECTED' ? r.status : 'NEW'),
     appliedAt: r.appliedAt as Date,
     phoneRevealedAt: (r.phoneRevealedAt as Date | null) ?? null,
     documents: (r.documents as ApplicantDoc[]) ?? [],
