@@ -5,6 +5,7 @@ import { ArrowLeft, Bell } from 'lucide-react';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 
 type NotificationRow = {
@@ -56,11 +57,12 @@ async function TutorNotificationsContent({ searchParams }: { searchParams: Promi
         <input type="search" name="q" defaultValue={searchTerm} maxLength={80} placeholder="Search offer or area…" className="h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm"/>
         <select name="status" defaultValue={statusFilter} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="ALL">All statuses</option><option value="QUEUED">Waiting</option><option value="SENT">Delivered</option><option value="ANSWERED">Responded</option></select>
         <input type="number" name="minPay" min="0" max="1000000" step="100" defaultValue={minPay || ""} placeholder="Minimum ETB/month" aria-label="Minimum monthly pay in ETB" className="h-10 rounded-lg border border-input bg-background px-3 text-sm"/>
-        <button type="submit" className="h-10 rounded-lg border px-4 text-sm font-medium hover:bg-muted">Filter</button>
+        <Button type="submit" variant="outline">Filter</Button>
+        {(searchTerm || statusFilter !== 'ALL' || minPay > 0) ? <Button asChild type="button" variant="ghost"><Link href="/tutor/notifications">Clear filters</Link></Button> : null}
       </form>
       <p className="text-xs text-muted-foreground">{rows.length} matching notification{rows.length === 1 ? '' : 's'}{rows.length === 100 ? ' · latest 100' : ''}</p>
       {rows.length === 0 ? (
-        <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">You don&apos;t have any offer notifications yet.</CardContent></Card>
+        <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">{searchTerm || statusFilter !== 'ALL' || minPay > 0 ? 'No notifications match these filters. Try changing or clearing your filters.' : 'You don\'t have any offer notifications yet.'}</CardContent></Card>
       ) : (
         <ul className="space-y-3">
           {rows.map((item) => (
@@ -86,13 +88,13 @@ async function TutorNotificationsContent({ searchParams }: { searchParams: Promi
           ))}
         </ul>
       )}
-      {rows.length === 50 ? <p className="text-center text-xs text-muted-foreground">Showing the latest 50 notifications.</p> : null}
+      {rows.length === 100 ? <p className="text-center text-xs text-muted-foreground">Showing the latest 100 notifications.</p> : null}
     </main>
   );
 }
 
 
-export default function TutorNotificationsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
+export default function TutorNotificationsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; minPay?: string }> }) {
   return (
     <Suspense fallback={<main className="wide p-6 text-sm text-muted-foreground">Loading…</main>}>
       <TutorNotificationsContent searchParams={searchParams} />
