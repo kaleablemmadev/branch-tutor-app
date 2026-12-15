@@ -11,7 +11,8 @@ export async function createParentNotification(input: {
   href: string;
   sourceKey: string;
 }) {
-  await pool.query(
+  try {
+    await pool.query(
     `INSERT INTO "ParentNotification" ("parentId", category, title, message, href, "sourceKey")
      SELECT $1, $2, $3, $4, $5, $6
      WHERE NOT EXISTS (
@@ -19,6 +20,9 @@ export async function createParentNotification(input: {
        WHERE "parentId" = $1 AND category = $2 AND enabled = false
      )
      ON CONFLICT ("sourceKey") DO NOTHING`,
-    [input.parentId, input.category, input.title, input.message, input.href, input.sourceKey],
-  );
+      [input.parentId, input.category, input.title, input.message, input.href, input.sourceKey],
+    );
+  } catch (error) {
+    console.error('Parent notification could not be stored:', error);
+  }
 }
