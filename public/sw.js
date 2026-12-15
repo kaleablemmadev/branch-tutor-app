@@ -1,8 +1,12 @@
-const CACHE_NAME = 'branch-tutor-shell-v1';
+const CACHE_NAME = 'branch-tutor-shell-v2';
 const SHELL = ['/offline.html', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg'];
 
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL)));
 });
 
 self.addEventListener('activate', (event) => {
