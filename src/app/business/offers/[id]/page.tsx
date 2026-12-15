@@ -69,7 +69,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
             <span className="text-xs text-muted-foreground">{rows[0].subCity}</span>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">{rows[0].title}</h1>
-          <p className="text-sm text-muted-foreground">{applicants.length + externalApplicants.length} applicant{applicants.length + externalApplicants.length === 1 ? '' : 's'}</p>
+          {canViewApplicants ? <p className="text-sm text-muted-foreground">{applicants.length + externalApplicants.length} applicant{applicants.length + externalApplicants.length === 1 ? '' : 's'}</p> : <p className="text-sm text-muted-foreground">Applicant details are restricted for your role.</p>}
         </div>
         {canEditOffers ? <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline"><Link href={`/business/offers/${id}/edit`}><Edit3 className="h-4 w-4" /> Edit offer</Link></Button>
@@ -82,6 +82,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
       </div>
       {updated === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Offer updated successfully.</p> : null}
 
+      {canViewApplicants ? (
       <section className="grid gap-3 sm:grid-cols-5">
         {([
           ['NEW', 'New', 'text-sky-700'],
@@ -96,6 +97,9 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
           </CardContent></Card>
         ))}
       </section>
+      ) : (
+        <Card><CardContent className="p-4 text-sm text-muted-foreground">You can view this offer, but your team permissions do not include applicant access.</CardContent></Card>
+      )}
 
       {canManageInvites ? <ExternalTutorInviteManager offerId={id} offerOpen={rows[0].status === 'OPEN'} /> : null}
       {canViewApplicants ? <ApplicantComparison applicants={applicants} /> : null}
@@ -134,7 +138,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
         </section>
       ) : null}
 
-      {applicants.length === 0 && externalApplicants.length === 0 ? (
+      {!canViewApplicants ? null : applicants.length === 0 && externalApplicants.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-muted-foreground">No applicants yet. Tutors who tap Apply will appear here.</CardContent></Card>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
