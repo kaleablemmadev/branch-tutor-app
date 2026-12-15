@@ -115,12 +115,12 @@ async function ParentRequestDetailContent({ params, searchParams }: { params: Pr
         <div><h2 className="font-semibold">Tutor introductions</h2><p className="text-sm text-muted-foreground">Review tutors your agencies have introduced and see the response you sent for each one.</p></div>
         <ul className="divide-y">{tutorIntroductions.map((tutor) => {
           const inactive = Boolean(tutor.revokedAt) || new Date(tutor.expiresAt).getTime() <= Date.now();
-          const statusLabel = tutor.revokedAt ? 'Link revoked' : new Date(tutor.expiresAt).getTime() <= Date.now() ? 'Link expired' :
-            tutor.responseStatus === 'INTERESTED' ? 'You are interested' :
+          const statusLabel = tutor.responseStatus === 'INTERESTED' ? 'You are interested' :
             tutor.responseStatus === 'NOT_INTERESTED' ? 'You declined' :
-            tutor.responseStatus === 'MORE_INFO' ? 'You requested more information' : 'Awaiting your response';
+            tutor.responseStatus === 'MORE_INFO' ? 'You requested more information' :
+            tutor.revokedAt ? 'Link revoked' : inactive ? 'Link expired' : 'Awaiting your response';
           return <li key={tutor.id} className="space-y-2 py-3">
-            <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{tutor.tutorName}</p><Badge variant={tutor.responseStatus === 'INTERESTED' ? 'success' : inactive ? 'secondary' : tutor.responseStatus === 'PENDING' ? 'warning' : 'default'}>{statusLabel}</Badge></div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{tutor.tutorName}</p><Badge variant={tutor.responseStatus === 'INTERESTED' ? 'success' : tutor.responseStatus === 'PENDING' ? (inactive ? 'secondary' : 'warning') : 'default'}>{statusLabel}</Badge></div>
             <p className="text-sm text-muted-foreground">{tutor.subCity ?? 'Area not listed'} · {tutor.gender ?? 'Gender not specified'}</p>
             <p className="text-sm"><span className="text-muted-foreground">Grades:</span> {tutor.grades.join(', ') || 'Not listed'} · <span className="text-muted-foreground">Subjects:</span> {tutor.subjects.join(', ') || 'Not listed'}</p>
             <p className="text-xs text-muted-foreground">{tutor.respondedAt ? `Responded ${new Date(tutor.respondedAt).toLocaleDateString('en-GB')}` : `Introduction link expires ${new Date(tutor.expiresAt).toLocaleDateString('en-GB')}`}</p>
