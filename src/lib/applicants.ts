@@ -19,6 +19,7 @@ export type Applicant = {
   ownerNote: string | null;
   tutorConfirmedAt: Date | null;
   ownerConfirmedAt: Date | null;
+  lastAgencyReminderAt: Date | null;
   availability: { dayOfWeek: number; startTime: string; endTime: string }[];
 };
 
@@ -27,6 +28,10 @@ const SELECT = `
          s."subCity", sf.name AS "seferName", s.grades, s.gender, s."phoneNumber" AS phone,
          a.status, a."pipelineStage", a."appliedAt", a."phoneRevealedAt", a."ownerNote",
          p."tutorConfirmedAt", p."ownerConfirmedAt",
+         (SELECT max(e."createdAt") FROM "AuditEvent" e
+          WHERE e.action = 'PLACEMENT_REMINDER_SENT_BY_AGENCY'
+            AND e.metadata->>'offerId' = a."offerId"
+            AND e.metadata->>'targetTutorTelegramId' = s."telegramId"::text) AS "lastAgencyReminderAt",
          COALESCE((SELECT json_agg(json_build_object('dayOfWeek', av."dayOfWeek", 'startTime', to_char(av."startTime", 'HH24:MI'), 'endTime', to_char(av."endTime", 'HH24:MI')) ORDER BY av."dayOfWeek")
                    FROM "TutorAvailability" av WHERE av."subscriberId" = s.id), '[]') AS availability,
          COALESCE((SELECT json_agg(json_build_object('kind', d.kind, 'blobPath', d."blobPath", 'mimeType', d."mimeType")
@@ -75,6 +80,7 @@ function toApplicant(r: Record<string, unknown>): Applicant {
     ownerNote: (r.ownerNote as string | null) ?? null,
     tutorConfirmedAt: (r.tutorConfirmedAt as Date | null) ?? null,
     ownerConfirmedAt: (r.ownerConfirmedAt as Date | null) ?? null,
+    lastAgencyReminderAt: (r.lastAgencyReminderAt as Date | null) ?? null,
     availability: (r.availability as Applicant['availability']) ?? [],
   };
 }

@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import DownloadButtons from './DownloadButtons';
 import ExternalTutorInviteManager from './ExternalTutorInviteManager';
 import ApplicantComparison from './ApplicantComparison';
-import { saveOwnerNote, confirmPlacementOwner, updateApplicantStage, updateExternalApplicantStage, setOfferStatus } from './actions';
+import { saveOwnerNote, confirmPlacementOwner, remindTutorPlacement, updateApplicantStage, updateExternalApplicantStage, setOfferStatus } from './actions';
 
 async function Applicants({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string; stage?: string; q?: string }> }) {
   await connection();
@@ -208,6 +208,17 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
                     <p className="text-xs text-muted-foreground">
                       Placement: {a.ownerConfirmedAt ? 'you confirmed' : 'not confirmed by you'} · {a.tutorConfirmedAt ? 'tutor confirmed' : 'not yet confirmed by tutor'}
                     </p>
+                  ) : null}
+                  {canManageApplicants && a.status === 'ACCEPTED' && a.ownerConfirmedAt && !a.tutorConfirmedAt ? (
+                    a.lastAgencyReminderAt && Date.now() - new Date(a.lastAgencyReminderAt).getTime() < 24 * 60 * 60 * 1000 ? (
+                      <p className="text-xs text-muted-foreground">Tutor reminder sent. You can send another after 24 hours.</p>
+                    ) : (
+                      <form action={remindTutorPlacement}>
+                        <input type="hidden" name="offerId" value={id} />
+                        <input type="hidden" name="tutorId" value={a.tutorId} />
+                        <Button type="submit" size="sm" variant="outline">Remind tutor to confirm</Button>
+                      </form>
+                    )
                   ) : null}
                   {canManageApplicants && a.status === 'ACCEPTED' && !a.ownerConfirmedAt ? (
                     <form action={confirmPlacementOwner}>
