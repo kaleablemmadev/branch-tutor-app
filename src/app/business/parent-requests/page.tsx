@@ -20,7 +20,7 @@ type TutorRow = { id: string; name: string; subCity: string | null; grades: stri
 type ShareRow = { id: string; assignmentId: string; tutorName: string; responseStatus: string; responseNote: string | null; respondedAt: Date | null; expiresAt: Date; revokedAt: Date | null };
 type FeedbackRow = { assignmentId: string; rating: number; category: string; comment: string | null; createdAt: Date };
 
-async function BusinessParentRequestsContent({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
+async function BusinessParentRequestsContent({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; response?: string }> }) {
   await connection();
   const session = await getSession();
   if (!session) redirect('/signin?next=/business/parent-requests');
@@ -28,6 +28,8 @@ async function BusinessParentRequestsContent({ searchParams }: { searchParams: P
   const searchTerm = String(params.q ?? '').trim().slice(0, 80);
   const allowedStatuses = ['ACCEPTED', 'PAID', 'PLACED'];
   const statusFilter = allowedStatuses.includes(params.status ?? '') ? params.status! : 'ALL';
+  const allowedResponses = ['PENDING', 'INTERESTED', 'MORE_INFO', 'NOT_INTERESTED', 'NOT_SHARED'];
+  const responseFilter = allowedResponses.includes(params.response ?? '') ? params.response! : 'ALL';
   const access = await getBusinessAccess(session.telegramId);
   if (!access || !access.permissions.includes('applicants:view')) redirect('/business');
 
@@ -38,7 +40,7 @@ async function BusinessParentRequestsContent({ searchParams }: { searchParams: P
     [access.organizationId],
   );
   const statusCounts = Object.fromEntries(statusRows.map((row) => [row.status, row.count]));
-  const statusHref = (status: string) => `/business/parent-requests?status=${status}&q=${encodeURIComponent(searchTerm)}`;
+  const statusHref = (status: string) => `/business/parent-requests?status=${status}&response=${responseFilter}&q=${encodeURIComponent(searchTerm)}`;
 
   const { rows: assignments } = await pool.query<AssignmentRow>(
     `SELECT a.id AS "assignmentId", r.id AS "requestId", r."gradeLevel", r."subCity",
@@ -51,8 +53,17 @@ async function BusinessParentRequestsContent({ searchParams }: { searchParams: P
        AND ($3 = '' OR r."gradeLevel" ILIKE '%' || $3 || '%' OR r."subCity" ILIKE '%' || $3 || '%'
             OR COALESCE(r."locationDetail", '') ILIKE '%' || $3 || '%'
             OR COALESCE(r."weakSubjects", '') ILIKE '%' || $3 || '%')
+       AND (
+         $4 = 'ALL'
+         OR ($4 = 'NOT_SHARED' AND NOT EXISTS (SELECT 1 FROM "ParentTutorShare" ps WHERE ps."assignmentId" = a.id))
+         OR EXISTS (
+           SELECT 1 FROM "ParentTutorShare" ps
+           WHERE ps."assignmentId" = a.id AND ps."responseStatus" = $4
+             AND ($4 <> 'PENDING' OR (ps."revokedAt" IS NULL AND ps."expiresAt" > now()))
+         )
+       )
      ORDER BY a."sentAt" DESC LIMIT 50`,
-    [access.organizationId, statusFilter, searchTerm],
+    [access.organizationId, statusFilter, searchTerm, responseFilter],
   );
 
   const subCities = [...new Set(assignments.map((a) => a.subCity))];
@@ -123,10 +134,18 @@ async function BusinessParentRequestsContent({ searchParams }: { searchParams: P
       </section>
       <form method="get" className="flex flex-col gap-2 rounded-xl border p-3 sm:flex-row">
         <input type="hidden" name="status" value={statusFilter}/>
+        <select name="response" defaultValue={responseFilter} aria-label="Filter by parent tutor response" className="h-10 rounded-lg border border-input bg-background px-3 text-sm">
+          <option value="ALL">All parent responses</option>
+          <option value="NOT_SHARED">Not introduced</option>
+          <option value="PENDING">Awaiting parent</option>
+          <option value="INTERESTED">Interested</option>
+          <option value="MORE_INFO">More information</option>
+          <option value="NOT_INTERESTED">Declined</option>
+        </select>
 
         <input type="search" name="q" defaultValue={searchTerm} maxLength={80} placeholder="Search grade, area, location, or subject…" aria-label="Search parent requests" className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm"/>
         <Button type="submit" variant="outline">Search requests</Button>
-        {(searchTerm || statusFilter !== 'ALL') ? <Button asChild type="button" variant="ghost"><Link href="/business/parent-requests">Clear filters</Link></Button> : null}
+        {(searchTerm || statusFilter !== 'ALL' || responseFilter !== 'ALL') ? <Button asChild type="button" variant="ghost"><Link href="/business/parent-requests">Clear filters</Link></Button> : null}
       </form>
       {!assignments.length ? <Card><CardContent className="p-8 text-center"><Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground"/><p className="font-medium">No parent requests match this view</p><p className="mt-1 text-sm text-muted-foreground">Try another status or search term, or check back when your agency accepts a request.</p></CardContent></Card> : null}
       <ul className="space-y-4">
