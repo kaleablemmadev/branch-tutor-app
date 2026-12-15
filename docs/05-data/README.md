@@ -1,9 +1,8 @@
-# Database and data design
+# Data documentation
 
-PostgreSQL on Neon is shared by the web application and Telegram bot, so schema compatibility is cross-application.
+- database-design.md — current database architecture.
+- entity-catalogue.md — key entities and their purpose.
+- entity-relationship.md — partial core ERD based on observed foreign keys.
+- migration-history.md — known migration state and discrepancies.
 
-- database-design.md
-- entity-catalogue.md
-- migration-history.md
-
-This is not yet a complete ER diagram. Continue with all table definitions, foreign keys, enums, indexes, triggers, views and migration history.
+The ERD is intentionally partial. Use live schema and migration files as evidence; verify all relationships before making schema changes.

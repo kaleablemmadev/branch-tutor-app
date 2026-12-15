@@ -1,16 +1,5 @@
-# Known issues and discovery gaps
+# Known issues and investigation queue
 
-These are engineering questions/risks, not necessarily confirmed user-facing defects.
-
-- Complete endpoint/server-action inventory is outstanding.
-- Authorization matrix is incomplete.
-- Application model ownership and usage need tracing.
-- Migration mechanism and live schema provenance need reconciliation.
-- Notification delivery behavior is inconsistent across inspected action paths.
-- Production performance baseline and telemetry are not established.
-- Document storage/access lifecycle needs review.
-- Backup/restore procedures and recovery objectives need confirmation.
-
-- Vercel production deployment appears behind main: latest observed production commit is PR #112 while main includes PR #131 (2026-12-15). Automatic deployment configuration needs verification; no manual deployment has been run.
-- Resolved in PR #134: four high-severity npm audit entries came from one nested Zod advisory. The lockfile now resolves the @vercel/cli-config dependency to Zod 4.6.7 through a same-major override; CI includes an npm audit high-severity gate.
+- Vercel production deployment appears behind main: latest observed production commit is PR #112 while main includes PR #134 (2026-12-15). Automatic deployment configuration needs verification; no manual deployment has been run.
 - Vercel advanced Observability metric queries are unavailable on the connected Hobby plan; end-to-end latency baselines are not yet measured.
+- ESLint 10.17.0 triggers peer-range warnings from eslint-plugin-import, eslint-plugin-jsx-a11y and eslint-plugin-react. A downgrade to ESLint 9.39.5 removed the warnings but npm marked that version unsupported/deprecated; it was closed without merge. Keep ESLint 10 until compatible plugin releases are available or Next.js updates its dependency set.
