@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
-import { setBusinessVerified, setReportStatus, rejectBusinessLeaveRequest, approveBusinessLeaveRequest, setSeferStatus, approveBusinessSignup, rejectBusinessSignup, setTutorAccountStatus, bulkSetReportStatus } from './actions';
+import { setBusinessVerified, setReportStatus, rejectBusinessLeaveRequest, approveBusinessLeaveRequest, setSeferStatus, approveBusinessSignup, rejectBusinessSignup, setTutorAccountStatus, bulkSetReportStatus, activateBusinessSubscription } from './actions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DEFAULT_OFFER_TEMPLATE } from '@/lib/offer-template';
@@ -66,6 +66,22 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
     WHERE status IN ('ACTIVE', 'PAUSED')
     ORDER BY CASE WHEN status = 'PAUSED' THEN 0 ELSE 1 END, "createdAt" DESC
     LIMIT 40
+  `);
+
+  const { rows: subscriptionTargets } = await pool.query<{
+    id: string; name: string; businessStatus: string; plan: string | null;
+    priceEtb: number | null; endsAt: Date | null; subscriptionStatus: string | null;
+  }>(`
+    SELECT o.id, o.name, o.status AS "businessStatus",
+           current.plan, current."priceEtb", current."endsAt", current.status AS "subscriptionStatus"
+    FROM "Organization" o
+    LEFT JOIN LATERAL (
+      SELECT plan, "priceEtb", "endsAt", status
+      FROM "Subscription" WHERE "organizationId" = o.id
+      ORDER BY "startsAt" DESC LIMIT 1
+    ) current ON true
+    WHERE o.status IN ('ACTIVE', 'TRIAL')
+    ORDER BY o.name LIMIT 50
   `);
 
   const { rows: businesses } = await pool.query<{ id: string; name: string; verified: boolean }>(
@@ -241,6 +257,31 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
             </div>
           ))}
         </div>
+      </CardContent></Card>
+      <Card><CardContent className="space-y-4 p-6">
+        <div><p className="font-semibold">Business subscriptions</p><p className="text-sm text-muted-foreground">Activate or renew a 30-day plan after confirming manual payment. NORMAL costs 2,500 ETB; PREMIUM costs 4,000 ETB. A new plan expires the previous active subscription and resets premium usage.</p></div>
+        {subscriptionTargets.length ? <ul className="divide-y">{subscriptionTargets.map((business) => {
+          const currentActive = business.subscriptionStatus === 'ACTIVE' && business.endsAt && new Date(business.endsAt).getTime() > Date.now();
+          return <li key={business.id} className="space-y-2 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><p className="font-medium">{business.name}</p><p className="text-xs text-muted-foreground">{business.businessStatus.toLowerCase()} business · {currentActive ? `${business.plan} active until ${new Date(business.endsAt!).toLocaleDateString('en-GB')}` : 'No active paid plan'}</p></div>
+              {business.plan ? <span className="text-xs text-muted-foreground">Last plan: {business.plan} · {Number(business.priceEtb ?? 0).toLocaleString()} ETB</span> : null}
+            </div>
+            <form action={activateBusinessSubscription} className="space-y-2 rounded-lg border p-3">
+              <input type="hidden" name="organizationId" value={business.id}/>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="text-xs font-medium" htmlFor={`subscription-plan-${business.id}`}>Plan</label>
+                <select id={`subscription-plan-${business.id}`} name="plan" defaultValue="NORMAL" className="h-9 rounded-lg border bg-background px-2 text-sm">
+                  <option value="NORMAL">NORMAL · 2,500 ETB / 30 days</option>
+                  <option value="PREMIUM">PREMIUM · 4,000 ETB / 30 days</option>
+                </select>
+                <input name="paymentReference" maxLength={100} placeholder="Payment reference (optional)" className="h-9 min-w-0 flex-1 rounded-lg border bg-background px-2 text-xs"/>
+              </div>
+              <label className="flex items-start gap-2 text-xs"><input type="checkbox" name="paymentConfirmed" value="yes" required className="mt-0.5"/> I confirm the business has paid the full amount for this plan.</label>
+              <Button type="submit" size="sm">Confirm payment and activate</Button>
+            </form>
+          </li>;
+        })}</ul> : <p className="text-sm text-muted-foreground">No active or trial businesses found.</p>}
       </CardContent></Card>
       <Card><CardContent className="space-y-4 p-6">
         <div>
