@@ -133,6 +133,7 @@ export async function createReplacementRequest(formData: FormData) {
      FROM "ParentRequest" r
      WHERE r.id = $1 AND r."parentId" = $2
        AND EXISTS (SELECT 1 FROM "Assignment" a WHERE a."requestId" = r.id AND a.status = 'PLACED')
+       AND NOT EXISTS (SELECT 1 FROM "ParentRequest" replacement WHERE replacement."replacementOfRequestId" = r.id AND replacement.status IN ('OPEN','ASSIGNED'))
      RETURNING id`,
     [requestId, parent.id],
   );
