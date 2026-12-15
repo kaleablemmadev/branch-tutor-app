@@ -9,6 +9,7 @@ export type Applicant = {
   subCity: string | null;
   seferName: string | null;
   grades: string[];
+  subjects: string[];
   gender: string | null;
   phone: string | null;
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN';
@@ -26,7 +27,7 @@ export type Applicant = {
 
 const SELECT = `
   SELECT s."telegramId"::text AS "tutorId", COALESCE(s."firstName", 'Tutor') AS name,
-         s."subCity", sf.name AS "seferName", s.grades, s.gender, s."phoneNumber" AS phone,
+         s."subCity", sf.name AS "seferName", s.grades, s.subjects, s.gender, s."phoneNumber" AS phone,
          a.status, a."pipelineStage", a."appliedAt", a."phoneRevealedAt", a."ownerNote",
          reply."tutorReply",
          p."tutorConfirmedAt", p."ownerConfirmedAt",
@@ -81,6 +82,7 @@ function toApplicant(r: Record<string, unknown>): Applicant {
     subCity: (r.subCity as string | null) ?? null,
     seferName: (r.seferName as string | null) ?? null,
     grades: (r.grades as string[]) ?? [],
+    subjects: (r.subjects as string[]) ?? [],
     gender: (r.gender as string | null) ?? null,
     phone: revealed ? ((r.phone as string | null) ?? null) : null,
     status: r.status as Applicant['status'],
