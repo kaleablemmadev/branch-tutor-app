@@ -71,7 +71,8 @@ export async function closeParentRequest(formData: FormData) {
 
   const { rows } = await pool.query(
     `UPDATE "ParentRequest" r SET status = 'CLOSED'
-     WHERE r.id = $1 AND r."parentId" = $2 AND r.status IN ('OPEN','ASSIGNED')
+     WHERE r.id = $1 AND r."parentId" = $2 AND r.status = 'OPEN'
+       AND NOT EXISTS (SELECT 1 FROM "Assignment" a WHERE a."requestId" = r.id)
      RETURNING r.id`,
     [requestId, parent.id],
   );
