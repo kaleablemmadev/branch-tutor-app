@@ -7,7 +7,7 @@ import { getSession } from '@/lib/session';
 import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
 import { SESSION_OPTIONS, BUDGET_MIN, BUDGET_MAX } from '@/lib/parent-rules';
-import { updateParentRequest, closeParentRequest } from './actions';
+import { updateParentRequest, closeParentRequest, createRequestFromPrevious } from './actions';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -60,6 +60,7 @@ export default async function ParentRequestDetail({ params, searchParams }: { pa
         <div><h2 className="font-semibold">Agency responses</h2><p className="text-sm text-muted-foreground">See which agencies have received or accepted this request.</p></div>
         {agencies.length ? <ul className="divide-y">{agencies.map((a) => <li key={a.id} className="space-y-1 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{a.name}</p><Badge variant={a.status === 'PLACED' ? 'success' : a.status === 'SENT' ? 'warning' : 'secondary'}>{a.status.toLowerCase()}</Badge></div><p className="text-sm text-muted-foreground">{assignmentLabel(a)}</p><p className="text-xs text-muted-foreground">Received {new Date(a.sentAt).toLocaleDateString('en-GB')}{a.acceptedAt ? ` · Accepted ${new Date(a.acceptedAt).toLocaleDateString('en-GB')}` : ''}{a.paidAt ? ` · Payment ${new Date(a.paidAt).toLocaleDateString('en-GB')}` : ''}{a.placedAt ? ` · Placed ${new Date(a.placedAt).toLocaleDateString('en-GB')}` : ''}</p></li>)}</ul> : <p className="py-3 text-sm text-muted-foreground">No agency has responded to this request yet.</p>}
       </CardContent></Card>
+      <form action={createRequestFromPrevious}><input type="hidden" name="requestId" value={id}/><Button type="submit" variant="outline" className="w-full">Create a new request using these details</Button></form>
       <Card><CardContent className="space-y-5 p-5">
         <div><h2 className="font-semibold">Request details</h2><p className="text-sm text-muted-foreground">{editable ? 'You can update these details while agencies have not started processing the request.' : 'This request is locked because an agency has started processing it or it is no longer open.'}</p></div>
         <form action={updateParentRequest} className="space-y-4">
