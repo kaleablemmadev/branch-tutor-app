@@ -63,7 +63,7 @@ export default function OfferForm({ sefers, error, similarOffers = [], t }: { se
         <CardHeader className="pb-3">
           <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><GraduationCap className="h-5 w-5" /></div>
           <CardTitle>{t.offerReqTitle}</CardTitle>
-          <CardDescription>Tell tutors what subjects and grade levels you need covered.</CardDescription>
+          <CardDescription>{t.offerHelpReq}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <fieldset className="space-y-3">
@@ -78,13 +78,13 @@ export default function OfferForm({ sefers, error, similarOffers = [], t }: { se
                 </label>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground">Select every grade this tutor should teach.</p>
+            <p className="text-xs text-muted-foreground">{t.offerHelpGrades}</p>
           </fieldset>
 
           <div className="space-y-2">
             <Label htmlFor="subjects" className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-primary" /> Subjects <span className="text-rose-600">*</span></Label>
             <Input id="subjects" name="subjects" required maxLength={720} value={subjectInput} onChange={(event) => setSubjectInput(event.target.value)} placeholder="Mathematics, Physics, Chemistry" />
-            <p className="text-xs text-muted-foreground">Separate subjects with commas. Up to 12 subjects, 60 characters each.</p>
+            <p className="text-xs text-muted-foreground">{t.offerHelpSubjects}</p>
           </div>
         </CardContent>
       </Card>
@@ -93,7 +93,7 @@ export default function OfferForm({ sefers, error, similarOffers = [], t }: { se
         <CardHeader className="pb-3">
           <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><MapPin className="h-5 w-5" /></div>
           <CardTitle>{t.offerLocTitle}</CardTitle>
-          <CardDescription>Help tutors understand where the lessons will take place.</CardDescription>
+          <CardDescription>{t.offerHelpLoc}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
@@ -122,7 +122,7 @@ export default function OfferForm({ sefers, error, similarOffers = [], t }: { se
         <CardHeader className="pb-3">
           <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><Wallet className="h-5 w-5" /></div>
           <CardTitle>{t.offerPayTitle}</CardTitle>
-          <CardDescription>Set a clear schedule and salary so tutors can decide confidently.</CardDescription>
+          <CardDescription>{t.offerHelpPay}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -172,7 +172,7 @@ export default function OfferForm({ sefers, error, similarOffers = [], t }: { se
         </CardHeader>
         <CardContent>
           <textarea name="requirements" maxLength={200} rows={3} value={requirementsInput} onChange={(event) => setRequirementsInput(event.target.value)} placeholder="e.g. At least two years of teaching experience…" className="w-full resize-y rounded-xl border border-input bg-background px-3 py-3 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/20" />
-          <p className="mt-2 text-xs text-muted-foreground">Up to 200 characters.</p>
+          <p className="mt-2 text-xs text-muted-foreground">{t.offerHelpLimit}</p>
         </CardContent>
       </Card>
 

@@ -86,6 +86,12 @@ const DICT = {
     regIntro: 'Takes about two minutes. An admin approves it before you can post.',
     regContinue: 'Continue',
     regActive: 'Your business is active. Post offers and manage applicants right here in the app.',
+    offerHelpReq: 'Tell tutors what subjects and grade levels you need covered.',
+    offerHelpGrades: 'Select every grade this tutor should teach.',
+    offerHelpSubjects: 'Separate subjects with commas. Up to 12 subjects, 60 characters each.',
+    offerHelpLoc: 'Help tutors understand where the lessons will take place.',
+    offerHelpPay: 'Set a clear schedule and salary so tutors can decide confidently.',
+    offerHelpLimit: 'Up to 200 characters.',
   },
   am: {
     tagline: 'ትምህርት በጋራ ያድጋል',
@@ -169,6 +175,12 @@ const DICT = {
     regActive: 'ንግድዎ ንቁ ነው። ስራዎችን ይለጥፉ እና አመልካቾችን እዚሁ መተግበሪያ ውስጥ ያስተዳድሩ።',
     parentTitle: 'የእርስዎ ጥያቄዎች',
     parentDeleteTitle: 'የወላጅ መለያዬን ሰርዝ',
+    offerHelpReq: 'ምን ትምህርትና የክፍል ደረጃ እንደሚያስፈልግ ለአስተማሪዎች ይንገሩ።',
+    offerHelpGrades: 'ይህ አስተማሪ የሚያስተምርባቸውን ሁሉንም ክፍሎች ይምረጡ።',
+    offerHelpSubjects: 'ትምህርቶችን በነጠላ ሰረዝ ይለዩ። እስከ 12 ትምህርቶች፣ እያንዳንዳቸው 60 ፊደላት።',
+    offerHelpLoc: 'ትምህርቱ የሚሰጥበትን ቦታ አስተማሪዎች እንዲረዱ ያድርጉ።',
+    offerHelpPay: 'አስተማሪዎች በልበ ሙሉነት እንዲወስኑ ግልጽ ፕሮግራምና ደመወዝ ያስቀምጡ።',
+    offerHelpLimit: 'እስከ 200 ፊደላት።',
   },
 } as const;
 
