@@ -15,12 +15,9 @@ export async function respondToTutorIntroduction(formData: FormData) {
   const { rows } = await pool.query<{ agencyTelegramId: string | null; agencyName: string; tutorName: string }>(
     `UPDATE "ParentTutorShare" ps
      SET "responseStatus" = $2, "responseNote" = $3, "respondedAt" = now()
-     FROM "ParentRequest" r
-     JOIN "Parent" p ON p.id = r."parentId"
-     JOIN "Assignment" a ON a.id = ps."assignmentId"
-     JOIN "Organization" o ON o.id = a."organizationId"
-     JOIN "TelegramSubscriber" s ON s.id = ps."subscriberId"
-     WHERE ps."tokenHash" = $1 AND ps."requestId" = r.id
+     FROM "ParentRequest" r, "Parent" p, "Assignment" a, "Organization" o, "TelegramSubscriber" s
+     WHERE ps."tokenHash" = $1 AND ps."requestId" = r.id AND p.id = r."parentId"
+       AND a.id = ps."assignmentId" AND o.id = a."organizationId" AND s.id = ps."subscriberId"
        AND ps."revokedAt" IS NULL AND ps."expiresAt" > now()
        AND ps."responseStatus" = 'PENDING'
      RETURNING o."telegramUserId"::text AS "agencyTelegramId", o.name AS "agencyName",
