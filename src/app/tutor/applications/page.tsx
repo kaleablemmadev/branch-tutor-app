@@ -21,6 +21,17 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
   const { t } = await getStrings();
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor/applications');
+  const { rows: statusRows } = await pool.query<{ status: string; count: number }>(
+    `SELECT a.status, count(*)::int AS count
+     FROM "OfferApplication" a
+     JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
+     WHERE s."telegramId" = $1
+     GROUP BY a.status`,
+    [Number(session.telegramId)],
+  );
+  const statusCounts = Object.fromEntries(statusRows.map((row) => [row.status, row.count]));
+  const statusHref = (status: string) => `/tutor/applications?status=${status}&q=${encodeURIComponent(searchTerm)}&minPay=${minPay || ''}`;
+
   const { rows } = await pool.query<{
     offerId: string; title: string; subCity: string; monthlySalaryEtb: number; status: string; appliedAt: Date; decidedAt: Date | null; ownerNote: string | null; tutorConfirmedAt: Date | null; ownerConfirmedAt: Date | null; lastReminderAt: Date | null;
   }>(
@@ -50,6 +61,14 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
         <h1 className="text-3xl font-semibold tracking-tight">{t.applicationsTitle}</h1>
         <p className="text-sm text-muted-foreground">{t.applicationsSub}</p>
       </div>
+      <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {([{ key: 'PENDING', label: 'Pending' }, { key: 'ACCEPTED', label: 'Accepted' }, { key: 'REJECTED', label: 'Rejected' }, { key: 'WITHDRAWN', label: 'Withdrawn' }] as const).map((item) => (
+          <Link key={item.key} href={statusHref(item.key)} aria-current={statusFilter === item.key ? 'page' : undefined} className={`rounded-xl border p-3 transition hover:border-primary/50 ${statusFilter === item.key ? 'border-primary bg-primary/5' : ''}`}>
+            <p className="text-xs text-muted-foreground">{item.label}</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{statusCounts[item.key] ?? 0}</p>
+          </Link>
+        ))}
+      </section>
       <form method="get" className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_160px_190px_auto]">
         <input name="q" defaultValue={searchTerm} maxLength={80} placeholder="Search offer title or area…" className="h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm"/>
         <select name="status" defaultValue={statusFilter} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="ACCEPTED">Accepted</option><option value="REJECTED">Rejected</option><option value="WITHDRAWN">Withdrawn</option></select>
@@ -104,7 +123,7 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
   );
 }
 
-export default function MyApplicationsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
+export default function MyApplicationsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; minPay?: string }> }) {
   return (
     <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}>
       <MyApplications searchParams={searchParams} />
