@@ -52,6 +52,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ ass
      WHERE "assignmentId" = $1 AND "revokedAt" IS NULL AND "expiresAt" <= now()`,
     [assignmentId],
   );
+  const { rows: existing } = await pool.query(
+    `SELECT id FROM "ParentTutorShare"
+     WHERE "assignmentId" = $1 AND "subscriberId" = $2 AND "revokedAt" IS NULL AND "expiresAt" > now()`,
+    [assignmentId, subscriberId],
+  );
+  if (existing[0]) return NextResponse.json({ error: 'An active link already exists for this tutor. Revoke it before generating another.' }, { status: 409 });
 
   const token = randomBytes(32).toString('base64url');
   const tokenHash = hashToken(token);
