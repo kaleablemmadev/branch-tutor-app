@@ -11,7 +11,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-async function ParentSettingsContent({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
+type PreferenceRow = { category: string; enabled: boolean };
+
+async function ParentSettingsContent({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; notifications?: string }> }) {
   await connection();
   const params = await searchParams;
   const session = await getSession();
