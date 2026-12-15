@@ -49,6 +49,7 @@ export type OpenOffer = {
   requirements: string | null;
   postedAt: Date;
   agencyName: string;
+  seferId: string | null;
 };
 
 export type OfferFilters = {
@@ -67,7 +68,7 @@ export async function searchOffers(f: OfferFilters, limit = 20): Promise<OpenOff
   const { rows } = await pool.query<OpenOffer>(
     `SELECT t.id, t.title, t.subject, t.subjects, t."gradeLevels", t."subCity", t."locationDetail",
             t."sessionsPerWeek", t."salaryUnit", t."salaryAmountEtb", t."monthlySalaryEtb",
-            t."preferredTutorGender", t.requirements, t."postedAt", o.name AS "agencyName"
+            t."preferredTutorGender", t.requirements, t."postedAt", o.name AS "agencyName", t."seferId"
      FROM "TutoringOffer" t
      JOIN "Organization" o ON o.id = t."organizationId"
      WHERE t.status = 'OPEN'
