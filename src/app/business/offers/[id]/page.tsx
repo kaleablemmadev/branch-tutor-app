@@ -16,12 +16,13 @@ import ApplicantComparison from './ApplicantComparison';
 import BulkApplicantReview from './BulkApplicantReview';
 import { saveOwnerNote, saveExternalOwnerNote, confirmPlacementOwner, remindTutorPlacement, updateApplicantStage, updateExternalApplicantStage, setOfferStatus } from './actions';
 
-async function Applicants({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string; stage?: string; q?: string }> }) {
+async function Applicants({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string; stage?: string; q?: string; source?: string }> }) {
   await connection();
   const session = await getSession();
   if (!session) redirect('/signin?next=/business');
   const { id } = await params;
-  const { updated, stage, q } = await searchParams;
+  const { updated, stage, q, source } = await searchParams;
+  const sourceFilter = ['REGISTERED', 'EXTERNAL'].includes(source ?? '') ? source! : 'ALL';
   const stageOptions = ['NEW', 'REVIEWING', 'SHORTLISTED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'];
   const stageFilter = stageOptions.includes(stage ?? '') ? stage! : 'ALL';
   const searchTerm = String(q ?? '').trim().slice(0, 80).toLocaleLowerCase();
@@ -66,9 +67,11 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
   const matchesText = (values: unknown[]) => !searchTerm || values.some((value) => String(value ?? '').toLocaleLowerCase().includes(searchTerm));
   const filteredApplicants = applicants.filter((a) =>
     (stageFilter === 'ALL' || a.pipelineStage === stageFilter) &&
+    sourceFilter !== 'EXTERNAL' &&
     matchesText([a.name, a.subCity, a.seferName, ...a.grades, a.gender, a.phone]));
   const filteredExternalApplicants = externalApplicants.filter((a) =>
     (stageFilter === 'ALL' || a.pipelineStage === stageFilter) &&
+    sourceFilter !== 'REGISTERED' &&
     matchesText([a.fullName, a.phoneNumber, a.subCity, ...a.grades, ...a.subjects, a.gender]));
   const filteredTotal = filteredApplicants.length + filteredExternalApplicants.length;
 
@@ -116,7 +119,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
         <Card><CardContent className="p-4 text-sm text-muted-foreground">You can view this offer, but your team permissions do not include applicant access.</CardContent></Card>
       )}
 
-      {canViewApplicants ? <Card><CardContent className="space-y-3 p-4"><div><p className="font-semibold">Find applicants</p><p className="text-xs text-muted-foreground">Filter registered and external applicants by stage or search their name, location, grade, subject or revealed contact details.</p></div><form method="get" className="grid gap-2 sm:grid-cols-[1fr_180px_auto]"><input name="q" defaultValue={q ?? ''} maxLength={80} placeholder="Name, location, grade, subject…" className="h-10 min-w-0 rounded-lg border bg-background px-3 text-sm"/><select name="stage" defaultValue={stageFilter} className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="ALL">All stages</option>{stageOptions.map((value) => <option key={value} value={value}>{value.replaceAll('_',' ').toLowerCase()}</option>)}</select><Button type="submit" size="sm">Filter</Button></form><p className="text-xs text-muted-foreground" aria-live="polite">Showing {filteredTotal} of {applicants.length + externalApplicants.length} applicants.</p></CardContent></Card> : null}
+      {canViewApplicants ? <Card><CardContent className="space-y-3 p-4"><div><p className="font-semibold">Find applicants</p><p className="text-xs text-muted-foreground">Filter registered and external applicants by stage or search their name, location, grade, subject or revealed contact details.</p></div><form method="get" className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_160px_160px_auto]"><input name="q" defaultValue={q ?? ''} maxLength={80} placeholder="Name, location, grade, subject…" className="h-10 min-w-0 rounded-lg border bg-background px-3 text-sm"/><select name="stage" defaultValue={stageFilter} className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="ALL">All stages</option>{stageOptions.map((value) => <option key={value} value={value}>{value.replaceAll('_',' ').toLowerCase()}</option>)}</select><select name="source" defaultValue={sourceFilter} aria-label="Applicant source" className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="ALL">All sources</option><option value="REGISTERED">Branch Tutor accounts</option><option value="EXTERNAL">External applicants</option></select><Button type="submit" size="sm">Filter</Button></form><p className="text-xs text-muted-foreground" aria-live="polite">Showing {filteredTotal} {sourceFilter === 'ALL' ? 'applicants' : sourceFilter === 'REGISTERED' ? 'registered applicants' : 'external applicants'} of {applicants.length + externalApplicants.length} total.</p></CardContent></Card> : null}
       {canManageInvites ? <ExternalTutorInviteManager offerId={id} offerOpen={rows[0].status === 'OPEN'} /> : null}
       {canViewApplicants ? <ApplicantComparison applicants={filteredApplicants} /> : null}
       {canManageApplicants ? <BulkApplicantReview offerId={id} registered={filteredApplicants.filter((a) => a.status === 'PENDING').map((a) => ({ id: a.tutorId, name: a.name, stage: a.pipelineStage }))} external={filteredExternalApplicants.filter((a) => !['ACCEPTED', 'REJECTED'].includes(a.pipelineStage)).map((a) => ({ id: a.id, name: a.fullName, stage: a.pipelineStage }))} /> : null}
