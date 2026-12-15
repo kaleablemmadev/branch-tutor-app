@@ -74,7 +74,7 @@ export default async function ParentRequestDetail({ params, searchParams }: { pa
           <div className="space-y-2"><Label htmlFor="notes">Additional notes</Label><textarea id="notes" name="notes" rows={3} maxLength={500} defaultValue={request.notes ?? ''} disabled={!editable} className="w-full rounded-xl border border-input bg-background px-3 py-3 text-sm"/></div>
           {editable ? <Button type="submit" className="w-full"><Save className="h-4 w-4"/> Save changes</Button> : null}
         </form>
-        {request.status !== 'CLOSED' && request.status !== 'PLACED' ? <form action={closeParentRequest}><input type="hidden" name="requestId" value={id}/><Button type="submit" variant="outline" className="w-full"><XCircle className="h-4 w-4"/> Close this request</Button><p className="mt-2 text-xs text-muted-foreground">Closing stops further agency matching. You can submit a new request later.</p></form> : null}
+        {request.status === 'OPEN' && request.assignmentCount === 0 ? <form action={closeParentRequest}><input type="hidden" name="requestId" value={id}/><Button type="submit" variant="outline" className="w-full"><XCircle className="h-4 w-4"/> Close this request</Button><p className="mt-2 text-xs text-muted-foreground">Closing stops further agency matching. You can submit a new request later.</p></form> : null}
       </CardContent></Card>
     </main>
   );
