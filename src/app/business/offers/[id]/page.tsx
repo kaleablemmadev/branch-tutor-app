@@ -53,7 +53,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
             <span className="text-xs text-muted-foreground">{rows[0].subCity}</span>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">{rows[0].title}</h1>
-          <p className="text-sm text-muted-foreground">{applicants.length} applicant{applicants.length === 1 ? '' : 's'}</p>
+          <p className="text-sm text-muted-foreground">{applicants.length + externalApplicants.length} applicant{applicants.length + externalApplicants.length === 1 ? '' : 's'}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline"><Link href={`/business/offers/${id}/edit`}><Edit3 className="h-4 w-4" /> Edit offer</Link></Button>
@@ -66,12 +66,13 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
       </div>
       {updated === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Offer updated successfully.</p> : null}
 
-      <section className="grid gap-3 sm:grid-cols-4">
+      <section className="grid gap-3 sm:grid-cols-5">
         {([
           ['NEW', 'New', 'text-sky-700'],
           ['REVIEWING', 'Reviewing', 'text-amber-700'],
           ['SHORTLISTED', 'Shortlisted', 'text-violet-700'],
           ['ACCEPTED', 'Accepted', 'text-emerald-700'],
+          ['REJECTED', 'Rejected', 'text-rose-700'],
         ] as const).map(([stage, label, color]) => (
           <Card key={stage}><CardContent className="flex items-center justify-between p-4">
             <div><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-1 text-2xl font-semibold tabular-nums ${color}`}>{applicants.filter((a) => a.pipelineStage === stage).length + externalApplicants.filter((a) => a.pipelineStage === stage).length}</p></div>
@@ -116,7 +117,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
         </section>
       ) : null}
 
-      {applicants.length === 0 ? (
+      {applicants.length === 0 && externalApplicants.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-muted-foreground">No applicants yet. Tutors who tap Apply will appear here.</CardContent></Card>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
