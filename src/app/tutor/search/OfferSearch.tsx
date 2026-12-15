@@ -42,7 +42,7 @@ type Props = {
   hasPhone: boolean;
 };
 
-function ApplyButton({ t, offerId, initiallyApplied, hasPhone }: { t: Strings; offerId: string; initiallyApplied: boolean; hasPhone: boolean }) {
+function ApplyButton({ t, offerId, initiallyApplied, hasPhone, online }: { t: Strings; offerId: string; initiallyApplied: boolean; hasPhone: boolean; online: boolean }) {
   const [applied, setApplied] = useState(initiallyApplied);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,9 +63,11 @@ function ApplyButton({ t, offerId, initiallyApplied, hasPhone }: { t: Strings; o
   if (applied) {
     return <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700">✓ {t.applied}</span>;
   }
+  if (!online) return <span className="text-xs text-muted-foreground">Reconnect to apply</span>;
   if (!hasPhone) {
     return <a href="/register/tutor" className="text-xs font-medium text-primary underline-offset-4 hover:underline">{t.addPhoneToApply}</a>;
   }
+  if (!online) return <span className="text-xs text-muted-foreground">Reconnect to save</span>;
   return (
     <div className="flex flex-col items-end gap-1">
       <button
@@ -81,7 +83,7 @@ function ApplyButton({ t, offerId, initiallyApplied, hasPhone }: { t: Strings; o
   );
 }
 
-function SaveButton({ offerId, initiallySaved }: { offerId: string; initiallySaved: boolean }) {
+function SaveButton({ offerId, initiallySaved, online }: { offerId: string; initiallySaved: boolean; online: boolean }) {
   const [saved, setSaved] = useState(initiallySaved);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -147,6 +149,8 @@ function toggle<T>(list: T[], value: T): T[] {
 export default function OfferSearch({ t, offers, grades, areas, appliedIds, savedIds, hasPhone }: Props) {
   // Offers posted since this device last opened the list. Stored per device, so it only drives a hint.
   const [newCount, setNewCount] = useState(0);
+  const [offerList, setOfferList] = useState(offers);
+  const [online, setOnline] = useState(true);
   const [query, setQuery] = useState('');
   const [grade, setGrade] = useState<string[]>([]);
   const [area, setArea] = useState<string[]>([]);
@@ -159,27 +163,45 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
   const deferredQuery = useDeferredValue(query);
 
   useEffect(() => {
+    setOnline(navigator.onLine);
+    const onOnline = () => setOnline(true);
+    const onOffline = () => setOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
     try {
       const last = Number(window.localStorage.getItem('bt_last_seen') ?? 0);
       setNewCount(offers.filter((o) => new Date(o.postedAt).getTime() > last).length);
       window.localStorage.setItem('bt_last_seen', String(Date.now()));
       const recent = JSON.parse(window.localStorage.getItem('bt_recent_offers') ?? '[]');
       if (Array.isArray(recent)) setRecentIds(recent.filter((id): id is string => typeof id === 'string').slice(0, 8));
+      if (offers.length) {
+        setOfferList(offers);
+        window.localStorage.setItem('bt_last_offers', JSON.stringify(offers.slice(0, 100)));
+      } else {
+        const cached = JSON.parse(window.localStorage.getItem('bt_last_offers') ?? '[]');
+        if (Array.isArray(cached)) setOfferList(cached as OfferCard[]);
+      }
     } catch {
       setNewCount(0);
     }
-    fetch('/api/saved-searches').then(async (response) => {
-      if (!response.ok) return;
-      const data = await response.json() as { searches?: SavedSearch[] };
-      setSavedSearches(data.searches ?? []);
-    }).catch(() => undefined);
+    if (navigator.onLine) {
+      fetch('/api/saved-searches').then(async (response) => {
+        if (!response.ok) return;
+        const data = await response.json() as { searches?: SavedSearch[] };
+        setSavedSearches(data.searches ?? []);
+      }).catch(() => undefined);
+    }
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
     // Run once per visit, not on every change of the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const visible = useMemo(() => {
     const q = deferredQuery.trim().toLowerCase();
-    return offers.filter((o) => {
+    return offerList.filter((o) => {
       if (grade.length && !o.gradeLevels.some((g) => grade.includes(g))) return false;
       if (area.length && !area.includes(o.subCity)) return false;
       if (gender && o.preferredTutorGender && o.preferredTutorGender !== gender) return false;
@@ -188,11 +210,11 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
         .filter(Boolean).join(' ').toLowerCase();
       return q.split(/\s+/).every((word) => haystack.includes(word));
     });
-  }, [offers, deferredQuery, grade, area, gender]);
+  }, [offerList, deferredQuery, grade, area, gender]);
 
   const activeCount = grade.length + area.length + (gender ? 1 : 0);
   const clearAll = () => { setQuery(''); setGrade([]); setArea([]); setGender(''); };
-  const recentlyViewed = recentIds.map((id) => offers.find((offer) => offer.id === id)).filter((offer): offer is OfferCard => Boolean(offer)).slice(0, 4);
+  const recentlyViewed = recentIds.map((id) => offerList.find((offer) => offer.id === id)).filter((offer): offer is OfferCard => Boolean(offer)).slice(0, 4);
 
   async function saveSearch() {
     const name = searchName.trim();
@@ -242,6 +264,7 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
 
   return (
     <div className="space-y-5">
+      {!online ? <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">Offline mode: showing the last offers saved on this device. Applying and saving are unavailable until you reconnect.</div> : null}
       {newCount > 0 ? (
         <div className="rise flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           <span><strong>{newCount}</strong> new since your last visit</span>
@@ -360,8 +383,8 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
                 <div className="flex items-center justify-between gap-3 pt-1">
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="h-3 w-3" /> {o.agencyName}</p>
                   <div className="flex items-center gap-2">
-                    <SaveButton offerId={o.id} initiallySaved={savedIds.includes(o.id)} />
-                    <ApplyButton t={t} offerId={o.id} initiallyApplied={appliedIds.includes(o.id)} hasPhone={hasPhone} />
+                    <SaveButton offerId={o.id} initiallySaved={savedIds.includes(o.id)} online={online} />
+                    <ApplyButton t={t} offerId={o.id} initiallyApplied={appliedIds.includes(o.id)} hasPhone={hasPhone} online={online} />
                   </div>
                 </div>
               </Card>
