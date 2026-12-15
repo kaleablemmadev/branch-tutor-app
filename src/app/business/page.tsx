@@ -116,7 +116,7 @@ async function BusinessHome({ searchParams }: { searchParams: Promise<{ created?
             <p className="max-w-xl text-sm leading-6 text-emerald-50/80 sm:text-base">Create clear tutoring offers, reach tutors whose preferences match, and keep track of every opportunity from one calm workspace.</p>
           </div>
           <div className="flex flex-wrap gap-3">
-            {approved ? <Button asChild size="lg" className="bg-white text-emerald-950 hover:bg-emerald-50"><Link href="/business/offers/new">Create an offer <ArrowUpRight className="h-4 w-4" /></Link></Button> : <span className="rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-emerald-50">Offer publishing unlocks after approval</span>}
+            {approved && account.permissions.includes('offers:create') ? <Button asChild size="lg" className="bg-white text-emerald-950 hover:bg-emerald-50"><Link href="/business/offers/new">Create an offer <ArrowUpRight className="h-4 w-4" /></Link></Button> : !approved ? <span className="rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-emerald-50">Offer publishing unlocks after approval</span> : null}
           </div>
         </div>
       </section>
