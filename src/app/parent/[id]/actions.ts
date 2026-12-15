@@ -1,0 +1,88 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { pool } from '@/lib/db';
+import { getSession } from '@/lib/session';
+import { GRADES } from '@/lib/curriculum';
+import { SUB_CITIES } from '@/lib/areas';
+import { BUDGET_MAX, BUDGET_MIN, SESSION_OPTIONS } from '@/lib/parent-rules';
+
+async function getParent(telegramId: number) {
+  const { rows } = await pool.query<{ id: string; auditRef: string }>(
+    `SELECT id, "auditRef" FROM "Parent" WHERE "telegramId" = $1`,
+    [telegramId],
+  );
+  return rows[0] ?? null;
+}
+
+export async function updateParentRequest(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/parent');
+  const parent = await getParent(Number(session.telegramId));
+  if (!parent) redirect('/register/parent');
+
+  const requestId = String(formData.get('requestId') ?? '').trim();
+  const gradeLevel = String(formData.get('gradeLevel') ?? '');
+  const subCity = String(formData.get('subCity') ?? '');
+  const sessions = Number(formData.get('sessionsPerWeek'));
+  const budgetRaw = String(formData.get('budgetEtb') ?? '').replace(/[ ,\\s]/g, '');
+  const budget = budgetRaw ? Number(budgetRaw) : null;
+  const genderRaw = String(formData.get('preferredTutorGender') ?? 'ANY');
+  const gender = genderRaw === 'MALE' || genderRaw === 'FEMALE' ? genderRaw : null;
+  const location = String(formData.get('locationDetail') ?? '').trim().slice(0, 200) || null;
+  const weakSubjects = String(formData.get('weakSubjects') ?? '').trim().slice(0, 300) || null;
+  const notes = String(formData.get('notes') ?? '').trim().slice(0, 500) || null;
+
+  if (!requestId || !(GRADES as readonly string[]).includes(gradeLevel) ||
+      !(SUB_CITIES as readonly string[]).includes(subCity) ||
+      !(SESSION_OPTIONS as readonly number[]).includes(sessions) ||
+      (budget !== null && (!Number.isInteger(budget) || budget < BUDGET_MIN || budget > BUDGET_MAX)) ||
+      !['ANY','MALE','FEMALE'].includes(genderRaw)) redirect(`/parent/${requestId}?error=invalid`);
+
+  const { rowCount } = await pool.query(
+    `UPDATE "ParentRequest" r
+     SET "gradeLevel" = $3, "subCity" = $4, "locationDetail" = $5,
+         "weakSubjects" = $6, "sessionsPerWeek" = $7, "budgetEtb" = $8,
+         "preferredTutorGender" = $9, notes = $10
+     WHERE r.id = $1 AND r."parentId" = $2 AND r.status = 'OPEN'
+       AND NOT EXISTS (SELECT 1 FROM "Assignment" a WHERE a."requestId" = r.id)`,
+    [requestId, parent.id, gradeLevel, subCity, location, weakSubjects, sessions, budget, gender, notes],
+  );
+  if (!rowCount) redirect(`/parent/${requestId}?error=locked`);
+
+  await pool.query(
+    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
+     VALUES ($1, 'PARENT', 'REQUEST_UPDATED', 'PARENT_REQUEST', $2)`,
+    [parent.auditRef, requestId],
+  );
+  revalidatePath('/parent');
+  revalidatePath(`/parent/${requestId}`);
+  redirect(`/parent/${requestId}?updated=1`);
+}
+
+export async function closeParentRequest(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/parent');
+  const parent = await getParent(Number(session.telegramId));
+  if (!parent) redirect('/register/parent');
+  const requestId = String(formData.get('requestId') ?? '').trim();
+  if (!requestId) redirect('/parent');
+
+  const { rows } = await pool.query(
+    `UPDATE "ParentRequest" r SET status = 'CLOSED'
+     WHERE r.id = $1 AND r."parentId" = $2 AND r.status IN ('OPEN','ASSIGNED')
+     RETURNING r.id`,
+    [requestId, parent.id],
+  );
+  if (!rows.length) redirect(`/parent/${requestId}?error=close`);
+
+  await pool.query(
+    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
+     VALUES ($1, 'PARENT', 'REQUEST_CLOSED', 'PARENT_REQUEST', $2)`,
+    [parent.auditRef, requestId],
+  );
+  revalidatePath('/parent');
+  revalidatePath(`/parent/${requestId}`);
+  redirect('/parent?closed=1');
+}
