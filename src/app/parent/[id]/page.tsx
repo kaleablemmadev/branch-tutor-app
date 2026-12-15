@@ -31,7 +31,7 @@ export default async function ParentRequestDetail({ params, searchParams }: { pa
   }>(
     `SELECT r.id, r."gradeLevel", r."subCity", r."locationDetail", r."weakSubjects",
             r."sessionsPerWeek", r."budgetEtb", r."preferredTutorGender", r.notes,
-            r.status, r."createdAt",
+            r.status, r."createdAt", r."replacementOfRequestId",
             (SELECT count(*)::int FROM "Assignment" a WHERE a."requestId" = r.id) AS "assignmentCount"
      FROM "ParentRequest" r
      WHERE r.id = $1 AND r."parentId" = $2`,
