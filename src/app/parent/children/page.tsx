@@ -37,7 +37,7 @@ async function ChildrenContent({ searchParams }: { searchParams: Promise<{ error
       <header className="space-y-2">
         <p className="text-sm font-medium text-primary">Family profiles</p>
         <h1 className="text-3xl font-semibold tracking-tight">Manage children</h1>
-        <p className="text-sm text-muted-foreground">Keep each child's tutoring requests and history grouped under their own private profile.</p>
+        <p className="text-sm text-muted-foreground">Keep each child&apos;s tutoring requests and history grouped under their own private profile.</p>
       </header>
       {params.saved === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Child profile saved.</p> : null}
       {params.error === 'name' ? <p role="alert" className="rounded-xl border border-rose-200 p-3 text-sm">Enter a name of up to 60 characters.</p> : null}

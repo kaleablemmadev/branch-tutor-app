@@ -182,7 +182,7 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
         <section className="space-y-3">
           <div>
             <h2 className="text-lg font-semibold">Similar opportunities</h2>
-            <p className="text-sm text-muted-foreground">Other open offers matching this offer's grades, subjects, or area.</p>
+            <p className="text-sm text-muted-foreground">Other open offers matching this offer&apos;s grades, subjects, or area.</p>
           </div>
           <ul className="grid gap-3 sm:grid-cols-2">
             {similarOffers.map((offer) => (

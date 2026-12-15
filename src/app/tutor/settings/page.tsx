@@ -67,7 +67,7 @@ async function SettingsContent() {
       </Link>
       <header className="rise space-y-2">
         <h1 className="text-3xl font-semibold tracking-tight">{t.settingsTitle}</h1>
-        <p className="text-muted-foreground">These match the bot's /settings.</p>
+        <p className="text-muted-foreground">These match the bot&apos;s /settings.</p>
       </header>
 
       <Card className="rise">

@@ -43,7 +43,7 @@ async function TutorNotificationsContent() {
       </header>
 
       {rows.length === 0 ? (
-        <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">You don't have any offer notifications yet.</CardContent></Card>
+        <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">You don&apos;t have any offer notifications yet.</CardContent></Card>
       ) : (
         <ul className="space-y-3">
           {rows.map((item) => (

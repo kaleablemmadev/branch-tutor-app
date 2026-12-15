@@ -55,7 +55,7 @@ async function ParentSettingsContent({ searchParams }: { searchParams: Promise<{
       </CardContent></Card>
       <Card><CardContent className="space-y-3 p-5">
         <div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary"/><h2 className="font-semibold">Privacy and safety</h2></div>
-        <p className="text-sm text-muted-foreground">Your child's optional nickname is visible only in your parent dashboard. Tutor introduction links show one selected tutor at a time and do not reveal the tutor's phone number.</p>
+        <p className="text-sm text-muted-foreground">Your child&apos;s optional nickname is visible only in your parent dashboard. Tutor introduction links show one selected tutor at a time and do not reveal the tutor&apos;s phone number.</p>
         <p className="text-sm text-muted-foreground">Do not share account codes or private payment details with anyone claiming to represent Branch Tutor.</p>
       </CardContent></Card>
       <Card><CardContent className="space-y-3 p-5">
