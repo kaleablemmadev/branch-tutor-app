@@ -8,12 +8,13 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Search } from 'lucide-react';
 
-export type OfferItem = { id: string; title: string; status: string; subCity: string; postedAt: string };
+export type OfferItem = { id: string; title: string; status: string; subCity: string; postedAt: string; applicants: number };
 
 const FILTERS = [
   { key: 'ALL', label: 'All' },
   { key: 'OPEN', label: 'Open' },
   { key: 'CLOSED', label: 'Closed' },
+  { key: 'NEEDS_APPLICANTS', label: 'Needs applicants' },
 ] as const;
 
 // Newest first (the server sends them sorted). Search and status filters apply instantly.
@@ -26,6 +27,7 @@ export default function OffersList({ offers }: { offers: OfferItem[] }) {
     return offers.filter((o) => {
       if (filter === 'OPEN' && o.status !== 'OPEN') return false;
       if (filter === 'CLOSED' && o.status === 'OPEN') return false;
+      if (filter === 'NEEDS_APPLICANTS' && (o.status !== 'OPEN' || o.applicants > 0)) return false;
       if (!q) return true;
       return o.title.toLowerCase().includes(q) || o.subCity.toLowerCase().includes(q);
     });
@@ -77,7 +79,7 @@ export default function OffersList({ offers }: { offers: OfferItem[] }) {
                   <div className="min-w-0">
                     <p className="truncate font-medium">{o.title}</p>
                     <p className="text-xs text-muted-foreground">
-                      {o.subCity} · {new Date(o.postedAt).toLocaleDateString('en-GB')} · Applicants →
+                      {o.subCity} · {new Date(o.postedAt).toLocaleDateString('en-GB')} · {o.applicants} applicant{o.applicants === 1 ? '' : 's'}
                     </p>
                   </div>
                   <Badge variant={o.status === 'OPEN' ? 'success' : 'secondary'}>{o.status.toLowerCase()}</Badge>
