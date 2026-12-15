@@ -1,4 +1,5 @@
 import { connection } from 'next/server';
+import { Suspense } from 'react';
 import { createHash } from 'node:crypto';
 import { notFound } from 'next/navigation';
 import { pool } from '@/lib/db';
@@ -9,7 +10,7 @@ import { respondToTutorIntroduction } from './actions';
 
 export const metadata = { robots: { index: false, follow: false } };
 
-export default async function ParentTutorIntroduction({ params, searchParams }: {
+async function ParentTutorIntroductionContent({ params, searchParams }: {
   params: Promise<{ token: string }>;
   searchParams: Promise<{ responded?: string; error?: string }>;
 }) {
@@ -68,4 +69,8 @@ export default async function ParentTutorIntroduction({ params, searchParams }: 
       <p className="text-center text-xs text-muted-foreground">This link expires {new Date(tutor.expiresAt).toLocaleDateString('en-GB')}.</p>
     </main>
   );
+}
+
+export default function ParentTutorIntroduction(props: { params: Promise<{ token: string }>; searchParams: Promise<{ responded?: string; error?: string }> }) {
+  return <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}><ParentTutorIntroductionContent {...props} /></Suspense>;
 }
