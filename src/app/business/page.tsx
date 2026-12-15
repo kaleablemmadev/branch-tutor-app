@@ -87,6 +87,7 @@ async function BusinessHome({ searchParams }: { searchParams: Promise<{ created?
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline"><Link href="/business/analytics">Analytics</Link></Button>
+          {account.permissions.includes('applicants:view') ? <Button asChild variant="outline"><Link href="/business/parent-requests">Parent requests</Link></Button> : null}
           {account.isOwner ? <Button asChild variant="outline"><Link href="/business/subscription">Subscription</Link></Button> : null}
           {account.isOwner ? <Button asChild variant="outline"><Link href="/business/leave">Leave request</Link></Button> : null}
           {account.isOwner ? <Button asChild variant="outline"><Link href="/business/team"><Users className="h-4 w-4" /> Team</Link></Button> : null}
