@@ -82,6 +82,17 @@ export async function createOffer(formData: FormData) {
 
   const gradesText = GRADES.every((g) => grades.includes(g)) ? 'All Grades' : grades.join(', ');
   const title = `Tutor (${gradesText})`;
+  const { rows: similarRows } = await pool.query<{ id: string }>(
+    `SELECT id FROM "TutoringOffer"
+     WHERE "organizationId" = $1 AND status = 'OPEN' AND "subCity" = $2
+       AND lower(COALESCE("locationDetail", '')) = lower($3)
+       AND "gradeLevels" && $4::text[] AND subjects && $5::text[]
+     ORDER BY "postedAt" DESC LIMIT 1`,
+    [org.id, subCity, locationName, grades, subjects],
+  );
+  if (similarRows.length && formData.get('confirmSimilarOffer') !== 'yes') {
+    redirect('/business/offers/new?error=similar');
+  }
   const telegramId = Number(session.telegramId);
   const client = await pool.connect();
   let locationPending = false;
