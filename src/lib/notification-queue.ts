@@ -70,7 +70,7 @@ export async function nextNotification(telegramId: number): Promise<QueuedOffer 
        LIMIT 1
      ), shown AS (
        UPDATE "AppNotification" n SET status = 'SENT', "sentAt" = COALESCE(n."sentAt", now())
-       FROM next WHERE n.id = next.id AND n.status = 'QUEUED'
+       FROM next WHERE n.id = next.id AND n.status IN ('QUEUED', 'SENT')
        RETURNING n.id, n.payload
      )
      SELECT shown.id AS "notificationId", t.id AS "offerId", t.title, t."subCity", t."locationDetail",
