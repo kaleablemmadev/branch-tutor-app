@@ -153,7 +153,7 @@ export async function updateOffer(formData: FormData) {
      locationDetail, sessionsPerWeek, sessionHours, salaryUnit, salaryAmountEtb,
      monthlySalaryEtb, preferredTutorGender, requirements],
   );
-  await recordOfferAuditEvent(Number(session.telegramId), offerId, 'OFFER_UPDATED', { title, grades, subjects: parsedSubjects.values, subCity: locationDetail, monthlySalaryEtb });
+  await recordOfferAuditEvent(Number(session.telegramId), offerId, 'OFFER_UPDATED', { title, grades, subjects: parsedSubjects.values, locationDetail, monthlySalaryEtb });
   revalidatePath('/business');
   revalidatePath(`/business/offers/${offerId}`);
   revalidatePath(`/business/offers/${offerId}/edit`);
