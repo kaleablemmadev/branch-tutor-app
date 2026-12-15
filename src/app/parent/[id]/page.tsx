@@ -25,16 +25,17 @@ async function ParentRequestDetailContent({ params, searchParams }: { params: Pr
   if (!parentRows[0]) redirect('/register/parent');
 
   const { rows } = await pool.query<{
-    id: string; childName: string | null; gradeLevel: string; subCity: string; locationDetail: string | null;
+    id: string; childId: string | null; childName: string | null; gradeLevel: string; subCity: string; locationDetail: string | null;
     weakSubjects: string | null; sessionsPerWeek: number; budgetEtb: number | null;
     preferredTutorGender: string | null; notes: string | null; status: string;
     createdAt: Date; assignmentCount: number; replacementOfRequestId: string | null;
   }>(
-    `SELECT r.id, r."childName", r."gradeLevel", r."subCity", r."locationDetail", r."weakSubjects",
+    `SELECT r.id, r."childId", COALESCE(c.name, r."childName") AS "childName", r."gradeLevel", r."subCity", r."locationDetail", r."weakSubjects",
             r."sessionsPerWeek", r."budgetEtb", r."preferredTutorGender", r.notes,
             r.status, r."createdAt", r."replacementOfRequestId",
             (SELECT count(*)::int FROM "Assignment" a WHERE a."requestId" = r.id) AS "assignmentCount"
      FROM "ParentRequest" r
+     LEFT JOIN "ParentChild" c ON c.id = r."childId" AND c."parentId" = r."parentId"
      WHERE r.id = $1 AND r."parentId" = $2`,
     [id, parentRows[0].id],
   );

@@ -14,7 +14,8 @@ export async function saveParentRequest(formData: FormData) {
   const telegramId = Number(session.telegramId);
 
   const contact = String(formData.get('contact') ?? '').trim().slice(0, 100);
-  const childName = String(formData.get('childName') ?? '').trim().slice(0, 60) || null;
+  let childName = String(formData.get('childName') ?? '').trim().slice(0, 60) || 'Child';
+  const selectedChildId = String(formData.get('childId') ?? '').trim() || null;
   if (contact.length < 3) redirect('/register/parent?error=contact');
 
   const grades = formData.getAll('grades').map(String).filter((g) => (GRADES as readonly string[]).includes(g));
@@ -46,14 +47,28 @@ export async function saveParentRequest(formData: FormData) {
       [telegramId, contact],
     );
     const parent = parentRows[0];
+    let childId = selectedChildId;
+    if (childId) {
+      const { rows: ownedChildren } = await client.query<{ id: string; name: string }>(
+        `SELECT id, name FROM "ParentChild" WHERE id = $1 AND "parentId" = $2`, [childId, parent.id],
+      );
+      if (!ownedChildren[0]) throw new Error('Selected child does not belong to this parent.');
+      childName = ownedChildren[0].name;
+    } else {
+      const { rows: childRows } = await client.query<{ id: string }>(
+        `INSERT INTO "ParentChild" (id, "parentId", name) VALUES (gen_random_uuid()::text, $1, $2) RETURNING id`,
+        [parent.id, childName],
+      );
+      childId = childRows[0].id;
+    }
     for (const grade of grades) {
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO "ParentRequest"
-         (id, "parentId", "createdBy", "childName", "gradeLevel", "subCity", "locationDetail",
+         (id, "parentId", "createdBy", "childId", "childName", "gradeLevel", "subCity", "locationDetail",
           "weakSubjects", "sessionsPerWeek", "budgetEtb", "preferredTutorGender", notes, status, "createdAt")
-         VALUES (gen_random_uuid()::text, $1, 'PARENT', $2, $3, $4, $5, $6, $7, $8, $9, $10, 'OPEN', now())
+         VALUES (gen_random_uuid()::text, $1, 'PARENT', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'OPEN', now())
          RETURNING id`,
-        [parent.id, childName, grade, subCity, location, weakSubjects, sessions, budget, gender, notes],
+        [parent.id, childId, childName, grade, subCity, location, weakSubjects, sessions, budget, gender, notes],
       );
       await client.query(
         `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
