@@ -77,6 +77,19 @@ async function ParentRequestDetailContent({ params, searchParams }: { params: Pr
     [parentRows[0].id, id],
   );
   const feedbackByAssignment = new Map(feedbackRows.map((feedback) => [feedback.assignmentId, feedback]));
+  const { rows: tutorIntroductions } = await pool.query<{
+    id: string; tutorName: string; subCity: string | null; grades: string[]; subjects: string[];
+    gender: string | null; responseStatus: string; expiresAt: Date; revokedAt: Date | null; respondedAt: Date | null;
+  }>(
+    `SELECT ps.id, COALESCE(s."firstName", 'Tutor') AS "tutorName", s."subCity",
+            s.grades, s.subjects, s.gender, ps."responseStatus", ps."expiresAt",
+            ps."revokedAt", ps."respondedAt"
+     FROM "ParentTutorShare" ps
+     JOIN "TelegramSubscriber" s ON s.id = ps."subscriberId"
+     WHERE ps."requestId" = $1
+     ORDER BY ps."createdAt" DESC LIMIT 30`,
+    [id],
+  );
 
   return (
     <main className="space-y-6">
@@ -98,6 +111,22 @@ async function ParentRequestDetailContent({ params, searchParams }: { params: Pr
         </section>
         {agencies.length ? <ul className="divide-y">{agencies.map((a) => <li key={a.id} className="space-y-1 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{a.name}</p><Badge variant={a.status === 'PLACED' ? 'success' : a.status === 'SENT' ? 'warning' : 'secondary'}>{a.status.toLowerCase()}</Badge></div><p className="text-sm text-muted-foreground">{assignmentLabel(a)}</p><p className="text-xs text-muted-foreground">{a.reviewCount >= 3 && a.averageRating !== null ? `Parent rating: ${a.averageRating.toFixed(1)}/5 from ${a.reviewCount} reviews` : 'Building parent review history'} · {a.completedPlacements} confirmed placements</p><p className="text-xs text-muted-foreground">Received {new Date(a.sentAt).toLocaleDateString('en-GB')}{a.acceptedAt ? ` · Accepted ${new Date(a.acceptedAt).toLocaleDateString('en-GB')}` : ''}{a.paidAt ? ` · Payment ${new Date(a.paidAt).toLocaleDateString('en-GB')}` : ''}{a.placedAt ? ` · Placed ${new Date(a.placedAt).toLocaleDateString('en-GB')}` : ''}</p></li>)}</ul> : <p className="py-3 text-sm text-muted-foreground">No agency has responded to this request yet.</p>}
       </CardContent></Card>
+      {tutorIntroductions.length ? <Card><CardContent className="space-y-4 p-5">
+        <div><h2 className="font-semibold">Tutor introductions</h2><p className="text-sm text-muted-foreground">Review tutors your agencies have introduced and see the response you sent for each one.</p></div>
+        <ul className="divide-y">{tutorIntroductions.map((tutor) => {
+          const inactive = Boolean(tutor.revokedAt) || new Date(tutor.expiresAt).getTime() <= Date.now();
+          const statusLabel = tutor.responseStatus === 'INTERESTED' ? 'You are interested' :
+            tutor.responseStatus === 'NOT_INTERESTED' ? 'You declined' :
+            tutor.responseStatus === 'MORE_INFO' ? 'You requested more information' :
+            tutor.revokedAt ? 'Link revoked' : inactive ? 'Link expired' : 'Awaiting your response';
+          return <li key={tutor.id} className="space-y-2 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{tutor.tutorName}</p><Badge variant={tutor.responseStatus === 'INTERESTED' ? 'success' : tutor.responseStatus === 'PENDING' ? (inactive ? 'secondary' : 'warning') : 'default'}>{statusLabel}</Badge></div>
+            <p className="text-sm text-muted-foreground">{tutor.subCity ?? 'Area not listed'} · {tutor.gender ?? 'Gender not specified'}</p>
+            <p className="text-sm"><span className="text-muted-foreground">Grades:</span> {tutor.grades.join(', ') || 'Not listed'} · <span className="text-muted-foreground">Subjects:</span> {tutor.subjects.join(', ') || 'Not listed'}</p>
+            <p className="text-xs text-muted-foreground">{tutor.respondedAt ? `Responded ${new Date(tutor.respondedAt).toLocaleDateString('en-GB')}` : `Introduction link expires ${new Date(tutor.expiresAt).toLocaleDateString('en-GB')}`}</p>
+          </li>;
+        })}</ul>
+      </CardContent></Card> : null}
       <ParentProgressTimeline requestId={id} />
       {agencies.some((a) => a.status === 'PLACED') ? <form action={createReplacementRequest}><input type="hidden" name="requestId" value={id}/><Button type="submit" variant="outline" className="w-full">Request a replacement tutor</Button></form> : null}
       <form action={createRequestFromPrevious}><input type="hidden" name="requestId" value={id}/><Button type="submit" variant="outline" className="w-full">Create a new request using these details</Button></form>

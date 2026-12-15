@@ -123,6 +123,20 @@ async function BusinessAnalyticsContent() {
     [access.organizationId],
   );
 
+  const { rows: [introductionMetrics] } = await pool.query<{
+    total: number; interested: number; moreInfo: number; declined: number; awaiting: number;
+  }>(
+    `SELECT count(*)::int AS total,
+       count(*) FILTER (WHERE ps."responseStatus" = 'INTERESTED')::int AS interested,
+       count(*) FILTER (WHERE ps."responseStatus" = 'MORE_INFO')::int AS "moreInfo",
+       count(*) FILTER (WHERE ps."responseStatus" = 'NOT_INTERESTED')::int AS declined,
+       count(*) FILTER (WHERE ps."responseStatus" = 'PENDING' AND ps."revokedAt" IS NULL AND ps."expiresAt" > now())::int AS awaiting
+     FROM "ParentTutorShare" ps
+     JOIN "Assignment" a ON a.id = ps."assignmentId"
+     WHERE a."organizationId" = $1`,
+    [access.organizationId],
+  );
+
   const totalApplications = m.applications + m.externalApplications;
   const conversion = totalApplications ? Math.round((m.accepted / totalApplications) * 100) : 0;
   const tiles = [
@@ -143,6 +157,19 @@ async function BusinessAnalyticsContent() {
       <section className="grid grid-cols-2 gap-3 md:grid-cols-3">
         {tiles.map(([label, value, Icon]) => <Card key={label}><CardContent className="flex items-center justify-between gap-2 p-4"><div><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{Number(value).toLocaleString()}</p></div><Icon className="h-5 w-5 shrink-0 text-primary" /></CardContent></Card>)}
       </section>
+      <Card><CardContent className="space-y-3 p-5">
+        <div><h2 className="font-semibold">Parent tutor introductions</h2><p className="text-sm text-muted-foreground">How parents respond to tutor profiles your agency has shared.</p></div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {([
+            ['Shared', introductionMetrics.total],
+            ['Interested', introductionMetrics.interested],
+            ['More information', introductionMetrics.moreInfo],
+            ['Declined', introductionMetrics.declined],
+            ['Awaiting response', introductionMetrics.awaiting],
+          ] as const).map(([label, value]) => <div key={label} className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p></div>)}
+        </div>
+        <p className="text-xs text-muted-foreground">Counts include all introductions for your agency, including expired or revoked links in the total shared figure.</p>
+      </CardContent></Card>
       <section className="grid gap-3 sm:grid-cols-2">
         <Card><CardContent className="p-5"><p className="text-sm text-muted-foreground">Applicant acceptance rate</p><p className="mt-1 text-3xl font-semibold tabular-nums">{conversion}%</p><p className="mt-1 text-xs text-muted-foreground">{m.accepted} accepted out of {totalApplications} applications.</p></CardContent></Card>
         <Card><CardContent className="p-5"><p className="text-sm text-muted-foreground">Pipeline in progress</p><p className="mt-1 text-3xl font-semibold tabular-nums">{m.reviewing + m.shortlisted}</p><p className="mt-1 text-xs text-muted-foreground">{m.reviewing} reviewing · {m.shortlisted} shortlisted · {m.rejected} rejected.</p></CardContent></Card>
