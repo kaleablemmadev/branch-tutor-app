@@ -86,3 +86,31 @@ export async function closeParentRequest(formData: FormData) {
   revalidatePath(`/parent/${requestId}`);
   redirect('/parent?closed=1');
 }
+
+export async function createRequestFromPrevious(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/parent');
+  const parent = await getParent(Number(session.telegramId));
+  if (!parent) redirect('/register/parent');
+  const requestId = String(formData.get('requestId') ?? '').trim();
+  const { rows } = await pool.query<{ id: string }>(
+    `INSERT INTO "ParentRequest"
+      (id, "parentId", "createdBy", "gradeLevel", "subCity", "locationDetail",
+       "weakSubjects", "sessionsPerWeek", "budgetEtb", "preferredTutorGender", notes, status, "createdAt")
+     SELECT gen_random_uuid()::text, r."parentId", 'PARENT', r."gradeLevel", r."subCity",
+            r."locationDetail", r."weakSubjects", r."sessionsPerWeek", r."budgetEtb",
+            r."preferredTutorGender", r.notes, 'OPEN', now()
+     FROM "ParentRequest" r
+     WHERE r.id = $1 AND r."parentId" = $2
+     RETURNING id`,
+    [requestId, parent.id],
+  );
+  if (!rows[0]) redirect('/parent');
+  await pool.query(
+    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
+     VALUES ($1, 'PARENT', 'REQUEST_CREATED_FROM_PREVIOUS', 'PARENT_REQUEST', $2)`,
+    [parent.auditRef, rows[0].id],
+  );
+  revalidatePath('/parent');
+  redirect(`/parent/${rows[0].id}`);
+}
