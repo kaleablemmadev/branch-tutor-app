@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { Bell, ClipboardList, Bookmark } from 'lucide-react';
+import { Bell, ClipboardList, Bookmark, CheckCircle2, Circle } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/session';
 import { getTutorProfile, searchOffers } from '@/lib/tutors';
@@ -10,6 +10,7 @@ import OfferSearch, { type OfferCard } from './search/OfferSearch';
 import DetailsCard from './DetailsCard';
 import NotificationBar from '@/components/NotificationBar';
 import PushOptIn from '@/components/PushOptIn';
+import TutorWelcomeTour from './TutorWelcomeTour';
 import LanguageToggle from '@/components/LanguageToggle';
 import { getStrings } from '@/lib/i18n';
 import { Card, CardContent } from '@/components/ui/card';
@@ -66,6 +67,18 @@ async function TutorHome() {
     postedAt: new Date(o.postedAt).toISOString(),
   }));
 
+  const profileChecklist = [
+    { label: 'Name', complete: Boolean(profile.firstName?.trim()) },
+    { label: 'Phone number', complete: Boolean(profile.phoneNumber) },
+    { label: 'Sub-city', complete: Boolean(profile.subCity) },
+    { label: 'Grades', complete: profile.grades.length > 0 },
+    { label: 'Subjects', complete: profile.subjects.length > 0 },
+    { label: 'Gender', complete: Boolean(profile.gender) },
+  ];
+  const completedProfileItems = profileChecklist.filter((item) => item.complete).length;
+  const profilePercent = Math.round((completedProfileItems / profileChecklist.length) * 100);
+  const missingProfileItems = profileChecklist.filter((item) => !item.complete);
+
   return (
     <main className="wide space-y-6">
       <header className="rise space-y-1">
@@ -75,10 +88,36 @@ async function TutorHome() {
           <Link href="/tutor/notifications" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition hover:bg-muted"><Bell className="h-4 w-4" /> Notification centre</Link>
           <Link href="/tutor/applications" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition hover:bg-muted"><ClipboardList className="h-4 w-4" /> My applications</Link>
           <Link href="/tutor/saved" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition hover:bg-muted"><Bookmark className="h-4 w-4" /> Saved offers</Link>
+          <TutorWelcomeTour />
         </div>
         <PushOptIn />
         <NotificationBar t={t} />
       </header>
+
+      {profilePercent < 100 ? (
+        <Card className="rise">
+          <CardContent className="space-y-3 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold">Complete your tutor profile</p>
+                <p className="text-xs text-muted-foreground">{completedProfileItems} of {profileChecklist.length} details added · {profilePercent}%</p>
+              </div>
+              <span className="text-lg font-semibold tabular-nums text-primary">{profilePercent}%</span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${profilePercent}%` }} /></div>
+            <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
+              {profileChecklist.map((item) => (
+                <span key={item.label} className="inline-flex items-center gap-1.5">
+                  {item.complete ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <Circle className="h-3.5 w-3.5" />}
+                  {item.label}
+                </span>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">A complete profile helps businesses assess your applications.</p>
+            <Link href="/register/tutor" className="inline-block text-sm font-medium text-primary underline-offset-4 hover:underline">Complete missing details</Link>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_300px] lg:items-start">
         <div className="min-w-0">
