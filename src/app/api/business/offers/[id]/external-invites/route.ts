@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { hasBusinessPermissionForOffer } from '@/lib/business-access';
+import { recordOfferAuditEvent } from '@/lib/business-audit';
 
 async function accessibleOffer(offerId: string, telegramId: number) {
   if (!(await hasBusinessPermissionForOffer(offerId, telegramId, 'invites:manage'))) return null;
@@ -44,6 +45,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
      RETURNING id, "createdAt", "expiresAt"`,
     [inviteId, id, tokenHash, Number(session.telegramId)],
   );
+  await recordOfferAuditEvent(Number(session.telegramId), id, 'EXTERNAL_TUTOR_INVITE_CREATED', { inviteId });
   const origin = new URL(_request.url).origin;
   return NextResponse.json({ invite: rows[0], url: `${origin}/apply/${token}` });
 }
@@ -61,5 +63,6 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
      WHERE id = $1 AND "offerId" = $2 AND "revokedAt" IS NULL AND "usedAt" IS NULL`,
     [inviteId, id],
   );
+  if (result.rowCount) await recordOfferAuditEvent(Number(session.telegramId), id, 'EXTERNAL_TUTOR_INVITE_REVOKED', { inviteId });
   return NextResponse.json({ ok: true, revoked: Boolean(result.rowCount) });
 }

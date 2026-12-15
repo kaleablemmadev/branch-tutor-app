@@ -1,7 +1,7 @@
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
-import { Users, ShieldCheck, UserRound, UserX } from 'lucide-react';
+import { Users, ShieldCheck, UserRound, UserX, History } from 'lucide-react';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { getBusinessAccess, BUSINESS_PERMISSIONS } from '@/lib/business-access';
@@ -28,6 +28,20 @@ async function TeamContent({ searchParams }: { searchParams: Promise<{ error?: s
   const access = await getBusinessAccess(session.telegramId);
   if (!access?.isOwner) redirect('/business');
   const { error, saved, revoked } = await searchParams;
+
+  const { rows: activity } = await pool.query<{
+    id: string; action: string; entityType: string | null; createdAt: Date;
+    actorName: string; username: string | null;
+  }>(
+    `SELECT e.id, e.action, e."entityType", e."createdAt",
+            COALESCE(NULLIF(s."firstName", ''), NULLIF(s.username, ''), 'Team member') AS "actorName",
+            s.username
+     FROM "AuditEvent" e
+     LEFT JOIN "TelegramSubscriber" s ON s."auditRef" = e."actorRef"
+     WHERE e.metadata->>'organizationId' = $1
+     ORDER BY e."createdAt" DESC LIMIT 40`,
+    [access.organizationId],
+  );
 
   const { rows: members } = await pool.query<{
     id: string; telegramUserId: string; displayName: string; username: string | null;
@@ -89,6 +103,13 @@ async function TeamContent({ searchParams }: { searchParams: Promise<{ error?: s
             </Card>
           </li>
         ))}</ul> : <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No team members yet.</CardContent></Card>}
+      </section>
+
+      <section className="space-y-3">
+        <div className="flex items-center gap-2"><History className="h-5 w-5 text-muted-foreground" /><div><h2 className="text-xl font-semibold">Team activity</h2><p className="text-sm text-muted-foreground">Recent changes, attributed to the person who performed them.</p></div></div>
+        <Card><CardContent className="p-4">
+          {activity.length ? <ul className="divide-y">{activity.map((event) => <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 py-3"><div><p className="text-sm font-medium">{event.action.toLowerCase().replaceAll('_', ' ')}</p><p className="text-xs text-muted-foreground">{event.actorName}{event.username ? ` · @${event.username}` : ''} · {event.entityType?.toLowerCase().replaceAll('_', ' ') ?? 'workspace'}</p></div><time className="text-xs text-muted-foreground">{new Date(event.createdAt).toLocaleString('en-GB')}</time></li>)}</ul> : <p className="py-6 text-center text-sm text-muted-foreground">Team changes will appear here as they happen.</p>}
+        </CardContent></Card>
       </section>
     </main>
   );

@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { BUSINESS_PERMISSIONS, getBusinessAccess } from '@/lib/business-access';
+import { recordBusinessAuditEvent } from '@/lib/business-audit';
 
 async function ownerOrganization() {
   const session = await getSession();
@@ -30,16 +31,18 @@ export async function addTeamMember(formData: FormData) {
     redirect('/business/team?error=invalid');
   }
 
-  await pool.query(
+  const { rows: savedMembers } = await pool.query<{ id: string }>(
     `INSERT INTO "OrganizationMember"
        (id, "organizationId", "telegramUserId", permissions, "invitedByTelegramId")
      VALUES ($1,$2,$3,$4::text[],$5)
      ON CONFLICT ("organizationId", "telegramUserId")
      DO UPDATE SET permissions = EXCLUDED.permissions,
                    "invitedByTelegramId" = EXCLUDED."invitedByTelegramId",
-                   "createdAt" = now(), "revokedAt" = NULL`,
+                   "createdAt" = now(), "revokedAt" = NULL
+     RETURNING id`,
     [randomUUID(), owner.organizationId, telegramUserId, permissions, owner.telegramId],
   );
+  await recordBusinessAuditEvent(owner.telegramId, owner.organizationId, 'TEAM_MEMBER_ADDED_OR_UPDATED', 'TEAM_MEMBER', savedMembers[0]?.id ?? null, { targetTelegramId: telegramUserId, permissions });
   revalidatePath('/business/team');
   revalidatePath('/business');
   redirect('/business/team?saved=1');
@@ -50,11 +53,12 @@ export async function updateTeamMemberPermissions(formData: FormData) {
   const memberId = String(formData.get('memberId') ?? '').trim();
   const permissions = readPermissions(formData);
   if (!memberId || permissions.length === 0) redirect('/business/team?error=invalid');
-  await pool.query(
+  const { rowCount } = await pool.query(
     `UPDATE "OrganizationMember" SET permissions = $3::text[]
      WHERE id = $1 AND "organizationId" = $2 AND "revokedAt" IS NULL`,
     [memberId, owner.organizationId, permissions],
   );
+  if (rowCount) await recordBusinessAuditEvent(owner.telegramId, owner.organizationId, 'TEAM_MEMBER_PERMISSIONS_UPDATED', 'TEAM_MEMBER', memberId, { permissions });
   revalidatePath('/business/team');
   redirect('/business/team?saved=1');
 }
@@ -63,11 +67,12 @@ export async function revokeTeamMember(formData: FormData) {
   const owner = await ownerOrganization();
   const memberId = String(formData.get('memberId') ?? '').trim();
   if (!memberId) redirect('/business/team');
-  await pool.query(
+  const { rowCount } = await pool.query(
     `UPDATE "OrganizationMember" SET "revokedAt" = now()
      WHERE id = $1 AND "organizationId" = $2 AND "revokedAt" IS NULL`,
     [memberId, owner.organizationId],
   );
+  if (rowCount) await recordBusinessAuditEvent(owner.telegramId, owner.organizationId, 'TEAM_MEMBER_ACCESS_REVOKED', 'TEAM_MEMBER', memberId);
   revalidatePath('/business/team');
   revalidatePath('/business');
   redirect('/business/team?revoked=1');

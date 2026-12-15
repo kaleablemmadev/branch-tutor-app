@@ -8,6 +8,7 @@ import { sendTelegramMessage } from '@/lib/telegram';
 import { GRADES } from '@/lib/curriculum';
 import { parseSubjects } from '@/lib/tutor-rules';
 import { hasBusinessPermissionForOffer, type BusinessPermission } from '@/lib/business-access';
+import { recordOfferAuditEvent } from '@/lib/business-audit';
 
 // Only the owner of the offer's business can change applicant notes or confirm placements.
 async function canManageOffer(offerId: string, telegramId: number, permission: BusinessPermission): Promise<boolean> {
@@ -27,6 +28,7 @@ export async function saveOwnerNote(formData: FormData) {
      WHERE s.id = a."subscriberId" AND s."telegramId" = $2 AND a."offerId" = $1`,
     [offerId, Number(tutorId), note],
   );
+  await recordOfferAuditEvent(Number(session.telegramId), offerId, 'APPLICANT_NOTE_SAVED', { targetTutorTelegramId: Number(tutorId), notePresent: Boolean(note) });
   // Let the tutor know about a new note, through their private bot chat.
   if (note) {
     const { rows } = await pool.query<{ name: string; title: string }>(
@@ -55,6 +57,7 @@ export async function confirmPlacementOwner(formData: FormData) {
      ON CONFLICT ("subscriberId", "offerId") DO UPDATE SET "ownerConfirmedAt" = now()`,
     [offerId, Number(tutorId)],
   );
+  await recordOfferAuditEvent(Number(session.telegramId), offerId, 'PLACEMENT_CONFIRMED_BY_AGENCY', { tutorTelegramId: Number(tutorId) });
   revalidatePath(`/business/offers/${offerId}`);
 }
 
@@ -80,6 +83,7 @@ export async function updateApplicantStage(formData: FormData) {
     [offerId, Number(tutorId), stage, status],
   );
   if (!rowCount) redirect(`/business/offers/${offerId}?error=applicant_stage`);
+  await recordOfferAuditEvent(Number(session.telegramId), offerId, 'APPLICANT_STAGE_UPDATED', { tutorTelegramId: Number(tutorId), stage });
   revalidatePath(`/business/offers/${offerId}`);
   revalidatePath('/business');
 }
@@ -98,6 +102,7 @@ export async function setOfferStatus(formData: FormData) {
      WHERE id = $1`,
     [offerId, nextStatus],
   );
+  await recordOfferAuditEvent(Number(session.telegramId), offerId, nextStatus === 'OPEN' ? 'OFFER_REOPENED' : 'OFFER_CLOSED');
   revalidatePath('/business');
   revalidatePath(`/business/offers/${offerId}`);
   revalidatePath('/tutor');
@@ -148,6 +153,7 @@ export async function updateOffer(formData: FormData) {
      locationDetail, sessionsPerWeek, sessionHours, salaryUnit, salaryAmountEtb,
      monthlySalaryEtb, preferredTutorGender, requirements],
   );
+  await recordOfferAuditEvent(Number(session.telegramId), offerId, 'OFFER_UPDATED', { title, grades, subjects: parsedSubjects.values, locationDetail, monthlySalaryEtb });
   revalidatePath('/business');
   revalidatePath(`/business/offers/${offerId}`);
   revalidatePath(`/business/offers/${offerId}/edit`);
@@ -169,5 +175,6 @@ export async function updateExternalApplicantStage(formData: FormData) {
      WHERE id = $1 AND "offerId" = $2`,
     [applicantId, offerId, stage],
   );
+  await recordOfferAuditEvent(Number(session.telegramId), offerId, 'EXTERNAL_APPLICANT_STAGE_UPDATED', { externalApplicantId: applicantId, stage });
   revalidatePath(`/business/offers/${offerId}`);
 }
