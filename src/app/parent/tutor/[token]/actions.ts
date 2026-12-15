@@ -13,7 +13,7 @@ export async function respondToTutorIntroduction(formData: FormData) {
 
   const tokenHash = createHash('sha256').update(token).digest('hex');
   const { rows } = await pool.query<{
-    agencyTelegramId: string | null; agencyUsername: string | null; agencyName: string;
+    agencyTelegramId: string | null; agencyUsername: string | null; agencyName: string; organizationId: string;
     tutorName: string; tutorTelegramId: string; parentAuditRef: string; requestId: string;
   }>(
     `UPDATE "ParentTutorShare" ps
@@ -24,6 +24,7 @@ export async function respondToTutorIntroduction(formData: FormData) {
        AND ps."revokedAt" IS NULL AND ps."expiresAt" > now()
        AND ps."responseStatus" = 'PENDING'
      RETURNING o."telegramUserId"::text AS "agencyTelegramId", o."telegramUsername" AS "agencyUsername", o.name AS "agencyName",
+               a."organizationId" AS "organizationId",
                COALESCE(s."firstName", 'Tutor') AS "tutorName", s."telegramId"::text AS "tutorTelegramId",
                p."auditRef"::text AS "parentAuditRef", ps."requestId"`,
     [tokenHash, responseStatus, responseNote],
@@ -37,9 +38,23 @@ export async function respondToTutorIntroduction(formData: FormData) {
   );
 
   const label = responseStatus === 'INTERESTED' ? 'is interested in meeting' : responseStatus === 'NOT_INTERESTED' ? 'is not interested in this tutor' : 'requested more information about';
+  const agencyMessage = `Parent response for ${rows[0].tutorName}: the parent ${label} this tutor.${responseNote ? `\nNote: ${responseNote}` : ''}`;
   if (rows[0].agencyTelegramId) {
-    await sendTelegramMessage(Number(rows[0].agencyTelegramId), `Parent response for ${rows[0].tutorName}: the parent ${label} this tutor.${responseNote ? `\nNote: ${responseNote}` : ''}`);
+    await sendTelegramMessage(Number(rows[0].agencyTelegramId), agencyMessage)
+      .catch((error) => console.error('Could not notify agency owner about parent response:', error));
   }
+  const { rows: managers } = await pool.query<{ telegramId: string }>(
+    `SELECT "telegramUserId"::text AS "telegramId"
+     FROM "OrganizationMember"
+     WHERE "organizationId" = $1 AND "revokedAt" IS NULL
+       AND "telegramUserId"::text <> COALESCE($2, '')
+       AND 'applicants:manage' = ANY(permissions)`,
+    [rows[0].organizationId, rows[0].agencyTelegramId],
+  );
+  await Promise.all(managers.map((manager) =>
+    sendTelegramMessage(Number(manager.telegramId), agencyMessage)
+      .catch((error) => console.error('Could not notify agency manager about parent response:', error)),
+  ));
   if (responseStatus === 'INTERESTED' || responseStatus === 'MORE_INFO') {
     const tutorMessage = responseStatus === 'INTERESTED'
       ? `A parent is interested in your tutor profile for a ${rows[0].agencyName} introduction. The agency will coordinate any next steps with you.`
