@@ -22,3 +22,6 @@ A notification outage must not undo a completed business decision. A notificatio
 
 ## Atomic notification answers
 The tutor offer-notification response now runs the notification answer and the resulting application (or TOO_FAR records) in one PostgreSQL transaction. A database error rolls both back, leaving the shown notification available for retry. The queue also returns the existing SENT item before newer QUEUED items, so refreshing the page does not silently discard an unanswered notification. The client retains the card on request/network failure and offers a retry message; unavailable applications receive an accurate explanation instead of a false success message.
+
+## Runtime error review
+Seven-day Vercel error aggregation contained historical Next.js rendering and React Slot errors on older deployments. Those groups were last observed before the current production deployment; the connected project returned no runtime error groups in the most recent one-hour check. Treat them as historical until reproduced on the current production commit.
