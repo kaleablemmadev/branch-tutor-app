@@ -184,16 +184,41 @@ export async function setOfferStatus(formData: FormData) {
   if (!offerId || !['OPEN', 'CLOSED'].includes(nextStatus)) redirect('/business');
   if (!(await canManageOffer(offerId, Number(session.telegramId), 'offers:edit'))) redirect('/business');
 
-  await pool.query(
+  const { rowCount } = await pool.query(
     `UPDATE "TutoringOffer"
      SET status = $2, "closedAt" = CASE WHEN $2 = 'CLOSED' THEN now() ELSE NULL END
-     WHERE id = $1`,
+     WHERE id = $1 AND status <> $2`,
     [offerId, nextStatus],
   );
-  await recordOfferAuditEvent(Number(session.telegramId), offerId, nextStatus === 'OPEN' ? 'OFFER_REOPENED' : 'OFFER_CLOSED');
+  if (rowCount) {
+    await recordOfferAuditEvent(Number(session.telegramId), offerId, nextStatus === 'OPEN' ? 'OFFER_REOPENED' : 'OFFER_CLOSED');
+    const { rows: offerRows } = await pool.query<{ title: string; organizationName: string }>(
+      `SELECT t.title, o.name AS "organizationName"
+       FROM "TutoringOffer" t JOIN "Organization" o ON o.id = t."organizationId"
+       WHERE t.id = $1`,
+      [offerId],
+    );
+    if (offerRows[0]) {
+      const { rows: applicants } = await pool.query<{ telegramId: string; firstName: string | null }>(
+        `SELECT s."telegramId"::text AS "telegramId", s."firstName"
+         FROM "OfferApplication" a
+         JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
+         WHERE a."offerId" = $1 AND a.status = 'PENDING'
+         ORDER BY a."appliedAt" ASC`,
+        [offerId],
+      );
+      const message = nextStatus === 'CLOSED'
+        ? `${offerRows[0].organizationName} has closed "${offerRows[0].title}". Your pending application will no longer be considered for this offer. You can continue exploring other opportunities in Branch Tutor.`
+        : `${offerRows[0].organizationName} has reopened "${offerRows[0].title}". Your existing application is still on record.`;
+      for (const applicant of applicants) {
+        await sendTelegramMessage(Number(applicant.telegramId), message);
+      }
+    }
+  }
   revalidatePath('/business');
   revalidatePath(`/business/offers/${offerId}`);
   revalidatePath('/tutor');
+  revalidatePath('/tutor/applications');
 }
 
 export async function updateOffer(formData: FormData) {
