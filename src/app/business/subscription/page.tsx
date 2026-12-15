@@ -1,4 +1,5 @@
 import { connection } from 'next/server';
+import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, CreditCard, CalendarClock } from 'lucide-react';
@@ -9,7 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 
-export default async function BusinessSubscriptionPage() {
+async function BusinessSubscriptionContent() {
   await connection();
   const session = await getSession();
   if (!session) redirect('/signin?next=/business/subscription');
@@ -34,4 +35,8 @@ export default async function BusinessSubscriptionPage() {
       </CardContent></Card>
     </main>
   );
+}
+
+export default function BusinessSubscriptionPage() {
+  return <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}><BusinessSubscriptionContent /></Suspense>;
 }
