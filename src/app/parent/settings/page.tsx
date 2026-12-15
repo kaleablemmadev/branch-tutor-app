@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, Bell, MessageCircle, ShieldCheck, UserRound } from 'lucide-react';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
-import { updateParentProfile, updateParentNotificationPreferences } from './actions';
+import { updateParentProfile, updateParentNotificationPreferences, deleteParentAccount } from './actions';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -57,6 +57,15 @@ async function ParentSettingsContent({ searchParams }: { searchParams: Promise<{
         <div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary"/><h2 className="font-semibold">Privacy and safety</h2></div>
         <p className="text-sm text-muted-foreground">Your child&apos;s optional nickname is visible only in your parent dashboard. Tutor introduction links show one selected tutor at a time and do not reveal the tutor&apos;s phone number.</p>
         <p className="text-sm text-muted-foreground">Do not share account codes or private payment details with anyone claiming to represent Branch Tutor.</p>
+      </CardContent></Card>
+      <Card className="border-red-200"><CardContent className="space-y-3 p-5">
+        <h2 className="font-semibold text-red-700">Delete my parent account</h2>
+        <p className="text-sm text-muted-foreground">This removes your profile and open requests. Requests already linked to a placement are kept in anonymized form for the placement record. This cannot be undone.</p>
+        {params.error === 'confirm' ? <p className="text-sm text-red-700">Type DELETE to confirm.</p> : null}
+        <form action={deleteParentAccount} className="space-y-3">
+          <Input name="confirm" placeholder="Type DELETE" autoComplete="off" aria-label="Type DELETE to confirm"/>
+          <Button type="submit" className="w-full bg-red-600 text-white hover:bg-red-700">Delete my account</Button>
+        </form>
       </CardContent></Card>
       <Card><CardContent className="space-y-3 p-5">
         <div className="flex items-center gap-2"><MessageCircle className="h-5 w-5 text-primary"/><h2 className="font-semibold">Need help?</h2></div>
