@@ -22,7 +22,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
   const { updated } = await searchParams;
   const access = await getBusinessAccess(session.telegramId);
   const canEditOffers = access?.permissions.includes('offers:edit') ?? false;
-  const canViewApplicants = access?.permissions.includes('applicants:view') ?? false;
+  const canViewApplicants = access?.permissions.some((permission) => permission === 'applicants:view' || permission === 'applicants:manage') ?? false;
   const canManageApplicants = access?.permissions.includes('applicants:manage') ?? false;
   const canManageInvites = access?.permissions.includes('invites:manage') ?? false;
 
@@ -33,7 +33,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
        SELECT 1 FROM "OrganizationMember" m
        WHERE m."organizationId" = o.id AND m."telegramUserId" = $2
          AND m."revokedAt" IS NULL
-         AND m.permissions && ARRAY['offers:view','applicants:view','offers:edit','invites:manage']::text[]
+         AND m.permissions && ARRAY['offers:view','offers:create','applicants:view','applicants:manage','offers:edit','invites:manage']::text[]
      ))`,
     [id, Number(session.telegramId)],
   );
@@ -52,7 +52,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
      WHERE a."offerId" = $1 AND (o."telegramUserId" = $2 OR EXISTS (
        SELECT 1 FROM "OrganizationMember" m
        WHERE m."organizationId" = o.id AND m."telegramUserId" = $2
-         AND m."revokedAt" IS NULL AND 'applicants:view' = ANY(m.permissions)
+         AND m."revokedAt" IS NULL AND m.permissions && ARRAY['applicants:view','applicants:manage']::text[]
      ))
      ORDER BY a."createdAt" DESC`,
     [id, Number(session.telegramId)],
