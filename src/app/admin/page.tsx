@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
-import { setBusinessVerified, setReportStatus } from './actions';
+import { setBusinessVerified, setReportStatus, rejectBusinessLeaveRequest, approveBusinessLeaveRequest, setSeferStatus } from './actions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -47,6 +47,36 @@ async function AdminContent() {
      LEFT JOIN "Organization" o ON o.id = r."organizationId"
      WHERE r.status = 'OPEN' ORDER BY r."createdAt" DESC LIMIT 50`,
   );
+  const { rows: leaveRequests } = await pool.query<{ id: string; name: string; telegramUsername: string; reasonCode: string; reasonText: string | null; requestedAt: Date }>(
+    `SELECT r.id, o.name, o."telegramUsername", r."reasonCode", r."reasonText", r."requestedAt"
+     FROM "LeaveRequest" r JOIN "Organization" o ON o.id = r."organizationId"
+     WHERE r.status = 'PENDING' ORDER BY r."requestedAt" ASC LIMIT 30`,
+  );
+  const { rows: seferProposals } = await pool.query<{ id: string; name: string; subCity: string; proposedByTelegramId: string | null }>(
+    `SELECT id, name, "subCity", "proposedByTelegramId"::text AS "proposedByTelegramId"
+     FROM "Sefer" WHERE status = 'PENDING' ORDER BY name LIMIT 50`,
+  );
+  const { rows: parentFeedback } = await pool.query<{ id: string; rating: number; category: string; comment: string | null; createdAt: Date; agencyName: string; gradeLevel: string; subCity: string }>(
+    `SELECT f.id, f.rating, f.category, f.comment, f."createdAt", o.name AS "agencyName", r."gradeLevel", r."subCity"
+     FROM "ParentFeedback" f
+     JOIN "Assignment" a ON a.id = f."assignmentId"
+     JOIN "Organization" o ON o.id = a."organizationId"
+     JOIN "ParentRequest" r ON r.id = f."requestId"
+     ORDER BY f."createdAt" DESC LIMIT 30`,
+  );
+  const { rows: replacementRequests } = await pool.query<{ id: string; gradeLevel: string; subCity: string; status: string; createdAt: Date; originalGrade: string }>(
+    `SELECT r.id, r."gradeLevel", r."subCity", r.status, r."createdAt", original."gradeLevel" AS "originalGrade"
+     FROM "ParentRequest" r JOIN "ParentRequest" original ON original.id = r."replacementOfRequestId"
+     ORDER BY r."createdAt" DESC LIMIT 30`,
+  );
+  const { rows: auditEvents } = await pool.query<{ createdAt: Date; actorType: string; action: string; entityType: string | null }>(
+    `SELECT "createdAt", "actorType", action, "entityType"
+     FROM "AuditEvent" ORDER BY "createdAt" DESC LIMIT 30`,
+  );
+  const { rows: pendingBusinesses } = await pool.query<{ id: string; name: string; telegramUsername: string; ownerUsername: string | null; createdAt: Date; postDestination: string; postTemplate: string | null }>(
+    `SELECT id, name, "telegramUsername", "ownerUsername", "createdAt", "postDestination", "postTemplate"
+     FROM "Organization" WHERE status = 'PENDING_APPROVAL' ORDER BY "createdAt" ASC LIMIT 30`,
+  );
 
   const maxDaily = Math.max(1, ...daily.map((d) => d.applications));
 
@@ -69,6 +99,8 @@ async function AdminContent() {
     ['Businesses pending approval', m.businessesPending], ['Active businesses', m.businessesActive], ['Trial businesses', m.businessesTrial],
     ['Open offers', m.offersOpen], ['Offers this week', m.offersThisWeek], ['Applications this week', m.applicationsThisWeek],
     ['Applications awaiting owner', m.applicationsPending], ['Accepted applications', m.applicationsAccepted], ['Parent requests this week', m.requestsThisWeek],
+    ['Pending leave requests', leaveRequests.length], ['Pending sefer proposals', seferProposals.length],
+    ['Parent feedback records', parentFeedback.length], ['Replacement requests', replacementRequests.length],
   ];
 
   return (
@@ -132,6 +164,30 @@ async function AdminContent() {
         </ul>
       </CardContent></Card>
 
+      <Card><CardContent className="space-y-4 p-6">
+        <div><p className="font-semibold">Business signups awaiting approval</p><p className="text-sm text-muted-foreground">Review business details here. Final approval still requires the business-specific offer template setup in the Telegram bot.</p></div>
+        {pendingBusinesses.length ? <ul className="divide-y">{pendingBusinesses.map((b) => <li key={b.id} className="space-y-1 py-3"><p className="font-medium">{b.name} · @{b.telegramUsername}</p><p className="text-xs text-muted-foreground">Owner: {b.ownerUsername ? '@' + b.ownerUsername : 'Not listed'} · {b.postDestination} · Submitted {new Date(b.createdAt).toLocaleDateString('en-GB')}</p>{b.postTemplate ? <p className="line-clamp-3 whitespace-pre-wrap rounded-lg bg-muted/40 p-2 text-xs">{b.postTemplate}</p> : null}</li>)}</ul> : <p className="text-sm text-muted-foreground">No pending business signups.</p>}
+      </CardContent></Card>
+      <Card><CardContent className="space-y-4 p-6">
+        <div><p className="font-semibold">Business leave requests</p><p className="text-sm text-muted-foreground">Approval requires explicit settlement confirmation and closes the business, removes its offers and public posts, and anonymizes retained history.</p></div>
+        {leaveRequests.length ? <ul className="divide-y">{leaveRequests.map((r) => <li key={r.id} className="space-y-2 py-3"><div><p className="font-medium">{r.name} · @{r.telegramUsername}</p><p className="text-sm text-muted-foreground">{r.reasonCode.replaceAll('_',' ').toLowerCase()}{r.reasonText ? ' · ' + r.reasonText : ''}</p><p className="text-xs text-muted-foreground">Requested {new Date(r.requestedAt).toLocaleDateString('en-GB')}</p></div><form action={approveBusinessLeaveRequest} className="space-y-2 rounded-lg border p-3"><input type="hidden" name="requestId" value={r.id}/><label className="flex items-start gap-2 text-xs"><input type="checkbox" name="settledConfirmed" value="yes" required className="mt-0.5"/> I confirm all payments are received and the business account is settled.</label><Button type="submit" size="sm">Confirm settlement and approve closure</Button></form><form action={rejectBusinessLeaveRequest}><input type="hidden" name="requestId" value={r.id}/><Button type="submit" size="sm" variant="outline">Reject leave request</Button></form></li>)}</ul> : <p className="text-sm text-muted-foreground">No pending leave requests.</p>}
+      </CardContent></Card>
+      <Card><CardContent className="space-y-4 p-6">
+        <div><p className="font-semibold">Sefer proposals</p><p className="text-sm text-muted-foreground">Approve or reject new sefer suggestions.</p></div>
+        {seferProposals.length ? <ul className="divide-y">{seferProposals.map((s) => <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{s.subCity}</p></div><div className="flex gap-2"><form action={setSeferStatus}><input type="hidden" name="id" value={s.id}/><input type="hidden" name="status" value="APPROVED"/><Button type="submit" size="sm">Approve</Button></form><form action={setSeferStatus}><input type="hidden" name="id" value={s.id}/><input type="hidden" name="status" value="REJECTED"/><Button type="submit" size="sm" variant="outline">Reject</Button></form></div></li>)}</ul> : <p className="text-sm text-muted-foreground">No pending sefer proposals.</p>}
+      </CardContent></Card>
+      <Card><CardContent className="space-y-4 p-6">
+        <div><p className="font-semibold">Parent feedback</p><p className="text-sm text-muted-foreground">Latest placement feedback submitted by parents.</p></div>
+        {parentFeedback.length ? <ul className="divide-y">{parentFeedback.map((f) => <li key={f.id} className="space-y-1 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{f.agencyName} · {f.gradeLevel}, {f.subCity}</p><span className="text-sm font-semibold">{f.rating}/5</span></div><p className="text-xs text-muted-foreground">{f.category.toLowerCase().replaceAll('_',' ')} · {new Date(f.createdAt).toLocaleDateString('en-GB')}</p>{f.comment ? <p className="text-sm">{f.comment}</p> : null}</li>)}</ul> : <p className="text-sm text-muted-foreground">No parent feedback yet.</p>}
+      </CardContent></Card>
+      <Card><CardContent className="space-y-4 p-6">
+        <div><p className="font-semibold">Replacement requests</p><p className="text-sm text-muted-foreground">Requests linked to an earlier placed request.</p></div>
+        {replacementRequests.length ? <ul className="divide-y">{replacementRequests.map((r) => <li key={r.id} className="flex items-center justify-between gap-3 py-2"><div><p className="font-medium">{r.gradeLevel} · {r.subCity}</p><p className="text-xs text-muted-foreground">Replacing {r.originalGrade} · {new Date(r.createdAt).toLocaleDateString('en-GB')}</p></div><span className="text-xs text-muted-foreground">{r.status.toLowerCase()}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">No replacement requests yet.</p>}
+      </CardContent></Card>
+      <Card><CardContent className="space-y-4 p-6">
+        <div><p className="font-semibold">Recent admin audit history</p><p className="text-sm text-muted-foreground">Latest recorded account and operational actions.</p></div>
+        {auditEvents.length ? <ul className="divide-y">{auditEvents.map((e, i) => <li key={i} className="py-2"><p className="text-sm font-medium">{e.action.replaceAll('_',' ')}</p><p className="text-xs text-muted-foreground">{e.actorType} · {e.entityType ?? 'event'} · {new Date(e.createdAt).toLocaleString('en-GB')}</p></li>)}</ul> : <p className="text-sm text-muted-foreground">No audit events yet.</p>}
+      </CardContent></Card>
       <Card><CardContent className="space-y-4 p-6">
         <div>
           <p className="font-semibold">Open reports</p>
