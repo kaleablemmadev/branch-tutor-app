@@ -61,14 +61,14 @@ export default function ParentTutorShareManager({ assignmentId, tutors, initialS
 
   return (
     <section className="space-y-3 rounded-xl border p-4">
-      <div><h3 className="font-semibold">Introduce a tutor to the parent</h3><p className="text-xs text-muted-foreground">Each link reveals one tutor only and expires after 14 days. No tutor phone number is shared.</p></div>
+      <div><h3 className="font-semibold">Introduce a tutor to the parent</h3><p className="text-xs text-muted-foreground">Each link reveals one tutor only and expires after 14 days. No tutor phone number is shared. The raw link is shown once when generated.</p></div>
       {canManage && tutors.length ? <div className="flex flex-col gap-2 sm:flex-row">
         <select value={selected} onChange={(e) => setSelected(e.target.value)} className="h-10 min-w-0 flex-1 rounded-lg border bg-background px-3 text-sm">
           <option value="">Choose a matching tutor</option>
           {tutors.map((t) => <option key={t.id} value={t.id}>{t.name} · {t.subCity ?? ''} · {t.grades.join(', ')}</option>)}
         </select>
         <Button type="button" onClick={createLink} disabled={busy || !selected} size="sm">{busy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Link2 className="h-4 w-4"/>} Generate link</Button>
-      </div> : <p className="text-sm text-muted-foreground">No active tutors currently match this request's sub-city and grade.</p>}
+      </div> : <p className="text-sm text-muted-foreground">{canManage ? "No active tutors currently match this request's sub-city and grade." : "You have view-only access to these tutor introductions."}</p>}
       {error ? <p role="alert" className="text-sm text-rose-600">{error}</p> : null}
       {link ? <div className="space-y-2 rounded-lg bg-muted/50 p-3"><p className="text-xs font-medium">New parent link</p><p className="break-all text-sm">{link}</p><Button type="button" variant="outline" size="sm" onClick={copyLink}>{copied ? <Check className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}{copied ? 'Copied' : 'Copy link'}</Button></div> : null}
       {shares.length ? <ul className="divide-y">{shares.map((share) => <li key={share.id} className="flex items-center justify-between gap-3 py-2">
