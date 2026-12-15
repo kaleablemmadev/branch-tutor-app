@@ -20,8 +20,8 @@ export default async function NewOfferPage({ searchParams }: { searchParams: Pro
   const [{ error }, sefers, similarOffers] = await Promise.all([
     searchParams,
     getApprovedSefers(),
-    pool.query<{ id: string; title: string; subCity: string; gradeLevels: string[]; locationDetail: string | null; monthlySalaryEtb: number }>(
-      `SELECT id, title, "subCity", "gradeLevels", "locationDetail", "monthlySalaryEtb"
+    pool.query<{ id: string; title: string; subCity: string; gradeLevel: string; gradeLevels: string[] | null; locationDetail: string | null; monthlySalaryEtb: number | null }>(
+      `SELECT id, title, "subCity", "gradeLevel", "gradeLevels", "locationDetail", "monthlySalaryEtb"
        FROM "TutoringOffer" WHERE "organizationId" = $1 AND status = 'OPEN'
        ORDER BY "postedAt" DESC LIMIT 40`,
       [business.organizationId],
