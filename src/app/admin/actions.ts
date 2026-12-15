@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
+import { validateOfferTemplate } from '@/lib/offer-template';
 
 // Admin-only actions. Every action checks the admin account again.
 async function requireAdmin() {
@@ -213,6 +214,60 @@ export async function setSeferStatus(formData: FormData) {
       text: status === 'APPROVED'
         ? `Your sefer suggestion “${rows[0].name}” in ${rows[0].subCity} has been approved.`
         : `Your sefer suggestion “${rows[0].name}” in ${rows[0].subCity} was not approved.`,
+    });
+  }
+  revalidatePath('/admin');
+}
+
+export async function approveBusinessSignup(formData: FormData) {
+  await requireAdmin();
+  const orgId = String(formData.get('orgId') ?? '').trim();
+  const template = String(formData.get('template') ?? '').trim();
+  if (!orgId || !template || template.length > 4000) return;
+  const invalid = validateOfferTemplate(template);
+  if (invalid.length) throw new Error(`Unsupported offer template placeholders: ${invalid.map((name) => `{${name}}`).join(', ')}`);
+
+  const { rows } = await pool.query<{ id: string; name: string; telegramUserId: string | null; auditRef: string }>(
+    `UPDATE "Organization" SET status = 'ACTIVE', "postTemplate" = $2
+     WHERE id = $1 AND status = 'PENDING_APPROVAL'
+     RETURNING id, name, "telegramUserId"::text AS "telegramUserId", "auditRef"::text AS "auditRef"`,
+    [orgId, template],
+  );
+  if (!rows[0]) return;
+  await pool.query(
+    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
+     VALUES ($1::uuid, 'AGENCY', 'REGISTRATION_APPROVED', 'ORGANIZATION', $2)`,
+    [rows[0].auditRef, orgId],
+  );
+  if (rows[0].telegramUserId) {
+    await callTelegram('sendMessage', {
+      chat_id: Number(rows[0].telegramUserId),
+      text: 'Your business is approved. Welcome to NextTutor! Your offers will use the template NextTutor set up with you. Send /new to create your first offer, or use the app.',
+    });
+  }
+  revalidatePath('/admin');
+}
+
+export async function rejectBusinessSignup(formData: FormData) {
+  await requireAdmin();
+  const orgId = String(formData.get('orgId') ?? '').trim();
+  if (!orgId) return;
+  const { rows } = await pool.query<{ name: string; telegramUsername: string; telegramUserId: string | null; auditRef: string }>(
+    `UPDATE "Organization" SET status = 'REJECTED'
+     WHERE id = $1 AND status = 'PENDING_APPROVAL'
+     RETURNING name, "telegramUsername", "telegramUserId"::text AS "telegramUserId", "auditRef"::text AS "auditRef"`,
+    [orgId],
+  );
+  if (!rows[0]) return;
+  await pool.query(
+    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
+     VALUES ($1::uuid, 'AGENCY', 'REGISTRATION_REJECTED', 'ORGANIZATION', $2)`,
+    [rows[0].auditRef, orgId],
+  );
+  if (rows[0].telegramUserId) {
+    await callTelegram('sendMessage', {
+      chat_id: Number(rows[0].telegramUserId),
+      text: 'Your business registration was not approved. Please contact NextTutor for more information.',
     });
   }
   revalidatePath('/admin');
