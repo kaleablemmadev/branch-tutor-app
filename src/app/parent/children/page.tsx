@@ -21,7 +21,7 @@ async function ChildrenContent({ searchParams }: { searchParams: Promise<{ error
     [Number(session.telegramId)],
   );
   if (!parents[0]) redirect('/register/parent');
-  const { rows: children } = await pool.query<{ id: string; name: string; createdAt: Date; requestCount: number }>(
+  const { rows: children } = await pool.query<{ id: string; name: string; createdAt: Date; requestCount: number; latestRequestId: string | null; latestRequestGrade: string | null; latestRequestArea: string | null; latestRequestStatus: string | null; latestRequestAt: Date | null }>(
     `SELECT c.id, c.name, c."createdAt", count(r.id)::int AS "requestCount",
             latest.id AS "latestRequestId", latest."gradeLevel" AS "latestRequestGrade",
             latest."subCity" AS "latestRequestArea", latest.status AS "latestRequestStatus",
