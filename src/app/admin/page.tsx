@@ -2,17 +2,20 @@ import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
-import { setBusinessVerified, setReportStatus } from './actions';
+import { setBusinessVerified, setReportStatus, rejectBusinessLeaveRequest, approveBusinessLeaveRequest, setSeferStatus, approveBusinessSignup, rejectBusinessSignup } from './actions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { DEFAULT_OFFER_TEMPLATE } from '@/lib/offer-template';
 
 const ADMIN_ID = Number(process.env.ADMIN_TELEGRAM_ID ?? 0);
 
-async function AdminContent() {
+async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const session = await getSession();
   if (!session) redirect('/signin?next=/admin');
   // Only the admin account sees this page. Everyone else gets a plain 404.
   if (!ADMIN_ID || Number(session.telegramId) !== ADMIN_ID) notFound();
+  const params = await searchParams;
+  const term = String(params.q ?? '').trim().slice(0, 80);
 
   const { rows: [m] } = await pool.query<Record<string, number>>(`
     SELECT
@@ -47,10 +50,59 @@ async function AdminContent() {
      LEFT JOIN "Organization" o ON o.id = r."organizationId"
      WHERE r.status = 'OPEN' ORDER BY r."createdAt" DESC LIMIT 50`,
   );
+  const { rows: leaveRequests } = await pool.query<{ id: string; name: string; telegramUsername: string; reasonCode: string; reasonText: string | null; requestedAt: Date }>(
+    `SELECT r.id, o.name, o."telegramUsername", r."reasonCode", r."reasonText", r."requestedAt"
+     FROM "LeaveRequest" r JOIN "Organization" o ON o.id = r."organizationId"
+     WHERE r.status = 'PENDING' ORDER BY r."requestedAt" ASC LIMIT 30`,
+  );
+  const { rows: seferProposals } = await pool.query<{ id: string; name: string; subCity: string; proposedByTelegramId: string | null }>(
+    `SELECT id, name, "subCity", "proposedByTelegramId"::text AS "proposedByTelegramId"
+     FROM "Sefer" WHERE status = 'PENDING' ORDER BY name LIMIT 50`,
+  );
+  const { rows: parentFeedback } = await pool.query<{ id: string; rating: number; category: string; comment: string | null; createdAt: Date; agencyName: string; gradeLevel: string; subCity: string }>(
+    `SELECT f.id, f.rating, f.category, f.comment, f."createdAt", o.name AS "agencyName", r."gradeLevel", r."subCity"
+     FROM "ParentFeedback" f
+     JOIN "Assignment" a ON a.id = f."assignmentId"
+     JOIN "Organization" o ON o.id = a."organizationId"
+     JOIN "ParentRequest" r ON r.id = f."requestId"
+     ORDER BY f."createdAt" DESC LIMIT 30`,
+  );
+  const { rows: replacementRequests } = await pool.query<{ id: string; gradeLevel: string; subCity: string; status: string; createdAt: Date; originalGrade: string }>(
+    `SELECT r.id, r."gradeLevel", r."subCity", r.status, r."createdAt", original."gradeLevel" AS "originalGrade"
+     FROM "ParentRequest" r JOIN "ParentRequest" original ON original.id = r."replacementOfRequestId"
+     ORDER BY r."createdAt" DESC LIMIT 30`,
+  );
+  const { rows: auditEvents } = await pool.query<{ createdAt: Date; actorType: string; action: string; entityType: string | null }>(
+    `SELECT "createdAt", "actorType", action, "entityType"
+     FROM "AuditEvent" ORDER BY "createdAt" DESC LIMIT 30`,
+  );
+  const { rows: pendingBusinesses } = await pool.query<{ id: string; name: string; telegramUsername: string; ownerUsername: string | null; createdAt: Date; postDestination: string; postTemplate: string | null }>(
+    `SELECT id, name, "telegramUsername", "ownerUsername", "createdAt", "postDestination", "postTemplate"
+     FROM "Organization" WHERE status = 'PENDING_APPROVAL' ORDER BY "createdAt" ASC LIMIT 30`,
+  );
+  const { rows: searchResults } = term.length >= 2 ? await pool.query<{ kind: string; id: string; label: string; detail: string }>(
+    `SELECT * FROM (
+       SELECT 'Business'::text AS kind, o.id, o.name AS label, o.status AS detail
+       FROM "Organization" o WHERE o.name ILIKE $1 OR o."telegramUsername" ILIKE $1
+       UNION ALL
+       SELECT 'Tutor', s.id, COALESCE(s."firstName", 'Tutor'), s.status::text
+       FROM "TelegramSubscriber" s WHERE COALESCE(s."firstName",'') ILIKE $1 OR COALESCE(s.username,'') ILIKE $1
+       UNION ALL
+       SELECT 'Parent', p.id, COALESCE(p."contactHandle", p."telegramUsername", 'Parent'), 'parent account'
+       FROM "Parent" p WHERE COALESCE(p."contactHandle",'') ILIKE $1 OR COALESCE(p."telegramUsername",'') ILIKE $1
+       UNION ALL
+       SELECT 'Parent request', r.id, r."gradeLevel" || ' · ' || r."subCity", r.status
+       FROM "ParentRequest" r WHERE r."gradeLevel" ILIKE $1 OR r."subCity" ILIKE $1 OR r.id ILIKE $1
+       UNION ALL
+       SELECT 'Offer', t.id, t.title, t.status
+       FROM "TutoringOffer" t WHERE t.title ILIKE $1 OR t.id ILIKE $1
+     ) results ORDER BY kind, label LIMIT 60`,
+    [`%${term}%`],
+  ) : { rows: [] as { kind: string; id: string; label: string; detail: string }[] };
 
   const maxDaily = Math.max(1, ...daily.map((d) => d.applications));
 
-  // Review lists only. Nothing is deleted or changed from here.
+  // Stale-offer and quiet-tutor lists are review-only; no cleanup runs automatically.
   const { rows: staleOffers } = await pool.query<{ title: string; subCity: string; postedAt: Date }>(
     `SELECT title, "subCity", "postedAt" FROM "TutoringOffer"
      WHERE status = 'OPEN' AND "postedAt" < now() - interval '30 days'
@@ -69,6 +121,8 @@ async function AdminContent() {
     ['Businesses pending approval', m.businessesPending], ['Active businesses', m.businessesActive], ['Trial businesses', m.businessesTrial],
     ['Open offers', m.offersOpen], ['Offers this week', m.offersThisWeek], ['Applications this week', m.applicationsThisWeek],
     ['Applications awaiting owner', m.applicationsPending], ['Accepted applications', m.applicationsAccepted], ['Parent requests this week', m.requestsThisWeek],
+    ['Pending leave requests', leaveRequests.length], ['Pending sefer proposals', seferProposals.length],
+    ['Parent feedback records', parentFeedback.length], ['Replacement requests', replacementRequests.length],
   ];
 
   return (
@@ -76,8 +130,20 @@ async function AdminContent() {
       <div>
         <p className="text-sm font-medium text-primary">Admin</p>
         <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">Read-only. Approvals and decisions still happen in the bot.</p>
+        <p className="text-sm text-muted-foreground">Manage approvals, account departures, reports, and operational reviews.</p>
+        <div className="mt-4 flex flex-wrap gap-3 text-sm">
+          <a className="text-primary underline" href="/api/admin/export?type=businesses">Export businesses</a>
+          <a className="text-primary underline" href="/api/admin/export?type=tutors">Export tutors</a>
+          <a className="text-primary underline" href="/api/admin/export?type=parent-requests">Export parent requests</a>
+          <a className="text-primary underline" href="/api/admin/export?type=offers">Export offers</a>
+          <a className="text-primary underline" href="/api/admin/export?type=applications">Export applications</a>
+        </div>
       </div>
+      <Card><CardContent className="space-y-3 p-5">
+        <div><p className="font-semibold">Global search</p><p className="text-sm text-muted-foreground">Search businesses, tutors, parents, requests, and offers.</p></div>
+        <form method="get" className="flex gap-2"><input name="q" defaultValue={term} minLength={2} maxLength={80} placeholder="Name, username, grade, sub-city, or ID" className="h-10 min-w-0 flex-1 rounded-lg border bg-background px-3 text-sm"/><Button type="submit" size="sm">Search</Button></form>
+        {term.length >= 2 ? <ul className="divide-y">{searchResults.length ? searchResults.map((r) => <li key={r.kind + r.id} className="flex items-center justify-between gap-3 py-2"><div className="min-w-0"><p className="truncate text-sm font-medium">{r.label}</p><p className="text-xs text-muted-foreground">{r.kind} · {r.detail}</p></div><span className="max-w-28 truncate text-[11px] text-muted-foreground">{r.id}</span></li>) : <li className="py-3 text-sm text-muted-foreground">No matches.</li>}</ul> : null}
+      </CardContent></Card>
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {tiles.map(([label, value]) => (
           <Card key={label} className="rise"><CardContent className="p-4">
@@ -133,6 +199,30 @@ async function AdminContent() {
       </CardContent></Card>
 
       <Card><CardContent className="space-y-4 p-6">
+        <div><p className="font-semibold">Business signups awaiting approval</p><p className="text-sm text-muted-foreground">Review the sample offer, configure its reusable posting template, then approve or reject the business here.</p></div>
+        {pendingBusinesses.length ? <ul className="divide-y">{pendingBusinesses.map((b) => <li key={b.id} className="space-y-3 py-4"><div><p className="font-medium">{b.name} · @{b.telegramUsername}</p><p className="text-xs text-muted-foreground">Owner: {b.ownerUsername ? '@' + b.ownerUsername : 'Not listed'} · {b.postDestination} · Submitted {new Date(b.createdAt).toLocaleDateString('en-GB')}</p></div>{b.postTemplate ? <details className="rounded-lg bg-muted/40 p-3"><summary className="cursor-pointer text-xs font-medium">View sample offer</summary><p className="mt-2 whitespace-pre-wrap text-xs">{b.postTemplate}</p></details> : null}<form action={approveBusinessSignup} className="space-y-2 rounded-lg border p-3"><input type="hidden" name="orgId" value={b.id}/><label htmlFor={`template-${b.id}`} className="text-xs font-medium">Offer posting template</label><textarea id={`template-${b.id}`} name="template" required maxLength={4000} rows={10} defaultValue={DEFAULT_OFFER_TEMPLATE} className="w-full rounded-lg border bg-background p-3 font-mono text-xs"/><p className="text-xs text-muted-foreground">Supported placeholders: {'{TITLE}'}, {'{SUBJECT}'}, {'{GRADES}'}, {'{SUB_CITY}'}, {'{LOCATION}'}, {'{SESSIONS_PER_WEEK}'}, {'{HOURS_PER_SESSION}'}, {'{MONTHLY_SALARY}'}, {'{HOURLY_SALARY}'}, {'{SALARY}'}, {'{GENDER}'}, {'{REQUIREMENTS}'}, {'{CONTACT}'}, {'{AGENCY_NAME}'}, {'{STATUS}'}.</p><Button type="submit" size="sm">Approve with this template</Button></form><form action={rejectBusinessSignup}><input type="hidden" name="orgId" value={b.id}/><Button type="submit" size="sm" variant="outline">Reject signup</Button></form></li>)}</ul> : <p className="text-sm text-muted-foreground">No pending business signups.</p>}
+      </CardContent></Card>
+      <Card><CardContent className="space-y-4 p-6">
+        <div><p className="font-semibold">Business leave requests</p><p className="text-sm text-muted-foreground">Approval requires explicit settlement confirmation and closes the business, removes its offers and public posts, and anonymizes retained history.</p></div>
+        {leaveRequests.length ? <ul className="divide-y">{leaveRequests.map((r) => <li key={r.id} className="space-y-2 py-3"><div><p className="font-medium">{r.name} · @{r.telegramUsername}</p><p className="text-sm text-muted-foreground">{r.reasonCode.replaceAll('_',' ').toLowerCase()}{r.reasonText ? ' · ' + r.reasonText : ''}</p><p className="text-xs text-muted-foreground">Requested {new Date(r.requestedAt).toLocaleDateString('en-GB')}</p></div><form action={approveBusinessLeaveRequest} className="space-y-2 rounded-lg border p-3"><input type="hidden" name="requestId" value={r.id}/><label className="flex items-start gap-2 text-xs"><input type="checkbox" name="settledConfirmed" value="yes" required className="mt-0.5"/> I confirm all payments are received and the business account is settled.</label><Button type="submit" size="sm">Confirm settlement and approve closure</Button></form><form action={rejectBusinessLeaveRequest}><input type="hidden" name="requestId" value={r.id}/><Button type="submit" size="sm" variant="outline">Reject leave request</Button></form></li>)}</ul> : <p className="text-sm text-muted-foreground">No pending leave requests.</p>}
+      </CardContent></Card>
+      <Card><CardContent className="space-y-4 p-6">
+        <div><p className="font-semibold">Sefer proposals</p><p className="text-sm text-muted-foreground">Approve or reject new sefer suggestions.</p></div>
+        {seferProposals.length ? <ul className="divide-y">{seferProposals.map((s) => <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{s.subCity}</p></div><div className="flex gap-2"><form action={setSeferStatus}><input type="hidden" name="id" value={s.id}/><input type="hidden" name="status" value="APPROVED"/><Button type="submit" size="sm">Approve</Button></form><form action={setSeferStatus}><input type="hidden" name="id" value={s.id}/><input type="hidden" name="status" value="REJECTED"/><Button type="submit" size="sm" variant="outline">Reject</Button></form></div></li>)}</ul> : <p className="text-sm text-muted-foreground">No pending sefer proposals.</p>}
+      </CardContent></Card>
+      <Card><CardContent className="space-y-4 p-6">
+        <div><p className="font-semibold">Parent feedback</p><p className="text-sm text-muted-foreground">Latest placement feedback submitted by parents.</p></div>
+        {parentFeedback.length ? <ul className="divide-y">{parentFeedback.map((f) => <li key={f.id} className="space-y-1 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{f.agencyName} · {f.gradeLevel}, {f.subCity}</p><span className="text-sm font-semibold">{f.rating}/5</span></div><p className="text-xs text-muted-foreground">{f.category.toLowerCase().replaceAll('_',' ')} · {new Date(f.createdAt).toLocaleDateString('en-GB')}</p>{f.comment ? <p className="text-sm">{f.comment}</p> : null}</li>)}</ul> : <p className="text-sm text-muted-foreground">No parent feedback yet.</p>}
+      </CardContent></Card>
+      <Card><CardContent className="space-y-4 p-6">
+        <div><p className="font-semibold">Replacement requests</p><p className="text-sm text-muted-foreground">Requests linked to an earlier placed request.</p></div>
+        {replacementRequests.length ? <ul className="divide-y">{replacementRequests.map((r) => <li key={r.id} className="flex items-center justify-between gap-3 py-2"><div><p className="font-medium">{r.gradeLevel} · {r.subCity}</p><p className="text-xs text-muted-foreground">Replacing {r.originalGrade} · {new Date(r.createdAt).toLocaleDateString('en-GB')}</p></div><span className="text-xs text-muted-foreground">{r.status.toLowerCase()}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">No replacement requests yet.</p>}
+      </CardContent></Card>
+      <Card><CardContent className="space-y-4 p-6">
+        <div><p className="font-semibold">Recent admin audit history</p><p className="text-sm text-muted-foreground">Latest recorded account and operational actions.</p></div>
+        {auditEvents.length ? <ul className="divide-y">{auditEvents.map((e, i) => <li key={i} className="py-2"><p className="text-sm font-medium">{e.action.replaceAll('_',' ')}</p><p className="text-xs text-muted-foreground">{e.actorType} · {e.entityType ?? 'event'} · {new Date(e.createdAt).toLocaleString('en-GB')}</p></li>)}</ul> : <p className="text-sm text-muted-foreground">No audit events yet.</p>}
+      </CardContent></Card>
+      <Card><CardContent className="space-y-4 p-6">
         <div>
           <p className="font-semibold">Open reports</p>
           <p className="text-sm text-muted-foreground">Reported offers, newest first.</p>
@@ -163,10 +253,10 @@ async function AdminContent() {
   );
 }
 
-export default function AdminPage() {
+export default function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   return (
     <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}>
-      <AdminContent />
+      <AdminContent searchParams={searchParams} />
     </Suspense>
   );
 }
