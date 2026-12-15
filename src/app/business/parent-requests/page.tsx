@@ -12,10 +12,10 @@ import ParentTutorShareManager from './ParentTutorShareManager';
 type AssignmentRow = {
   assignmentId: string; requestId: string; gradeLevel: string; subCity: string;
   locationDetail: string | null; weakSubjects: string | null; sessionsPerWeek: number;
-  budgetEtb: number | null; status: string; sentAt: Date;
+  budgetEtb: number | null; status: string; sentAt: Date; replacementOfRequestId: string | null;
 };
 type TutorRow = { id: string; name: string; subCity: string | null; grades: string[]; subjects: string[]; gender: string | null };
-type ShareRow = { id: string; assignmentId: string; tutorName: string; responseStatus: string; expiresAt: Date; revokedAt: Date | null };
+type ShareRow = { id: string; assignmentId: string; tutorName: string; responseStatus: string; expiresAt: Date; revokedAt: Date | null };\ntype FeedbackRow = { assignmentId: string; rating: number; category: string; comment: string | null; createdAt: Date };
 
 export default async function BusinessParentRequestsPage() {
   await connection();
@@ -45,6 +45,12 @@ export default async function BusinessParentRequestsPage() {
   ) : { rows: [] as TutorRow[] };
 
   const assignmentIds = assignments.map((a) => a.assignmentId);
+  const { rows: feedback } = assignmentIds.length ? await pool.query<FeedbackRow>(
+    `SELECT "assignmentId", rating, category, comment, "createdAt"
+     FROM "ParentFeedback" WHERE "assignmentId" = ANY($1::text[])
+     ORDER BY "createdAt" DESC`,
+    [assignmentIds],
+  ) : { rows: [] as FeedbackRow[] };
   const { rows: shares } = assignmentIds.length ? await pool.query<ShareRow>(
     `SELECT ps.id, ps."assignmentId", COALESCE(s."firstName", 'Tutor') AS "tutorName",
             ps."responseStatus", ps."expiresAt", ps."revokedAt"
@@ -65,8 +71,9 @@ export default async function BusinessParentRequestsPage() {
           const matchingTutors = tutors.filter((t) => t.subCity === a.subCity && t.grades.includes(a.gradeLevel));
           const requestShares = shares.filter((s) => s.assignmentId === a.assignmentId).map((s) => ({ ...s, expiresAt: new Date(s.expiresAt).toISOString(), revokedAt: s.revokedAt ? new Date(s.revokedAt).toISOString() : null }));
           return <li key={a.assignmentId}><Card><CardContent className="space-y-4 p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold">{a.gradeLevel} · {a.subCity}</p><p className="text-xs text-muted-foreground">Received {new Date(a.sentAt).toLocaleDateString('en-GB')} · {a.sessionsPerWeek} sessions/week{a.budgetEtb ? ` · ${a.budgetEtb.toLocaleString()} ETB/month` : ''}</p></div><Badge variant={a.status === 'PAID' ? 'success' : 'warning'}>{a.status.toLowerCase()}</Badge></div>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold">{a.gradeLevel} · {a.subCity}</p><p className="text-xs text-muted-foreground">Received {new Date(a.sentAt).toLocaleDateString('en-GB')} · {a.sessionsPerWeek} sessions/week{a.budgetEtb ? ` · ${a.budgetEtb.toLocaleString()} ETB/month` : ''}</p>{a.replacementOfRequestId ? <p className="mt-1 text-xs font-medium text-primary">Replacement request</p> : null}</div><Badge variant={a.status === 'PAID' ? 'success' : 'warning'}>{a.status.toLowerCase()}</Badge></div>
             {a.locationDetail || a.weakSubjects ? <div className="rounded-lg bg-muted/40 p-3 text-sm">{a.locationDetail ? <p>Location: {a.locationDetail}</p> : null}{a.weakSubjects ? <p>Subjects: {a.weakSubjects}</p> : null}</div> : null}
+            {feedback.filter((item) => item.assignmentId === a.assignmentId).map((item) => <div key={item.assignmentId} className="rounded-lg border p-3 text-sm"><div className="flex items-center justify-between gap-2"><p className="font-medium">Parent feedback · {item.rating}/5</p><span className="text-xs text-muted-foreground">{item.category.toLowerCase().replace('_',' ')}</span></div>{item.comment ? <p className="mt-2 text-muted-foreground">{item.comment}</p> : null}</div>)}
             <ParentTutorShareManager assignmentId={a.assignmentId} tutors={matchingTutors} initialShares={requestShares} canManage={access.permissions.includes('applicants:manage')}/>
           </CardContent></Card></li>;
         })}
