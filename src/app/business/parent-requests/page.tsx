@@ -1,0 +1,77 @@
+import { connection } from 'next/server';
+import { redirect } from 'next/navigation';
+import Link from 'next/link';
+import { ArrowLeft, Users } from 'lucide-react';
+import { pool } from '@/lib/db';
+import { getSession } from '@/lib/session';
+import { getBusinessAccess } from '@/lib/business-access';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import ParentTutorShareManager from './ParentTutorShareManager';
+
+type AssignmentRow = {
+  assignmentId: string; requestId: string; gradeLevel: string; subCity: string;
+  locationDetail: string | null; weakSubjects: string | null; sessionsPerWeek: number;
+  budgetEtb: number | null; status: string; sentAt: Date;
+};
+type TutorRow = { id: string; name: string; subCity: string | null; grades: string[]; subjects: string[]; gender: string | null };
+type ShareRow = { id: string; assignmentId: string; tutorName: string; responseStatus: string; expiresAt: Date; revokedAt: Date | null };
+
+export default async function BusinessParentRequestsPage() {
+  await connection();
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/business/parent-requests');
+  const access = await getBusinessAccess(session.telegramId);
+  if (!access || !access.permissions.includes('applicants:view')) redirect('/business');
+
+  const { rows: assignments } = await pool.query<AssignmentRow>(
+    `SELECT a.id AS "assignmentId", r.id AS "requestId", r."gradeLevel", r."subCity",
+            r."locationDetail", r."weakSubjects", r."sessionsPerWeek", r."budgetEtb",
+            a.status, a."sentAt"
+     FROM "Assignment" a
+     JOIN "ParentRequest" r ON r.id = a."requestId"
+     WHERE a."organizationId" = $1 AND a.status IN ('ACCEPTED','PAID')
+     ORDER BY a."sentAt" DESC LIMIT 50`,
+    [access.organizationId],
+  );
+
+  const subCities = [...new Set(assignments.map((a) => a.subCity))];
+  const { rows: tutors } = subCities.length ? await pool.query<TutorRow>(
+    `SELECT s.id, COALESCE(s."firstName", 'Tutor') AS name, s."subCity", s.grades, s.subjects, s.gender
+     FROM "TelegramSubscriber" s
+     WHERE s.status = 'ACTIVE' AND s."subCity" = ANY($1::text[])
+     ORDER BY s."firstName" NULLS LAST LIMIT 300`,
+    [subCities],
+  ) : { rows: [] as TutorRow[] };
+
+  const assignmentIds = assignments.map((a) => a.assignmentId);
+  const { rows: shares } = assignmentIds.length ? await pool.query<ShareRow>(
+    `SELECT ps.id, ps."assignmentId", COALESCE(s."firstName", 'Tutor') AS "tutorName",
+            ps."responseStatus", ps."expiresAt", ps."revokedAt"
+     FROM "ParentTutorShare" ps
+     JOIN "TelegramSubscriber" s ON s.id = ps."subscriberId"
+     WHERE ps."assignmentId" = ANY($1::text[])
+     ORDER BY ps."createdAt" DESC`,
+    [assignmentIds],
+  ) : { rows: [] as ShareRow[] };
+
+  return (
+    <main className="wide space-y-6">
+      <Link href="/business" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4"/> Workspace</Link>
+      <header className="space-y-2"><p className="text-sm font-medium text-primary">Business workspace</p><h1 className="text-3xl font-semibold tracking-tight">Parent requests</h1><p className="text-sm text-muted-foreground">Introduce suitable tutors to parents using separate, private links.</p></header>
+      {!assignments.length ? <Card><CardContent className="p-8 text-center"><Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground"/><p className="font-medium">No accepted parent requests yet</p><p className="mt-1 text-sm text-muted-foreground">When your agency accepts a parent request in the bot, it will appear here.</p></CardContent></Card> : null}
+      <ul className="space-y-4">
+        {assignments.map((a) => {
+          const matchingTutors = tutors.filter((t) => t.subCity === a.subCity && t.grades.includes(a.gradeLevel));
+          const requestShares = shares.filter((s) => s.assignmentId === a.assignmentId).map((s) => ({ ...s, expiresAt: new Date(s.expiresAt).toISOString(), revokedAt: s.revokedAt ? new Date(s.revokedAt).toISOString() : null }));
+          return <li key={a.assignmentId}><Card><CardContent className="space-y-4 p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold">{a.gradeLevel} · {a.subCity}</p><p className="text-xs text-muted-foreground">Received {new Date(a.sentAt).toLocaleDateString('en-GB')} · {a.sessionsPerWeek} sessions/week{a.budgetEtb ? ` · ${a.budgetEtb.toLocaleString()} ETB/month` : ''}</p></div><Badge variant={a.status === 'PAID' ? 'success' : 'warning'}>{a.status.toLowerCase()}</Badge></div>
+            {a.locationDetail || a.weakSubjects ? <div className="rounded-lg bg-muted/40 p-3 text-sm">{a.locationDetail ? <p>Location: {a.locationDetail}</p> : null}{a.weakSubjects ? <p>Subjects: {a.weakSubjects}</p> : null}</div> : null}
+            <ParentTutorShareManager assignmentId={a.assignmentId} tutors={matchingTutors} initialShares={requestShares}/>
+          </CardContent></Card></li>;
+        })}
+      </ul>
+    </main>
+  );
+}
