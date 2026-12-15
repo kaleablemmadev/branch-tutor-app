@@ -20,3 +20,6 @@ The tutor home dashboard previously made three sequential PostgreSQL round trips
 
 ## Applied optimization: administrator dashboard
 The admin dashboard had 17 sequential database queries on initial render. Its independent reads now run in four bounded batches (up to four concurrent queries), and the separate system-health query was removed because the same counts were already returned by the main metrics query. This reduces sequential database wait stages while keeping concurrency below the five-connection per-process pool maximum. Production latency impact still needs measurement.
+
+## Applied optimization: parent and tutor application pages
+The parent dashboard now loads request counts and the filtered request list in parallel after resolving the parent identity. The tutor applications page similarly loads status counts and application rows in parallel after session resolution. Each page removes one sequential database round trip without changing filters, row limits or returned data. Production latency impact still needs measurement.

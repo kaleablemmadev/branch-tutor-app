@@ -9,3 +9,4 @@
 - Reduced tutor home dashboard summary loading from three sequential PostgreSQL round trips to one query; no schema change.
 - Made tutor offer-notification answers and their database effects transactional; preserved retryable notifications after transient failures and clarified unavailable-application feedback.
 - Batched independent admin dashboard reads into four bounded query groups and removed a redundant health query; no schema change.
+- Parallelized independent parent dashboard reads and tutor application status/list reads to remove one sequential database round trip from each page.
