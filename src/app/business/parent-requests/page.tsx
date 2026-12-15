@@ -14,9 +14,9 @@ import ParentTutorShareManager from './ParentTutorShareManager';
 type AssignmentRow = {
   assignmentId: string; requestId: string; gradeLevel: string; subCity: string;
   locationDetail: string | null; weakSubjects: string | null; sessionsPerWeek: number;
-  budgetEtb: number | null; status: string; sentAt: Date; replacementOfRequestId: string | null;
+  budgetEtb: number | null; preferredTutorGender: string | null; status: string; sentAt: Date; replacementOfRequestId: string | null;
 };
-type TutorRow = { id: string; name: string; subCity: string | null; grades: string[]; subjects: string[]; gender: string | null };
+type TutorRow = { id: string; name: string; subCity: string | null; grades: string[]; subjects: string[]; gender: string | null; matchSummary: string; matchScore: number };
 type ShareRow = { id: string; assignmentId: string; tutorName: string; responseStatus: string; expiresAt: Date; revokedAt: Date | null };
 type FeedbackRow = { assignmentId: string; rating: number; category: string; comment: string | null; createdAt: Date };
 
@@ -42,7 +42,7 @@ async function BusinessParentRequestsContent({ searchParams }: { searchParams: P
 
   const { rows: assignments } = await pool.query<AssignmentRow>(
     `SELECT a.id AS "assignmentId", r.id AS "requestId", r."gradeLevel", r."subCity",
-            r."locationDetail", r."weakSubjects", r."sessionsPerWeek", r."budgetEtb", r."replacementOfRequestId",
+            r."locationDetail", r."weakSubjects", r."sessionsPerWeek", r."budgetEtb", r."preferredTutorGender", r."replacementOfRequestId",
             a.status, a."sentAt"
      FROM "Assignment" a
      JOIN "ParentRequest" r ON r.id = a."requestId"
@@ -64,6 +64,32 @@ async function BusinessParentRequestsContent({ searchParams }: { searchParams: P
     [subCities],
   ) : { rows: [] as TutorRow[] };
 
+  const rankedTutorsByAssignment = new Map(assignments.map((assignment) => {
+    const requestedSubjects = (assignment.weakSubjects ?? '')
+      .split(/[,;\n]/)
+      .map((subject) => subject.trim().toLocaleLowerCase())
+      .filter(Boolean);
+    const ranked = tutors
+      .filter((tutor) => tutor.subCity === assignment.subCity && tutor.grades.includes(assignment.gradeLevel))
+      .map((tutor) => {
+        const tutorSubjects = tutor.subjects.map((subject) => subject.toLocaleLowerCase());
+        const matchedSubjects = requestedSubjects.filter((subject) =>
+          tutorSubjects.some((tutorSubject) => tutorSubject === subject || tutorSubject.includes(subject) || subject.includes(tutorSubject)),
+        );
+        const genderMatches = !assignment.preferredTutorGender || assignment.preferredTutorGender === 'ANY' ||
+          tutor.gender === assignment.preferredTutorGender;
+        const score = matchedSubjects.length * 2 + (genderMatches ? 1 : 0);
+        const details = [
+          requestedSubjects.length ? `${matchedSubjects.length}/${requestedSubjects.length} subject matches` : 'subjects not specified',
+          assignment.preferredTutorGender && assignment.preferredTutorGender !== 'ANY'
+            ? (genderMatches ? 'gender matches' : 'gender differs')
+            : 'any gender',
+        ];
+        return { ...tutor, matchScore: score, matchSummary: details.join(' · ') };
+      })
+      .sort((left, right) => right.matchScore - left.matchScore || left.name.localeCompare(right.name));
+    return [assignment.assignmentId, ranked] as const;
+  }));
   const assignmentIds = assignments.map((a) => a.assignmentId);
   const { rows: feedback } = assignmentIds.length ? await pool.query<FeedbackRow>(
     `SELECT "assignmentId", rating, category, comment, "createdAt"
@@ -105,7 +131,7 @@ async function BusinessParentRequestsContent({ searchParams }: { searchParams: P
       {!assignments.length ? <Card><CardContent className="p-8 text-center"><Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground"/><p className="font-medium">No parent requests match this view</p><p className="mt-1 text-sm text-muted-foreground">Try another status or search term, or check back when your agency accepts a request.</p></CardContent></Card> : null}
       <ul className="space-y-4">
         {assignments.map((a) => {
-          const matchingTutors = tutors.filter((t) => t.subCity === a.subCity && t.grades.includes(a.gradeLevel));
+          const matchingTutors = rankedTutorsByAssignment.get(a.assignmentId) ?? [];
           const requestShares = shares.filter((s) => s.assignmentId === a.assignmentId).map((s) => ({ ...s, expiresAt: new Date(s.expiresAt).toISOString(), revokedAt: s.revokedAt ? new Date(s.revokedAt).toISOString() : null }));
           return <li key={a.assignmentId}><Card><CardContent className="space-y-4 p-5">
             <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold">{a.gradeLevel} · {a.subCity}</p><p className="text-xs text-muted-foreground">Received {new Date(a.sentAt).toLocaleDateString('en-GB')} · {a.sessionsPerWeek} sessions/week{a.budgetEtb ? ` · ${a.budgetEtb.toLocaleString()} ETB/month` : ''}</p>{a.replacementOfRequestId ? <p className="mt-1 text-xs font-medium text-primary">Replacement request</p> : null}</div><Badge variant={a.status === 'PAID' || a.status === 'PLACED' ? 'success' : 'warning'}>{a.status.toLowerCase()}</Badge></div>
