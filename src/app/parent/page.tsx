@@ -22,10 +22,10 @@ async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: s
   if (!parent[0]) redirect('/register/parent');
 
   const { rows: requests } = await pool.query<RequestRow>(
-    `SELECT r.id, r."childName", r."gradeLevel", r."subCity", r.status, r."sessionsPerWeek", r."budgetEtb", r."createdAt",
+    `SELECT r.id, COALESCE(c.name, r."childName") AS "childName", r."gradeLevel", r."subCity", r.status, r."sessionsPerWeek", r."budgetEtb", r."createdAt",
             (SELECT o.name FROM "Assignment" a JOIN "Organization" o ON o.id = a."organizationId" WHERE a."requestId" = r.id ORDER BY a."sentAt" DESC LIMIT 1) AS "agencyName",
             (SELECT a.status FROM "Assignment" a WHERE a."requestId" = r.id ORDER BY a."sentAt" DESC LIMIT 1) AS "assignmentStatus"
-     FROM "ParentRequest" r WHERE r."parentId" = $1 ORDER BY r."createdAt" DESC LIMIT 50`,
+     FROM "ParentRequest" r LEFT JOIN "ParentChild" c ON c.id = r."childId" AND c."parentId" = r."parentId" WHERE r."parentId" = $1 ORDER BY r."createdAt" DESC LIMIT 50`,
     [parent[0].id],
   );
 
@@ -37,8 +37,8 @@ async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: s
       </header>
       {params.closed === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your request has been closed.</p> : null}
       <Button asChild size="lg" className="w-full"><Link href="/register/parent"><Plus className="h-4 w-4" /> New request</Link></Button>
-      <Link href="/parent/settings" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><UserRound className="h-4 w-4"/> Profile, contact details and help</Link>
-      <p className="text-xs text-muted-foreground">Each request represents one child and grade. Use a nickname to keep siblings' requests easy to distinguish.</p>
+      <div className="flex flex-wrap gap-4"><Link href="/parent/children" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><UserRound className="h-4 w-4"/> Manage children</Link><Link href="/parent/settings" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><UserRound className="h-4 w-4"/> Profile, contact details and help</Link></div>
+      <p className="text-xs text-muted-foreground">Each request belongs to a child profile. You can create separate profiles for siblings and keep their requests together.</p>
       {requests.length === 0 ? <p className="text-sm text-muted-foreground">No requests yet.</p> : null}
       <ul className="space-y-3">
         {requests.map((r) => (
