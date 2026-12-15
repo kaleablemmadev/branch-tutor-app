@@ -40,11 +40,11 @@ function parseDescription(input: string, grades: readonly string[], subCities: r
     const wordSession = text.match(/\b(two|three|four|five)\s+(?:sessions?|times?)\s+(?:per|a|each|\/)\s+week\b/i);
     const values: Record<string, number> = { two: 2, three: 3, four: 4, five: 5 };
     if (wordSession) sessions = values[wordSession[1].toLowerCase()];
+    else if (/\btwice\s+(?:a|per)\s+week\b/i.test(text)) sessions = 2;
+    else if (/\bthree times\s+(?:a|per)\s+week\b/i.test(text)) sessions = 3;
+    else if (/\bfour times\s+(?:a|per)\s+week\b/i.test(text)) sessions = 4;
+    else if (/\bfive times\s+(?:a|per)\s+week\b/i.test(text)) sessions = 5;
   }
-  else if (/\btwice\s+(?:a|per)\s+week\b/i.test(text)) sessions = 2;
-  else if (/\bthree times\s+(?:a|per)\s+week\b/i.test(text)) sessions = 3;
-  else if (/\bfour times\s+(?:a|per)\s+week\b/i.test(text)) sessions = 4;
-  else if (/\bfive times\s+(?:a|per)\s+week\b/i.test(text)) sessions = 5;
 
   const money = text.match(/(?:budget(?:\s+of)?|around|about|maximum|max)?\s*(\d{1,2}(?:,\d{3})+|\d{3,5})\s*(?:ETB|birr|ብር)\b/i);
   const budgetValue = money ? Number(money[1].replace(/,/g, '')) : NaN;
