@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Branch Tutor',
     short_name: 'Branch Tutor',
     description: 'Connect tutors, families and tutoring businesses.',
-    start_url: '/tutor',
+    start_url: '/',
     scope: '/',
     display: 'standalone',
     display_override: ['standalone', 'minimal-ui'],
