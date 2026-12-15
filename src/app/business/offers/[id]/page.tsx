@@ -60,7 +60,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
           <form action={setOfferStatus}>
             <input type="hidden" name="offerId" value={id} />
             <input type="hidden" name="status" value={rows[0].status === 'OPEN' ? 'CLOSED' : 'OPEN'} />
-            <Button type="submit" variant={rows[0].status === 'OPEN' ? 'destructive' : 'default'}>{rows[0].status === 'OPEN' ? 'Close offer' : 'Reopen offer'}</Button>
+            <Button type="submit" variant="outline">{rows[0].status === 'OPEN' ? 'Close offer' : 'Reopen offer'}</Button>
           </form>
         </div>
       </div>
