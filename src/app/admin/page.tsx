@@ -231,18 +231,6 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
   const maxDaily = Math.max(1, ...daily.map((d) => d.applications));
 
   // Stale-offer and quiet-tutor lists are review-only; no cleanup runs automatically.
-  const { rows: staleOffers } = await pool.query<{ title: string; subCity: string; postedAt: Date }>(
-    `SELECT title, "subCity", "postedAt" FROM "TutoringOffer"
-     WHERE status = 'OPEN' AND "postedAt" < now() - interval '30 days'
-     ORDER BY "postedAt" ASC LIMIT 10`,
-  );
-  const { rows: [cleanup] } = await pool.query<{ staleOffers: number; quietTutors: number }>(`
-    SELECT
-      (SELECT count(*)::int FROM "TutoringOffer" WHERE status = 'OPEN' AND "postedAt" < now() - interval '30 days') AS "staleOffers",
-      (SELECT count(*)::int FROM "TelegramSubscriber" s
-         WHERE s."createdAt" < now() - interval '90 days'
-           AND NOT EXISTS (SELECT 1 FROM "OfferApplication" a WHERE a."subscriberId" = s.id AND a."appliedAt" > now() - interval '90 days')) AS "quietTutors"
-  `);
 
   const tiles: [string, number][] = [
     ['Tutors', m.tutors], ['Active tutors', m.tutorsActive], ['Tutors with phone', m.tutorsWithPhone],
