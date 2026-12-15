@@ -7,6 +7,7 @@ import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { getBusinessAccess } from '@/lib/business-access';
 import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import ParentTutorShareManager from './ParentTutorShareManager';
 
@@ -19,10 +20,12 @@ type TutorRow = { id: string; name: string; subCity: string | null; grades: stri
 type ShareRow = { id: string; assignmentId: string; tutorName: string; responseStatus: string; expiresAt: Date; revokedAt: Date | null };
 type FeedbackRow = { assignmentId: string; rating: number; category: string; comment: string | null; createdAt: Date };
 
-async function BusinessParentRequestsContent() {
+async function BusinessParentRequestsContent({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   await connection();
   const session = await getSession();
   if (!session) redirect('/signin?next=/business/parent-requests');
+  const params = await searchParams;
+  const searchTerm = String(params.q ?? '').trim().slice(0, 80);
   const access = await getBusinessAccess(session.telegramId);
   if (!access || !access.permissions.includes('applicants:view')) redirect('/business');
 
@@ -33,8 +36,11 @@ async function BusinessParentRequestsContent() {
      FROM "Assignment" a
      JOIN "ParentRequest" r ON r.id = a."requestId"
      WHERE a."organizationId" = $1 AND a.status IN ('ACCEPTED','PAID','PLACED')
+       AND ($2 = '' OR r."gradeLevel" ILIKE '%' || $2 || '%' OR r."subCity" ILIKE '%' || $2 || '%'
+            OR COALESCE(r."locationDetail", '') ILIKE '%' || $2 || '%'
+            OR COALESCE(r."weakSubjects", '') ILIKE '%' || $2 || '%')
      ORDER BY a."sentAt" DESC LIMIT 50`,
-    [access.organizationId],
+    [access.organizationId, searchTerm],
   );
 
   const subCities = [...new Set(assignments.map((a) => a.subCity))];
@@ -67,6 +73,11 @@ async function BusinessParentRequestsContent() {
     <main className="wide space-y-6">
       <Link href="/business" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4"/> Workspace</Link>
       <header className="space-y-2"><p className="text-sm font-medium text-primary">Business workspace</p><h1 className="text-3xl font-semibold tracking-tight">Parent requests</h1><p className="text-sm text-muted-foreground">Introduce suitable tutors to parents using separate, private links.</p></header>
+      <form method="get" className="flex flex-col gap-2 rounded-xl border p-3 sm:flex-row">
+        <input type="search" name="q" defaultValue={searchTerm} maxLength={80} placeholder="Search grade, area, location, or subject…" aria-label="Search parent requests" className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm"/>
+        <Button type="submit" variant="outline">Search requests</Button>
+        {searchTerm ? <Button asChild type="button" variant="ghost"><Link href="/business/parent-requests">Clear</Link></Button> : null}
+      </form>
       {!assignments.length ? <Card><CardContent className="p-8 text-center"><Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground"/><p className="font-medium">No accepted parent requests yet</p><p className="mt-1 text-sm text-muted-foreground">When your agency accepts a parent request in the bot, it will appear here.</p></CardContent></Card> : null}
       <ul className="space-y-4">
         {assignments.map((a) => {
@@ -84,6 +95,6 @@ async function BusinessParentRequestsContent() {
   );
 }
 
-export default function BusinessParentRequestsPage() {
-  return <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}><BusinessParentRequestsContent /></Suspense>;
+export default function BusinessParentRequestsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  return <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}><BusinessParentRequestsContent searchParams={searchParams} /></Suspense>;
 }
