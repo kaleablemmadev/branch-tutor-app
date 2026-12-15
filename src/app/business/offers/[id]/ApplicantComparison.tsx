@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import type { Applicant } from '@/lib/applicants';
 
 type Candidate = Pick<Applicant,
-  'tutorId' | 'name' | 'subCity' | 'seferName' | 'grades' | 'gender' |
+  'tutorId' | 'name' | 'subCity' | 'seferName' | 'grades' | 'subjects' | 'availability' | 'gender' |
   'pipelineStage' | 'appliedAt' | 'documents' | 'tutorConfirmedAt' | 'ownerConfirmedAt'
 >;
 
@@ -28,6 +28,8 @@ export default function ApplicantComparison({ applicants }: { applicants: Candid
     { label: 'Sub-city', value: (a) => a.subCity ?? 'Not provided' },
     { label: 'Sefer', value: (a) => a.seferName ?? 'Not provided' },
     { label: 'Grades', value: (a) => a.grades.length ? a.grades.join(', ') : 'Not provided' },
+    { label: 'Subjects', value: (a) => a.subjects.length ? a.subjects.join(', ') : 'Not provided' },
+    { label: 'Weekly availability', value: (a) => a.availability.length ? a.availability.map((slot) => `${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][slot.dayOfWeek] ?? 'Day'} ${slot.startTime}–${slot.endTime}`).join(' · ') : 'Not provided' },
     { label: 'Gender', value: (a) => a.gender ?? 'Not provided' },
     { label: 'Documents', value: (a) => a.documents.length ? a.documents.map((doc) => doc.kind.replaceAll('_', ' ')).join(', ') : 'None uploaded' },
     { label: 'Applied', value: (a) => new Date(a.appliedAt).toLocaleDateString('en-GB') },
