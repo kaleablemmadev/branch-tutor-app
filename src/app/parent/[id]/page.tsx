@@ -64,6 +64,12 @@ async function ParentRequestDetailContent({ params, searchParams }: { params: Pr
      WHERE a."requestId" = $1 ORDER BY a."sentAt" DESC`,
     [id],
   );
+  const agencyCounts = {
+    sent: agencies.filter((agency) => agency.status === 'SENT').length,
+    accepted: agencies.filter((agency) => agency.status === 'ACCEPTED').length,
+    paid: agencies.filter((agency) => agency.status === 'PAID').length,
+    placed: agencies.filter((agency) => agency.status === 'PLACED').length,
+  };
   const assignmentLabel = (a: typeof agencies[number]) => a.status === 'PLACED' ? 'Tutor placement recorded' : a.status === 'PAID' ? 'Payment confirmed; agency is arranging a tutor' : a.status === 'ACCEPTED' ? 'Agency accepted your request' : a.status === 'SENT' ? 'Request sent; awaiting agency response' : a.status.toLowerCase();
   const { rows: feedbackRows } = await pool.query<{ assignmentId: string; rating: number; category: string; comment: string | null }>(
     `SELECT "assignmentId", rating, category, comment FROM "ParentFeedback"
@@ -86,7 +92,10 @@ async function ParentRequestDetailContent({ params, searchParams }: { params: Pr
       {query.error === 'close' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">This request cannot be closed in its current state.</p> : null}
       {query.error === 'invalid' ? <p role="alert" className="rounded-xl border border-rose-200 p-3 text-sm">Please check the information you entered.</p> : null}
       <Card><CardContent className="space-y-4 p-5">
-        <div><h2 className="font-semibold">Agency responses</h2><p className="text-sm text-muted-foreground">See which agencies have received or accepted this request.</p></div>
+        <div><h2 className="font-semibold">Agency responses</h2><p className="text-sm text-muted-foreground">Track how many agencies have received, accepted, been paid, or completed placement for this request.</p></div>
+        <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {([{ label: 'Sent', count: agencyCounts.sent }, { label: 'Accepted', count: agencyCounts.accepted }, { label: 'Paid', count: agencyCounts.paid }, { label: 'Placed', count: agencyCounts.placed }] as const).map((item) => <div key={item.label} className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">{item.label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{item.count}</p></div>)}
+        </section>
         {agencies.length ? <ul className="divide-y">{agencies.map((a) => <li key={a.id} className="space-y-1 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{a.name}</p><Badge variant={a.status === 'PLACED' ? 'success' : a.status === 'SENT' ? 'warning' : 'secondary'}>{a.status.toLowerCase()}</Badge></div><p className="text-sm text-muted-foreground">{assignmentLabel(a)}</p><p className="text-xs text-muted-foreground">{a.reviewCount >= 3 && a.averageRating !== null ? `Parent rating: ${a.averageRating.toFixed(1)}/5 from ${a.reviewCount} reviews` : 'Building parent review history'} · {a.completedPlacements} confirmed placements</p><p className="text-xs text-muted-foreground">Received {new Date(a.sentAt).toLocaleDateString('en-GB')}{a.acceptedAt ? ` · Accepted ${new Date(a.acceptedAt).toLocaleDateString('en-GB')}` : ''}{a.paidAt ? ` · Payment ${new Date(a.paidAt).toLocaleDateString('en-GB')}` : ''}{a.placedAt ? ` · Placed ${new Date(a.placedAt).toLocaleDateString('en-GB')}` : ''}</p></li>)}</ul> : <p className="py-3 text-sm text-muted-foreground">No agency has responded to this request yet.</p>}
       </CardContent></Card>
       <ParentProgressTimeline requestId={id} />
