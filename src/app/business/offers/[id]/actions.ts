@@ -145,18 +145,33 @@ export async function updateApplicantStage(formData: FormData) {
   if (!(await canManageOffer(offerId, Number(session.telegramId), 'applicants:manage'))) redirect('/business');
 
   const status = stage === 'ACCEPTED' ? 'ACCEPTED' : stage === 'REJECTED' ? 'REJECTED' : 'PENDING';
-  const { rowCount } = await pool.query(
+  const { rows: updated } = await pool.query<{ tutorName: string; offerTitle: string; ownerName: string }>(
     `UPDATE "OfferApplication" a
      SET "pipelineStage" = $3,
          status = $4,
          "decidedAt" = CASE WHEN $4 IN ('ACCEPTED','REJECTED') THEN now() ELSE NULL END
-     FROM "TelegramSubscriber" s
+     FROM "TelegramSubscriber" s, "TutoringOffer" t, "Organization" o
      WHERE s.id = a."subscriberId" AND s."telegramId" = $2 AND a."offerId" = $1
-       AND (a.status = 'PENDING' OR $4 = a.status)`,
+       AND t.id = a."offerId" AND o.id = t."organizationId"
+       AND (a.status = 'PENDING' OR $4 = a.status)
+     RETURNING s."firstName" AS "tutorName", t.title AS "offerTitle", o.name AS "ownerName"`,
     [offerId, Number(tutorId), stage, status],
   );
-  if (!rowCount) redirect(`/business/offers/${offerId}?error=applicant_stage`);
+  if (!updated.length) redirect(`/business/offers/${offerId}?error=applicant_stage`);
   await recordOfferAuditEvent(Number(session.telegramId), offerId, 'APPLICANT_STAGE_UPDATED', { tutorTelegramId: Number(tutorId), stage });
+  if (status === 'ACCEPTED' || status === 'REJECTED') {
+    await sendTelegramMessage(
+      Number(tutorId),
+      status === 'ACCEPTED'
+        ? `Good news, ${updated[0].ownerName} accepted your application for "${updated[0].offerTitle}". Open Branch Tutor → My applications to review the placement and confirm your side.`
+        : `${updated[0].ownerName} has marked your application for "${updated[0].offerTitle}" as not selected. You can continue exploring other tutoring opportunities in Branch Tutor.`,
+    ).catch((error) => console.error('Could not notify tutor about application decision:', error));
+  } else if (stage === 'SHORTLISTED') {
+    await sendTelegramMessage(
+      Number(tutorId),
+      `${updated[0].ownerName} shortlisted your application for "${updated[0].offerTitle}". Open Branch Tutor → My applications for updates.`,
+    ).catch((error) => console.error('Could not notify tutor about application shortlist:', error));
+  }
   revalidatePath(`/business/offers/${offerId}`);
   revalidatePath('/business');
 }
