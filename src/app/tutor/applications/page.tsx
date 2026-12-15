@@ -7,7 +7,7 @@ import { getSession } from '@/lib/session';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { confirmPlacementTutor } from '../actions-features';
+import { confirmPlacementTutor, remindBusinessPlacement } from '../actions-features';
 import { withdrawApplication } from './actions';
 import { getStrings } from '@/lib/i18n';
 
@@ -20,10 +20,14 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor/applications');
   const { rows } = await pool.query<{
-    offerId: string; title: string; subCity: string; status: string; appliedAt: Date; decidedAt: Date | null; ownerNote: string | null; tutorConfirmedAt: Date | null; ownerConfirmedAt: Date | null;
+    offerId: string; title: string; subCity: string; status: string; appliedAt: Date; decidedAt: Date | null; ownerNote: string | null; tutorConfirmedAt: Date | null; ownerConfirmedAt: Date | null; lastReminderAt: Date | null;
   }>(
     `SELECT t.id AS "offerId", t.title, t."subCity", a.status, a."appliedAt", a."decidedAt", a."ownerNote",
-            p."tutorConfirmedAt", p."ownerConfirmedAt"
+            p."tutorConfirmedAt", p."ownerConfirmedAt",
+            (SELECT max(e."createdAt") FROM "AuditEvent" e
+             WHERE e.action = 'PLACEMENT_REMINDER_SENT_BY_TUTOR'
+               AND e.metadata->>'offerId' = t.id
+               AND e.metadata->>'tutorTelegramId' = s."telegramId"::text) AS "lastReminderAt"
      FROM "OfferApplication" a
      JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
      JOIN "TutoringOffer" t ON t.id = a."offerId"
