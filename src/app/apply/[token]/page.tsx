@@ -56,6 +56,7 @@ async function ExternalApplicationContent({ params, searchParams }: {
       <form action={submitExternalTutorApplication} className="space-y-5">
         <input type="hidden" name="token" value={token} />
         {error === 'invalid' ? <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">Please check your details, select at least one grade and subject, and provide consent.</p> : null}
+        {error === 'duplicate' ? <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">An application with this phone number already exists for this offer.</p> : null}
         <Card>
           <CardHeader><CardTitle>Your details</CardTitle></CardHeader>
           <CardContent className="space-y-4">
