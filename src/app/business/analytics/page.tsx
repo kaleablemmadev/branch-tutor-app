@@ -53,6 +53,76 @@ async function BusinessAnalyticsContent() {
     [access.organizationId],
   );
 
+  const { rows: [operational] } = await pool.query<{
+    mutualPlacements: number; waitingForTutor: number; waitingForBusiness: number;
+    offersWithoutApplicants: number; staleApplications: number;
+  }>(
+    `SELECT
+       (SELECT count(*)::int FROM "PlacementOutcome" p
+        JOIN "TutoringOffer" t ON t.id = p."offerId"
+        WHERE t."organizationId" = $1 AND p."ownerConfirmedAt" IS NOT NULL AND p."tutorConfirmedAt" IS NOT NULL) AS "mutualPlacements",
+       (SELECT count(*)::int FROM "PlacementOutcome" p
+        JOIN "TutoringOffer" t ON t.id = p."offerId"
+        WHERE t."organizationId" = $1 AND p."ownerConfirmedAt" IS NOT NULL AND p."tutorConfirmedAt" IS NULL) AS "waitingForTutor",
+       (SELECT count(*)::int FROM "PlacementOutcome" p
+        JOIN "TutoringOffer" t ON t.id = p."offerId"
+        WHERE t."organizationId" = $1 AND p."tutorConfirmedAt" IS NOT NULL AND p."ownerConfirmedAt" IS NULL) AS "waitingForBusiness",
+       (SELECT count(*)::int FROM "TutoringOffer" t
+        WHERE t."organizationId" = $1 AND t.status = 'OPEN'
+          AND NOT EXISTS (SELECT 1 FROM "OfferApplication" a WHERE a."offerId" = t.id)
+          AND NOT EXISTS (SELECT 1 FROM "ExternalTutorApplication" a WHERE a."offerId" = t.id)) AS "offersWithoutApplicants",
+       ((SELECT count(*)::int FROM "OfferApplication" a
+         JOIN "TutoringOffer" t ON t.id = a."offerId"
+         WHERE t."organizationId" = $1 AND a.status = 'PENDING' AND a."appliedAt" < now() - interval '3 days') +
+        (SELECT count(*)::int FROM "ExternalTutorApplication" a
+         JOIN "TutoringOffer" t ON t.id = a."offerId"
+         WHERE t."organizationId" = $1 AND a."pipelineStage" IN ('NEW','REVIEWING','SHORTLISTED')
+           AND a."createdAt" < now() - interval '3 days')) AS "staleApplications"`,
+    [access.organizationId],
+  );
+
+  const { rows: followUpOffers } = await pool.query<{ id: string; title: string; waiting: number }>(
+    `SELECT t.id, t.title, count(*)::int AS waiting
+     FROM (
+       SELECT a."offerId" FROM "OfferApplication" a
+       WHERE a.status = 'PENDING' AND a."appliedAt" < now() - interval '3 days'
+       UNION ALL
+       SELECT a."offerId" FROM "ExternalTutorApplication" a
+       WHERE a."pipelineStage" IN ('NEW','REVIEWING','SHORTLISTED')
+         AND a."createdAt" < now() - interval '3 days'
+     ) pending
+     JOIN "TutoringOffer" t ON t.id = pending."offerId"
+     WHERE t."organizationId" = $1 AND t.status = 'OPEN'
+     GROUP BY t.id, t.title
+     ORDER BY waiting DESC, t.title
+     LIMIT 5`,
+    [access.organizationId],
+  );
+
+  const { rows: noApplicantOffers } = await pool.query<{ id: string; title: string; postedAt: Date }>(
+    `SELECT t.id, t.title, t."postedAt"
+     FROM "TutoringOffer" t
+     WHERE t."organizationId" = $1 AND t.status = 'OPEN'
+       AND NOT EXISTS (SELECT 1 FROM "OfferApplication" a WHERE a."offerId" = t.id)
+       AND NOT EXISTS (SELECT 1 FROM "ExternalTutorApplication" a WHERE a."offerId" = t.id)
+     ORDER BY t."postedAt" ASC LIMIT 5`,
+    [access.organizationId],
+  );
+
+  const { rows: weeklyApplications } = await pool.query<{ week: string; applications: number }>(
+    `SELECT to_char(w.week_start, 'DD Mon') AS week,
+       ((SELECT count(*)::int FROM "OfferApplication" a
+         JOIN "TutoringOffer" t ON t.id = a."offerId"
+         WHERE t."organizationId" = $1 AND a."appliedAt" >= w.week_start AND a."appliedAt" < w.week_start + interval '7 days') +
+        (SELECT count(*)::int FROM "ExternalTutorApplication" a
+         JOIN "TutoringOffer" t ON t.id = a."offerId"
+         WHERE t."organizationId" = $1 AND a."createdAt" >= w.week_start AND a."createdAt" < w.week_start + interval '7 days')) AS applications
+     FROM generate_series(date_trunc('week', now()) - interval '3 weeks',
+                          date_trunc('week', now()), interval '1 week') AS w(week_start)
+     ORDER BY w.week_start`,
+    [access.organizationId],
+  );
+
   const totalApplications = m.applications + m.externalApplications;
   const conversion = totalApplications ? Math.round((m.accepted / totalApplications) * 100) : 0;
   const tiles = [
@@ -76,6 +146,24 @@ async function BusinessAnalyticsContent() {
       <section className="grid gap-3 sm:grid-cols-2">
         <Card><CardContent className="p-5"><p className="text-sm text-muted-foreground">Applicant acceptance rate</p><p className="mt-1 text-3xl font-semibold tabular-nums">{conversion}%</p><p className="mt-1 text-xs text-muted-foreground">{m.accepted} accepted out of {totalApplications} applications.</p></CardContent></Card>
         <Card><CardContent className="p-5"><p className="text-sm text-muted-foreground">Pipeline in progress</p><p className="mt-1 text-3xl font-semibold tabular-nums">{m.reviewing + m.shortlisted}</p><p className="mt-1 text-xs text-muted-foreground">{m.reviewing} reviewing · {m.shortlisted} shortlisted · {m.rejected} rejected.</p></CardContent></Card>
+      </section>
+      <section className="grid gap-3 sm:grid-cols-3">
+        <Card><CardContent className="p-5"><p className="text-xs text-muted-foreground">Mutually confirmed placements</p><p className="mt-1 text-3xl font-semibold tabular-nums">{operational.mutualPlacements}</p><p className="mt-1 text-xs text-muted-foreground">Both tutor and business confirmed.</p></CardContent></Card>
+        <Card><CardContent className="p-5"><p className="text-xs text-muted-foreground">Awaiting confirmation</p><p className="mt-1 text-3xl font-semibold tabular-nums">{operational.waitingForTutor + operational.waitingForBusiness}</p><p className="mt-1 text-xs text-muted-foreground">{operational.waitingForTutor} waiting for tutors · {operational.waitingForBusiness} waiting for businesses.</p></CardContent></Card>
+        <Card><CardContent className="p-5"><p className="text-xs text-muted-foreground">Applicants needing follow-up</p><p className="mt-1 text-3xl font-semibold tabular-nums">{operational.staleApplications}</p><p className="mt-1 text-xs text-muted-foreground">Pending for more than 3 days.</p></CardContent></Card>
+      </section>
+      <Card><CardContent className="space-y-4 p-5">
+        <div><h2 className="font-semibold">Applicant activity · last 4 weeks</h2><p className="text-sm text-muted-foreground">Registered and external tutor applications combined.</p></div>
+        <div className="grid grid-cols-4 items-end gap-3">
+          {weeklyApplications.map((week) => {
+            const max = Math.max(1, ...weeklyApplications.map((item) => item.applications));
+            return <div key={week.week} className="flex min-w-0 flex-col items-center gap-2"><span className="text-xs font-medium tabular-nums">{week.applications}</span><div className="flex h-24 w-full items-end rounded-lg bg-muted/60"><div className="w-full rounded-lg bg-primary" style={{height:`${Math.max(4, week.applications / max * 100)}%`}}/></div><span className="text-[11px] text-muted-foreground">{week.week}</span></div>;
+          })}
+        </div>
+      </CardContent></Card>
+      <section className="grid gap-4 lg:grid-cols-2">
+        <Card><CardContent className="space-y-3 p-5"><div><h2 className="font-semibold">Applications waiting for review</h2><p className="text-sm text-muted-foreground">Open offers with applicants waiting more than 3 days.</p></div>{followUpOffers.length ? <ul className="divide-y">{followUpOffers.map((offer) => <li key={offer.id} className="flex items-center justify-between gap-3 py-3"><Link href={`/business/offers/${offer.id}`} className="min-w-0 truncate text-sm font-medium hover:underline">{offer.title}</Link><span className="shrink-0 text-xs font-semibold tabular-nums">{offer.waiting} waiting</span></li>)}</ul> : <p className="py-4 text-sm text-muted-foreground">No overdue applications. Great work.</p>}</CardContent></Card>
+        <Card><CardContent className="space-y-3 p-5"><div><h2 className="font-semibold">Open offers without applicants</h2><p className="text-sm text-muted-foreground">{operational.offersWithoutApplicants} open offers have not received an application yet.</p></div>{noApplicantOffers.length ? <ul className="divide-y">{noApplicantOffers.map((offer) => <li key={offer.id} className="flex items-center justify-between gap-3 py-3"><Link href={`/business/offers/${offer.id}`} className="min-w-0 truncate text-sm font-medium hover:underline">{offer.title}</Link><span className="shrink-0 text-xs text-muted-foreground">{new Date(offer.postedAt).toLocaleDateString('en-GB')}</span></li>)}</ul> : <p className="py-4 text-sm text-muted-foreground">Every open offer has received at least one application.</p>}</CardContent></Card>
       </section>
       <Card><CardContent className="space-y-4 p-5">
         <div><h2 className="font-semibold">Offer performance</h2><p className="text-sm text-muted-foreground">Top 10 offers by applicant count. Includes in-app and external applications.</p></div>
