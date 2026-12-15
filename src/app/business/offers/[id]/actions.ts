@@ -154,6 +154,7 @@ export async function updateApplicantStage(formData: FormData) {
      WHERE s.id = a."subscriberId" AND s."telegramId" = $2 AND a."offerId" = $1
        AND t.id = a."offerId" AND o.id = t."organizationId"
        AND (a.status = 'PENDING' OR $4 = a.status)
+       AND a."pipelineStage" IS DISTINCT FROM $3
      RETURNING s."firstName" AS "tutorName", t.title AS "offerTitle", o.name AS "ownerName"`,
     [offerId, Number(tutorId), stage, status],
   );
@@ -283,12 +284,14 @@ export async function updateExternalApplicantStage(formData: FormData) {
   if (!offerId || !applicantId ||
       !['NEW','REVIEWING','SHORTLISTED','ACCEPTED','REJECTED'].includes(stage)) redirect('/business');
   if (!(await canManageOffer(offerId, Number(session.telegramId), 'applicants:manage'))) redirect('/business');
-  await pool.query(
+  const { rowCount } = await pool.query(
     `UPDATE "ExternalTutorApplication" SET "pipelineStage" = $3
-     WHERE id = $1 AND "offerId" = $2`,
+     WHERE id = $1 AND "offerId" = $2 AND "pipelineStage" IS DISTINCT FROM $3`,
     [applicantId, offerId, stage],
   );
-  await recordOfferAuditEvent(Number(session.telegramId), offerId, 'EXTERNAL_APPLICANT_STAGE_UPDATED', { externalApplicantId: applicantId, stage });
+  if (rowCount) {
+    await recordOfferAuditEvent(Number(session.telegramId), offerId, 'EXTERNAL_APPLICANT_STAGE_UPDATED', { externalApplicantId: applicantId, stage });
+  }
   revalidatePath(`/business/offers/${offerId}`);
 }
 
