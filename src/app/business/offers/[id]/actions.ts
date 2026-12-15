@@ -51,14 +51,39 @@ export async function confirmPlacementOwner(formData: FormData) {
   const offerId = String(formData.get('offerId') ?? '');
   const tutorId = String(formData.get('tutorId') ?? '');
   if (!(await canManageOffer(offerId, Number(session.telegramId), 'applicants:manage'))) redirect('/business');
-  await pool.query(
+  if (!offerId || !/^\\d+$/.test(tutorId)) redirect('/business');
+  const { rows: confirmed } = await pool.query<{ subscriberId: string }>(
     `INSERT INTO "PlacementOutcome" ("subscriberId", "offerId", "ownerConfirmedAt")
-     SELECT s.id, $1, now() FROM "TelegramSubscriber" s WHERE s."telegramId" = $2
-     ON CONFLICT ("subscriberId", "offerId") DO UPDATE SET "ownerConfirmedAt" = now()`,
+     SELECT s.id, $1, now() FROM "TelegramSubscriber" s
+     JOIN "OfferApplication" a ON a."subscriberId" = s.id AND a."offerId" = $1 AND a.status = 'ACCEPTED'
+     WHERE s."telegramId" = $2
+     ON CONFLICT ("subscriberId", "offerId") DO UPDATE
+       SET "ownerConfirmedAt" = now()
+       WHERE "PlacementOutcome"."ownerConfirmedAt" IS NULL
+     RETURNING "subscriberId"`,
     [offerId, Number(tutorId)],
   );
-  await recordOfferAuditEvent(Number(session.telegramId), offerId, 'PLACEMENT_CONFIRMED_BY_AGENCY', { tutorTelegramId: Number(tutorId) });
+  if (confirmed.length) {
+    const { rows } = await pool.query<{ tutorName: string; title: string; tutorConfirmed: boolean }>(
+      `SELECT COALESCE(s."firstName", 'Tutor') AS "tutorName", t.title,
+              p."tutorConfirmedAt" IS NOT NULL AS "tutorConfirmed"
+       FROM "TelegramSubscriber" s
+       JOIN "PlacementOutcome" p ON p."subscriberId" = s.id AND p."offerId" = $1
+       JOIN "TutoringOffer" t ON t.id = p."offerId"
+       WHERE s.id = $2`,
+      [offerId, confirmed[0].subscriberId],
+    );
+    if (rows[0]) {
+      await sendTelegramMessage(
+        Number(tutorId),
+        `The agency confirmed your placement for "${rows[0].title}". ${rows[0].tutorConfirmed ? 'Both sides have now confirmed the placement.' : 'Please confirm your side in Branch Tutor to complete the placement.'}`,
+      );
+    }
+    await recordOfferAuditEvent(Number(session.telegramId), offerId, 'PLACEMENT_CONFIRMED_BY_AGENCY', { tutorTelegramId: Number(tutorId) });
+  }
   revalidatePath(`/business/offers/${offerId}`);
+  revalidatePath('/business');
+  revalidatePath('/tutor/applications');
 }
 
 export async function updateApplicantStage(formData: FormData) {

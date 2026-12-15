@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
+import { sendTelegramMessage } from '@/lib/telegram';
 import { referralCode } from '@/lib/features';
 
 export async function reportOffer(formData: FormData) {
@@ -22,14 +23,39 @@ export async function reportOffer(formData: FormData) {
 export async function confirmPlacementTutor(formData: FormData) {
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor/applications');
-  const offerId = String(formData.get('offerId') ?? '');
-  await pool.query(
+  const offerId = String(formData.get('offerId') ?? '').trim();
+  if (!offerId || offerId.length > 100) redirect('/tutor/applications');
+  const { rows: confirmed } = await pool.query<{ subscriberId: string }>(
     `INSERT INTO "PlacementOutcome" ("subscriberId", "offerId", "tutorConfirmedAt")
-     SELECT s.id, $2, now() FROM "TelegramSubscriber" s WHERE s."telegramId" = $1
-     ON CONFLICT ("subscriberId", "offerId") DO UPDATE SET "tutorConfirmedAt" = now()`,
+     SELECT s.id, $2, now() FROM "TelegramSubscriber" s
+     JOIN "OfferApplication" a ON a."subscriberId" = s.id AND a."offerId" = $2 AND a.status = 'ACCEPTED'
+     WHERE s."telegramId" = $1
+     ON CONFLICT ("subscriberId", "offerId") DO UPDATE
+       SET "tutorConfirmedAt" = now()
+       WHERE "PlacementOutcome"."tutorConfirmedAt" IS NULL
+     RETURNING "subscriberId"`,
     [Number(session.telegramId), offerId],
   );
+  if (confirmed.length) {
+    const { rows } = await pool.query<{ ownerTelegramId: string | null; title: string; ownerConfirmed: boolean }>(
+      `SELECT o."telegramUserId"::text AS "ownerTelegramId", t.title,
+              p."ownerConfirmedAt" IS NOT NULL AS "ownerConfirmed"
+       FROM "PlacementOutcome" p
+       JOIN "TutoringOffer" t ON t.id = p."offerId"
+       JOIN "Organization" o ON o.id = t."organizationId"
+       WHERE p."subscriberId" = $1 AND p."offerId" = $2`,
+      [confirmed[0].subscriberId, offerId],
+    );
+    if (rows[0]?.ownerTelegramId) {
+      await sendTelegramMessage(
+        Number(rows[0].ownerTelegramId),
+        `A tutor confirmed the placement for "${rows[0].title}". ${rows[0].ownerConfirmed ? 'Both sides have now confirmed the placement.' : 'Please confirm your side in the Branch Tutor business workspace.'}`,
+      );
+    }
+  }
   revalidatePath('/tutor/applications');
+  revalidatePath('/business');
+  revalidatePath(`/business/offers/${offerId}`);
 }
 
 export async function saveQuietHours(formData: FormData) {
