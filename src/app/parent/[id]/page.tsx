@@ -27,7 +27,7 @@ export default async function ParentRequestDetail({ params, searchParams }: { pa
     id: string; gradeLevel: string; subCity: string; locationDetail: string | null;
     weakSubjects: string | null; sessionsPerWeek: number; budgetEtb: number | null;
     preferredTutorGender: string | null; notes: string | null; status: string;
-    createdAt: Date; assignmentCount: number;
+    createdAt: Date; assignmentCount: number; replacementOfRequestId: string | null;
   }>(
     `SELECT r.id, r."gradeLevel", r."subCity", r."locationDetail", r."weakSubjects",
             r."sessionsPerWeek", r."budgetEtb", r."preferredTutorGender", r.notes,
@@ -57,8 +57,11 @@ export default async function ParentRequestDetail({ params, searchParams }: { pa
   return (
     <main className="space-y-6">
       <Link href="/parent" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> All requests</Link>
-      <header className="space-y-2"><p className="text-sm font-medium text-primary">Parent request</p><div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">{request.gradeLevel} · {request.subCity}</h1><Badge variant={request.status === 'OPEN' ? 'success' : 'secondary'}>{request.status.toLowerCase()}</Badge></div><p className="text-sm text-muted-foreground">Created {new Date(request.createdAt).toLocaleDateString('en-GB')}</p></header>
-      {query.updated === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your request was updated.</p> : null}\n      {query.feedback === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Thank you. Your feedback was saved.</p> : null}\n      {query.error === 'feedback' || query.error === 'feedback_locked' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">Feedback could not be saved. Confirm that the placement is complete and try again.</p> : null}\n      {query.error === 'replacement' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">A replacement request is available only after a tutor placement has been recorded.</p> : null}
+      <header className="space-y-2"><p className="text-sm font-medium text-primary">Parent request</p><div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">{request.gradeLevel} · {request.subCity}</h1><Badge variant={request.status === 'OPEN' ? 'success' : 'secondary'}>{request.status.toLowerCase()}</Badge></div><p className="text-sm text-muted-foreground">Created {new Date(request.createdAt).toLocaleDateString('en-GB')}{request.replacementOfRequestId ? ' · Replacement request' : ''}</p></header>
+      {query.updated === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your request was updated.</p> : null}
+      {query.feedback === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Thank you. Your feedback was saved.</p> : null}
+      {query.error === 'feedback' || query.error === 'feedback_locked' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">Feedback could not be saved. Confirm that the placement is complete and try again.</p> : null}
+      {query.error === 'replacement' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">A replacement request is available only after a tutor placement has been recorded.</p> : null}
       {query.error === 'locked' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">This request can no longer be edited because an agency has started processing it.</p> : null}
       {query.error === 'close' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">This request cannot be closed in its current state.</p> : null}
       {query.error === 'invalid' ? <p role="alert" className="rounded-xl border border-rose-200 p-3 text-sm">Please check the information you entered.</p> : null}
