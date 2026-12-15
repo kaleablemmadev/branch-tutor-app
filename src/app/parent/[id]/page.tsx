@@ -7,14 +7,14 @@ import { getSession } from '@/lib/session';
 import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
 import { SESSION_OPTIONS, BUDGET_MIN, BUDGET_MAX } from '@/lib/parent-rules';
-import { updateParentRequest, closeParentRequest, createRequestFromPrevious } from './actions';
+import { updateParentRequest, closeParentRequest, createRequestFromPrevious, createReplacementRequest, submitParentFeedback } from './actions';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 
-export default async function ParentRequestDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; updated?: string }> }) {
+export default async function ParentRequestDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; updated?: string; feedback?: string }> }) {
   await connection();
   const session = await getSession();
   if (!session) redirect('/signin?next=/parent');
@@ -47,12 +47,18 @@ export default async function ParentRequestDetail({ params, searchParams }: { pa
     [id],
   );
   const assignmentLabel = (a: typeof agencies[number]) => a.status === 'PLACED' ? 'Tutor placement recorded' : a.status === 'PAID' ? 'Payment confirmed; agency is arranging a tutor' : a.status === 'ACCEPTED' ? 'Agency accepted your request' : a.status === 'SENT' ? 'Request sent; awaiting agency response' : a.status.toLowerCase();
+  const { rows: feedbackRows } = await pool.query<{ assignmentId: string; rating: number; category: string; comment: string | null }>(
+    `SELECT "assignmentId", rating, category, comment FROM "ParentFeedback"
+     WHERE "parentId" = $1 AND "requestId" = $2`,
+    [parentRows[0].id, id],
+  );
+  const feedbackByAssignment = new Map(feedbackRows.map((feedback) => [feedback.assignmentId, feedback]));
 
   return (
     <main className="space-y-6">
       <Link href="/parent" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> All requests</Link>
       <header className="space-y-2"><p className="text-sm font-medium text-primary">Parent request</p><div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">{request.gradeLevel} · {request.subCity}</h1><Badge variant={request.status === 'OPEN' ? 'success' : 'secondary'}>{request.status.toLowerCase()}</Badge></div><p className="text-sm text-muted-foreground">Created {new Date(request.createdAt).toLocaleDateString('en-GB')}</p></header>
-      {query.updated === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your request was updated.</p> : null}
+      {query.updated === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your request was updated.</p> : null}\n      {query.feedback === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Thank you. Your feedback was saved.</p> : null}\n      {query.error === 'feedback' || query.error === 'feedback_locked' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">Feedback could not be saved. Confirm that the placement is complete and try again.</p> : null}\n      {query.error === 'replacement' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">A replacement request is available only after a tutor placement has been recorded.</p> : null}
       {query.error === 'locked' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">This request can no longer be edited because an agency has started processing it.</p> : null}
       {query.error === 'close' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">This request cannot be closed in its current state.</p> : null}
       {query.error === 'invalid' ? <p role="alert" className="rounded-xl border border-rose-200 p-3 text-sm">Please check the information you entered.</p> : null}
@@ -60,7 +66,21 @@ export default async function ParentRequestDetail({ params, searchParams }: { pa
         <div><h2 className="font-semibold">Agency responses</h2><p className="text-sm text-muted-foreground">See which agencies have received or accepted this request.</p></div>
         {agencies.length ? <ul className="divide-y">{agencies.map((a) => <li key={a.id} className="space-y-1 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{a.name}</p><Badge variant={a.status === 'PLACED' ? 'success' : a.status === 'SENT' ? 'warning' : 'secondary'}>{a.status.toLowerCase()}</Badge></div><p className="text-sm text-muted-foreground">{assignmentLabel(a)}</p><p className="text-xs text-muted-foreground">Received {new Date(a.sentAt).toLocaleDateString('en-GB')}{a.acceptedAt ? ` · Accepted ${new Date(a.acceptedAt).toLocaleDateString('en-GB')}` : ''}{a.paidAt ? ` · Payment ${new Date(a.paidAt).toLocaleDateString('en-GB')}` : ''}{a.placedAt ? ` · Placed ${new Date(a.placedAt).toLocaleDateString('en-GB')}` : ''}</p></li>)}</ul> : <p className="py-3 text-sm text-muted-foreground">No agency has responded to this request yet.</p>}
       </CardContent></Card>
+      {agencies.some((a) => a.status === 'PLACED') ? <form action={createReplacementRequest}><input type="hidden" name="requestId" value={id}/><Button type="submit" variant="outline" className="w-full">Request a replacement tutor</Button></form> : null}
       <form action={createRequestFromPrevious}><input type="hidden" name="requestId" value={id}/><Button type="submit" variant="outline" className="w-full">Create a new request using these details</Button></form>
+      {agencies.filter((a) => a.status === 'PLACED').map((a) => {
+        const feedback = feedbackByAssignment.get(a.id);
+        return <Card key={a.id}><CardContent className="space-y-4 p-5">
+          <div><h2 className="font-semibold">Feedback for {a.name}</h2><p className="text-sm text-muted-foreground">Your placement has been recorded. Share your experience to help improve the service.</p></div>
+          <form action={submitParentFeedback} className="space-y-3">
+            <input type="hidden" name="requestId" value={id}/><input type="hidden" name="assignmentId" value={a.id}/>
+            <div className="space-y-2"><Label htmlFor={`rating-${a.id}`}>Overall rating</Label><select id={`rating-${a.id}`} name="rating" required defaultValue={feedback?.rating ?? ''} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"><option value="" disabled>Choose 1–5</option><option value="5">5 · Excellent</option><option value="4">4 · Good</option><option value="3">3 · Okay</option><option value="2">2 · Poor</option><option value="1">1 · Very poor</option></select></div>
+            <div className="space-y-2"><Label htmlFor={`category-${a.id}`}>What is this feedback about?</Label><select id={`category-${a.id}`} name="category" defaultValue={feedback?.category ?? 'TUTOR_QUALITY'} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"><option value="TUTOR_QUALITY">Tutor quality</option><option value="AGENCY_COMMUNICATION">Agency communication</option><option value="SCHEDULING">Scheduling</option><option value="OTHER">Other</option></select></div>
+            <div className="space-y-2"><Label htmlFor={`comment-${a.id}`}>Comment (optional)</Label><textarea id={`comment-${a.id}`} name="comment" rows={3} maxLength={1000} defaultValue={feedback?.comment ?? ''} className="w-full rounded-xl border border-input bg-background px-3 py-3 text-sm" placeholder="Tell us about your experience…"/></div>
+            <Button type="submit" className="w-full">{feedback ? 'Update feedback' : 'Submit feedback'}</Button>
+          </form>
+        </CardContent></Card>;
+      })}
       <Card><CardContent className="space-y-5 p-5">
         <div><h2 className="font-semibold">Request details</h2><p className="text-sm text-muted-foreground">{editable ? 'You can update these details while agencies have not started processing the request.' : 'This request is locked because an agency has started processing it or it is no longer open.'}</p></div>
         <form action={updateParentRequest} className="space-y-4">
