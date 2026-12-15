@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { getLang } from '@/lib/i18n';
 
 export const metadata: Metadata = {
   title: 'Branch Tutor',
@@ -8,11 +7,12 @@ export const metadata: Metadata = {
 };
 
 // Narrow forms stay focused; dashboards opt into the wider workspace with .wide.
-export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const lang = await getLang();
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang={lang}>
+    <html lang="en">
       <head>
+        {/* Sets the document language from the chosen cookie before paint; pages render their own text on the server. */}
+        <script dangerouslySetInnerHTML={{ __html: "try{var m=document.cookie.match(/(?:^|; )bt_lang=(am|en)/);if(m)document.documentElement.lang=m[1];}catch(e){}" }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;500;600;700&display=swap" />
       </head>

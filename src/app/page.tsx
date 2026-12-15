@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { ArrowRight, BookOpenCheck, BriefcaseBusiness, GraduationCap, UsersRound } from 'lucide-react';
 import { getStrings } from '@/lib/i18n';
@@ -11,7 +12,7 @@ const rolesFor = (t: Awaited<ReturnType<typeof getStrings>>['t']) => [
   { href: '/register/parent', label: t.parent, hint: 'Find the right learning support for your child.', detail: 'Support their progress', icon: UsersRound },
 ];
 
-export default async function Home() {
+async function HomeContent() {
   const { lang, t } = await getStrings();
   const roles = rolesFor(t);
   return (
@@ -65,5 +66,13 @@ export default async function Home() {
       <div className="flex justify-center"><LanguageToggle label={t.language} next={lang === 'am' ? 'en' : 'am'} /></div>
       <footer className="border-t border-border pt-5 text-center text-xs text-muted-foreground">A connected learning community · Branch Tutor</footer>
     </main>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={null}>
+      <HomeContent />
+    </Suspense>
   );
 }
