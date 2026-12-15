@@ -54,7 +54,7 @@ export async function saveParentRequest(formData: FormData) {
         `SELECT id, name FROM "ParentChild" WHERE id = $1 AND "parentId" = $2`,
         [childId, parent.id],
       );
-      if (!childRows[0]) throw new Error('Selected child does not belong to this parent.');
+      if (!childRows[0]) redirect('/register/parent?error=child');
       childName = childRows[0].name;
     } else {
       const { rows: childRows } = await client.query<{ id: string; name: string }>(
