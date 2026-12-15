@@ -32,7 +32,7 @@ export default function NotificationBar({ t }: { t: Strings }) {
       if (!res.ok) return;
       const data = (await res.json()) as { notification: Item | null };
       setOffline(false);
-      setItem(data.notification);
+      setItem((current) => current ?? data.notification);
     } catch {
       setOffline(true);
     }
@@ -51,19 +51,39 @@ export default function NotificationBar({ t }: { t: Strings }) {
   }, [load]);
 
   async function answer(action: 'apply' | 'far') {
-    if (!item) return;
+    if (!item || busy) return;
     setBusy(true);
-    const res = await fetch(`/api/notifications/${item.notificationId}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action }),
-    });
-    setBusy(false);
-    if (action === 'apply' && res.ok) setNote(t.appliedNote);
-    if (action === 'far' && res.ok) setNote(t.tooFarNote);
-    setItem(null);
-    setTimeout(() => setNote(null), 3000);
-    await load();
+    setNote(null);
+    try {
+      const res = await fetch(`/api/notifications/${item.notificationId}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      if (res.status === 409) {
+        setItem(null);
+        await load();
+        return;
+      }
+      if (!res.ok) {
+        setNote(t.notificationRetry);
+        return;
+      }
+
+      const result = await res.json() as { applied?: string };
+      if (action === 'apply') {
+        setNote(result.applied === 'unavailable' ? t.applicationUnavailable : t.appliedNote);
+      } else {
+        setNote(t.tooFarNote);
+      }
+      setItem(null);
+      setTimeout(() => setNote(null), 3000);
+      await load();
+    } catch {
+      setNote(t.notificationRetry);
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (offline) {
@@ -100,6 +120,7 @@ export default function NotificationBar({ t }: { t: Strings }) {
           <Button variant="outline" disabled={busy} onClick={() => answer('far')}><Ban className="h-4 w-4" /> {t.tooFar}</Button>
           <Button disabled={busy} onClick={() => answer('apply')}><Check className="h-4 w-4" /> {t.apply}</Button>
         </div>
+        {note ? <p role="status" className="text-sm text-amber-700">{note}</p> : null}
       </CardContent>
     </Card>
   );

@@ -7,3 +7,4 @@
 - Added bounded Telegram requests and API-level success validation.
 - Added a single PostgreSQL idle-client error listener; no database schema change.
 - Reduced tutor home dashboard summary loading from three sequential PostgreSQL round trips to one query; no schema change.
+- Made tutor offer-notification answers and their database effects transactional; preserved retryable notifications after transient failures and clarified unavailable-application feedback.
