@@ -16,9 +16,9 @@ async function MyApplications() {
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor/applications');
   const { rows } = await pool.query<{
-    offerId: string; title: string; subCity: string; status: string; appliedAt: Date; ownerNote: string | null; tutorConfirmedAt: Date | null; ownerConfirmedAt: Date | null;
+    offerId: string; title: string; subCity: string; status: string; appliedAt: Date; decidedAt: Date | null; ownerNote: string | null; tutorConfirmedAt: Date | null; ownerConfirmedAt: Date | null;
   }>(
-    `SELECT t.id AS "offerId", t.title, t."subCity", a.status, a."appliedAt", a."ownerNote",
+    `SELECT t.id AS "offerId", t.title, t."subCity", a.status, a."appliedAt", a."decidedAt", a."ownerNote",
             p."tutorConfirmedAt", p."ownerConfirmedAt"
      FROM "OfferApplication" a
      JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
@@ -47,7 +47,7 @@ async function MyApplications() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <Link href={`/tutor/offers/${r.offerId}`} className="font-semibold underline-offset-4 hover:underline">{r.title}</Link>
-                      <p className="text-xs text-muted-foreground">{r.subCity} · applied {new Date(r.appliedAt).toLocaleDateString('en-GB')}</p>
+                      <p className="text-xs text-muted-foreground">{r.subCity} · submitted {new Date(r.appliedAt).toLocaleDateString('en-GB')}{r.decidedAt ? ` · ${r.status.toLowerCase()} ${new Date(r.decidedAt).toLocaleDateString('en-GB')}` : ''}</p>
                     </div>
                     <Badge variant={r.status === 'ACCEPTED' ? 'success' : r.status === 'REJECTED' || r.status === 'WITHDRAWN' ? 'secondary' : 'warning'}>{r.status.toLowerCase()}</Badge>
                   </div>
