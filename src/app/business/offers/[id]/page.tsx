@@ -33,7 +33,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
        SELECT 1 FROM "OrganizationMember" m
        WHERE m."organizationId" = o.id AND m."telegramUserId" = $2
          AND m."revokedAt" IS NULL
-         AND m.permissions && ARRAY['applicants:view','offers:edit','invites:manage']::text[]
+         AND m.permissions && ARRAY['offers:view','applicants:view','offers:edit','invites:manage']::text[]
      ))`,
     [id, Number(session.telegramId)],
   );
