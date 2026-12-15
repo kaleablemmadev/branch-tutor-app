@@ -4,9 +4,27 @@ import 'server-only';
 // Needs GEMINI_API_KEY in Vercel. GEMINI_MODEL is optional.
 const MODEL = process.env.GEMINI_MODEL ?? 'gemini-2.5-flash';
 
+// Best-effort daily cap per server instance (resets at UTC midnight). It limits runaway spend;
+// it is not an exact global count across instances.
+const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT ?? 300);
+let counterDay = '';
+let counter = 0;
+
+function takeAllowance(): boolean {
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== counterDay) { counterDay = today; counter = 0; }
+  if (counter >= DAILY_LIMIT) return false;
+  counter++;
+  return true;
+}
+
 export async function geminiJson<T>(prompt: string): Promise<T | null> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return null;
+  if (!takeAllowance()) {
+    console.error('Gemini daily limit reached');
+    return null;
+  }
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
       method: 'POST',

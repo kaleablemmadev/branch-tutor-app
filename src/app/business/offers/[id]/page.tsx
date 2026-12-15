@@ -16,6 +16,7 @@ import ApplicantComparison from './ApplicantComparison';
 import ExternalApplicantComparison from './ExternalApplicantComparison';
 import BulkApplicantReview from './BulkApplicantReview';
 import { saveOwnerNote, saveExternalOwnerNote, confirmPlacementOwner, remindTutorPlacement, updateApplicantStage, updateExternalApplicantStage, setOfferStatus } from './actions';
+import ApplicantSummary from './ApplicantSummary';
 
 type StageHistoryEvent = { tutorTelegramId: string | null; externalApplicantId: string | null; stage: string | null; createdAt: Date };
 
@@ -232,6 +233,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
                     <Badge variant={a.pipelineStage === 'ACCEPTED' ? 'success' : a.pipelineStage === 'REJECTED' ? 'secondary' : a.pipelineStage === 'SHORTLISTED' ? 'default' : a.pipelineStage === 'WITHDRAWN' ? 'secondary' : 'warning'}>{a.pipelineStage.toLowerCase()}</Badge>
                     {a.status === 'PENDING' && Date.now() - new Date(a.appliedAt).getTime() > 3 * 86400000 ? <Badge variant="warning">Waiting 3+ days</Badge> : null}
                   </div>
+                  <ApplicantSummary offerId={id} tutorId={a.tutorId} />
                   <dl className="grid grid-cols-2 gap-2 text-sm">
                     <dt className="text-muted-foreground">Sub-city</dt><dd>{a.subCity ?? 'Not set'}</dd>
                     <dt className="text-muted-foreground">Sefer</dt><dd>{a.seferName ?? 'Not set'}</dd>
