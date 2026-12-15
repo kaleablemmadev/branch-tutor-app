@@ -17,8 +17,8 @@ export type QueuedOffer = {
 };
 
 // Adds matching open offers the tutor hasn't been queued for yet. Same core rules as the bot's alerts.
-export async function refreshQueue(telegramId: number): Promise<void> {
-  await pool.query(
+export async function refreshQueue(telegramId: number): Promise<number> {
+  const result = await pool.query(
     `INSERT INTO "AppNotification" ("subscriberId", type, payload)
      SELECT s.id, 'OFFER', jsonb_build_object('offerId', t.id)
      FROM "TelegramSubscriber" s
@@ -37,6 +37,7 @@ export async function refreshQueue(telegramId: number): Promise<void> {
      LIMIT 20`,
     [telegramId],
   );
+  return result.rowCount ?? 0;
 }
 
 // The oldest queued notification, marked as shown. Returns null when the stack is empty.

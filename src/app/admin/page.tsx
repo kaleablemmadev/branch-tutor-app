@@ -36,6 +36,20 @@ async function AdminContent() {
   `);
   const maxDaily = Math.max(1, ...daily.map((d) => d.applications));
 
+  // Review lists only. Nothing is deleted or changed from here.
+  const { rows: staleOffers } = await pool.query<{ title: string; subCity: string; postedAt: Date }>(
+    `SELECT title, "subCity", "postedAt" FROM "TutoringOffer"
+     WHERE status = 'OPEN' AND "postedAt" < now() - interval '30 days'
+     ORDER BY "postedAt" ASC LIMIT 10`,
+  );
+  const { rows: [cleanup] } = await pool.query<{ staleOffers: number; quietTutors: number }>(`
+    SELECT
+      (SELECT count(*)::int FROM "TutoringOffer" WHERE status = 'OPEN' AND "postedAt" < now() - interval '30 days') AS "staleOffers",
+      (SELECT count(*)::int FROM "TelegramSubscriber" s
+         WHERE s."createdAt" < now() - interval '90 days'
+           AND NOT EXISTS (SELECT 1 FROM "OfferApplication" a WHERE a."subscriberId" = s.id AND a."appliedAt" > now() - interval '90 days')) AS "quietTutors"
+  `);
+
   const tiles: [string, number][] = [
     ['Tutors', m.tutors], ['Active tutors', m.tutorsActive], ['Tutors with phone', m.tutorsWithPhone],
     ['Businesses pending approval', m.businessesPending], ['Active businesses', m.businessesActive], ['Trial businesses', m.businessesTrial],
@@ -58,6 +72,20 @@ async function AdminContent() {
           </CardContent></Card>
         ))}
       </section>
+      <Card><CardContent className="space-y-4 p-5">
+        <p className="font-semibold">Clean-up review</p>
+        <p className="text-sm text-muted-foreground">{cleanup.staleOffers} open offers older than 30 days. {cleanup.quietTutors} tutors registered over 90 days ago with no application in 90 days. Review these and close or follow up. Nothing is removed automatically.</p>
+        {staleOffers.length ? (
+          <ul className="divide-y text-sm">
+            {staleOffers.map((o) => (
+              <li key={`${o.title}-${o.postedAt}`} className="flex justify-between gap-3 py-2">
+                <span>{o.title}</span>
+                <span className="text-muted-foreground">{o.subCity} · {new Date(o.postedAt).toLocaleDateString('en-GB')}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </CardContent></Card>
       <Card><CardContent className="space-y-4 p-5">
         <p className="font-semibold">Applications, last 7 days</p>
         <div className="flex h-40 items-end gap-3">

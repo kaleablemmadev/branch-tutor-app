@@ -10,7 +10,20 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import OffersList from './OffersList';
 
-type OfferRow = { id: string; title: string; status: string; subCity: string; postedAt: Date };
+type OfferRow = { id: string; title: string; status: string; subCity: string; postedAt: Date; applicants: number; monthlySalaryEtb: number; salaryUnit: string };
+type Benchmark = { median: number | null; samples: number };
+
+// Median monthly pay of recent open offers in the same sub-city. Needs at least 3 offers to be shown.
+async function benchmarkFor(subCity: string): Promise<Benchmark> {
+  const { rows } = await pool.query<{ median: number | null; samples: number }>(
+    `SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY "monthlySalaryEtb")::float8 AS median, count(*)::int AS samples
+     FROM "TutoringOffer"
+     WHERE "subCity" = $1 AND "postedAt" > now() - interval '90 days'`,
+    [subCity],
+  );
+  const r = rows[0];
+  return r && r.samples >= 3 ? { median: r.median, samples: r.samples } : { median: null, samples: r?.samples ?? 0 };
+}
 
 async function BusinessHome({ searchParams }: { searchParams: Promise<{ created?: string; location?: string; error?: string }> }) {
   const session = await getSession();
@@ -25,11 +38,18 @@ async function BusinessHome({ searchParams }: { searchParams: Promise<{ created?
   );
   const offers = org[0]
     ? (await pool.query<OfferRow>(
-        `SELECT id, title, status, "subCity", "postedAt" FROM "TutoringOffer"
-         WHERE "organizationId" = $1 ORDER BY "postedAt" DESC LIMIT 50`,
+        `SELECT t.id, t.title, t.status, t."subCity", t."postedAt", t."monthlySalaryEtb", t."salaryUnit",
+                (SELECT count(*)::int FROM "OfferApplication" a WHERE a."offerId" = t.id) AS applicants
+         FROM "TutoringOffer" t
+         WHERE t."organizationId" = $1 ORDER BY t."postedAt" DESC LIMIT 50`,
         [org[0].id],
       )).rows
     : [];
+
+  // Open offers older than 3 days with no applicants, with the typical pay in their sub-city for comparison.
+  const threeDaysAgo = Date.now() - 3 * 24 * 60 * 60 * 1000;
+  const slow = offers.filter((o) => o.status === 'OPEN' && o.applicants === 0 && new Date(o.postedAt).getTime() < threeDaysAgo);
+  const slowWithBenchmark = await Promise.all(slow.map(async (o) => ({ offer: o, bench: await benchmarkFor(o.subCity) })));
 
   const approved = account.status === 'ACTIVE' || account.status === 'TRIAL';
   const openCount = offers.filter((offer) => offer.status === 'OPEN').length;
@@ -37,6 +57,25 @@ async function BusinessHome({ searchParams }: { searchParams: Promise<{ created?
 
   return (
     <main className="wide space-y-8">
+      {slowWithBenchmark.length ? (
+        <Card className="rise border-amber-200 bg-amber-50/60">
+          <CardContent className="space-y-3 p-5">
+            <p className="font-semibold text-amber-900">{slowWithBenchmark.length === 1 ? 'One offer' : `${slowWithBenchmark.length} offers`} with no applicants after 3 days</p>
+            <ul className="space-y-2 text-sm">
+              {slowWithBenchmark.map(({ offer, bench }) => (
+                <li key={offer.id} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                  <Link href={`/business/offers/${offer.id}`} className="font-medium underline-offset-4 hover:underline">{offer.title}</Link>
+                  <span className="text-amber-900/80">
+                    {bench.median != null && offer.salaryUnit === 'MONTH'
+                      ? `Typical pay in ${offer.subCity}: about ${Math.round(bench.median).toLocaleString()} ETB/month (${bench.samples} recent offers). Yours: ${Number(offer.monthlySalaryEtb).toLocaleString()} ETB.`
+                      : 'Not enough recent offers in this area to compare pay yet.'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
       <header className="rise flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
           <p className="inline-flex items-center gap-2 text-sm font-semibold text-primary"><BriefcaseBusiness className="h-4 w-4" /> Business workspace</p>

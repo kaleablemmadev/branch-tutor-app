@@ -7,6 +7,7 @@ import { SUB_CITIES } from '@/lib/areas';
 import OfferSearch, { type OfferCard } from './search/OfferSearch';
 import DetailsCard from './DetailsCard';
 import NotificationBar from '@/components/NotificationBar';
+import PushOptIn from '@/components/PushOptIn';
 import { Card, CardContent } from '@/components/ui/card';
 import { pool } from '@/lib/db';
 
@@ -58,6 +59,7 @@ async function TutorHome() {
       <header className="rise space-y-1">
         <p className="text-sm font-medium text-primary">Branch Tutor</p>
         <h1 className="text-3xl font-semibold tracking-tight">Open offers</h1>
+        <PushOptIn />
         <NotificationBar />
       </header>
 
