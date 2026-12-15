@@ -8,11 +8,13 @@ import { Card, CardContent } from '@/components/ui/card';
 
 const ADMIN_ID = Number(process.env.ADMIN_TELEGRAM_ID ?? 0);
 
-async function AdminContent() {
+async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const session = await getSession();
   if (!session) redirect('/signin?next=/admin');
   // Only the admin account sees this page. Everyone else gets a plain 404.
   if (!ADMIN_ID || Number(session.telegramId) !== ADMIN_ID) notFound();
+  const params = await searchParams;
+  const term = String(params.q ?? '').trim().slice(0, 80);
 
   const { rows: [m] } = await pool.query<Record<string, number>>(`
     SELECT
@@ -77,6 +79,25 @@ async function AdminContent() {
     `SELECT id, name, "telegramUsername", "ownerUsername", "createdAt", "postDestination", "postTemplate"
      FROM "Organization" WHERE status = 'PENDING_APPROVAL' ORDER BY "createdAt" ASC LIMIT 30`,
   );
+  const { rows: searchResults } = term.length >= 2 ? await pool.query<{ kind: string; id: string; label: string; detail: string }>(
+    `SELECT * FROM (
+       SELECT 'Business'::text AS kind, o.id, o.name AS label, o.status AS detail
+       FROM "Organization" o WHERE o.name ILIKE $1 OR o."telegramUsername" ILIKE $1
+       UNION ALL
+       SELECT 'Tutor', s.id, COALESCE(s."firstName", 'Tutor'), s.status::text
+       FROM "TelegramSubscriber" s WHERE COALESCE(s."firstName",'') ILIKE $1 OR COALESCE(s.username,'') ILIKE $1
+       UNION ALL
+       SELECT 'Parent', p.id, COALESCE(p."contactHandle", p."telegramUsername", 'Parent'), 'parent account'
+       FROM "Parent" p WHERE COALESCE(p."contactHandle",'') ILIKE $1 OR COALESCE(p."telegramUsername",'') ILIKE $1
+       UNION ALL
+       SELECT 'Parent request', r.id, r."gradeLevel" || ' · ' || r."subCity", r.status
+       FROM "ParentRequest" r WHERE r."gradeLevel" ILIKE $1 OR r."subCity" ILIKE $1 OR r.id ILIKE $1
+       UNION ALL
+       SELECT 'Offer', t.id, t.title, t.status
+       FROM "TutoringOffer" t WHERE t.title ILIKE $1 OR t.id ILIKE $1
+     ) results ORDER BY kind, label LIMIT 60`,
+    [`%${term}%`],
+  ) : { rows: [] as { kind: string; id: string; label: string; detail: string }[] };
 
   const maxDaily = Math.max(1, ...daily.map((d) => d.applications));
 
@@ -108,8 +129,20 @@ async function AdminContent() {
       <div>
         <p className="text-sm font-medium text-primary">Admin</p>
         <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">Read-only. Approvals and decisions still happen in the bot.</p>
+        <p className="text-sm text-muted-foreground">Manage approvals, account departures, reports, and operational reviews.</p>
+        <div className="mt-4 flex flex-wrap gap-3 text-sm">
+          <a className="text-primary underline" href="/api/admin/export?type=businesses">Export businesses</a>
+          <a className="text-primary underline" href="/api/admin/export?type=tutors">Export tutors</a>
+          <a className="text-primary underline" href="/api/admin/export?type=parent-requests">Export parent requests</a>
+          <a className="text-primary underline" href="/api/admin/export?type=offers">Export offers</a>
+          <a className="text-primary underline" href="/api/admin/export?type=applications">Export applications</a>
+        </div>
       </div>
+      <Card><CardContent className="space-y-3 p-5">
+        <div><p className="font-semibold">Global search</p><p className="text-sm text-muted-foreground">Search businesses, tutors, parents, requests, and offers.</p></div>
+        <form method="get" className="flex gap-2"><input name="q" defaultValue={term} minLength={2} maxLength={80} placeholder="Name, username, grade, sub-city, or ID" className="h-10 min-w-0 flex-1 rounded-lg border bg-background px-3 text-sm"/><Button type="submit" size="sm">Search</Button></form>
+        {term.length >= 2 ? <ul className="divide-y">{searchResults.length ? searchResults.map((r) => <li key={r.kind + r.id} className="flex items-center justify-between gap-3 py-2"><div className="min-w-0"><p className="truncate text-sm font-medium">{r.label}</p><p className="text-xs text-muted-foreground">{r.kind} · {r.detail}</p></div><span className="max-w-28 truncate text-[11px] text-muted-foreground">{r.id}</span></li>) : <li className="py-3 text-sm text-muted-foreground">No matches.</li>}</ul> : null}
+      </CardContent></Card>
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {tiles.map(([label, value]) => (
           <Card key={label} className="rise"><CardContent className="p-4">
@@ -219,10 +252,10 @@ async function AdminContent() {
   );
 }
 
-export default function AdminPage() {
+export default function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   return (
     <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}>
-      <AdminContent />
+      <AdminContent searchParams={searchParams} />
     </Suspense>
   );
 }
