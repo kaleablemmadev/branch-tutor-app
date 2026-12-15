@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
-import { setBusinessVerified, setReportStatus, rejectBusinessLeaveRequest, approveBusinessLeaveRequest, setSeferStatus, approveBusinessSignup, rejectBusinessSignup, setTutorAccountStatus } from './actions';
+import { setBusinessVerified, setReportStatus, rejectBusinessLeaveRequest, approveBusinessLeaveRequest, setSeferStatus, approveBusinessSignup, rejectBusinessSignup, setTutorAccountStatus, bulkSetReportStatus } from './actions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DEFAULT_OFFER_TEMPLATE } from '@/lib/offer-template';
@@ -291,11 +291,20 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
           <p className="font-semibold">Open reports</p>
           <p className="text-sm text-muted-foreground">Reported offers, newest first.</p>
         </div>
+        <form id="bulk-report-form" action={bulkSetReportStatus} className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
+          <label htmlFor="bulk-report-status" className="text-sm">For selected reports:</label>
+          <select id="bulk-report-status" name="status" defaultValue="REVIEWED" className="h-9 rounded-lg border bg-background px-2 text-sm">
+            <option value="REVIEWED">Mark reviewed</option>
+            <option value="DISMISSED">Dismiss</option>
+          </select>
+          <Button type="submit" size="sm">Apply to selected</Button>
+          <span className="text-xs text-muted-foreground">Select up to 50 open reports.</span>
+        </form>
         <ul className="divide-y">
           {reports.length === 0 ? <li className="py-3 text-sm text-muted-foreground">No open reports.</li> : null}
           {reports.map((r) => (
             <li key={r.id} className="space-y-2 py-3">
-              <p className="text-sm"><span className="font-medium">{r.offerTitle ?? 'Offer'}</span>{r.orgName ? <span className="text-muted-foreground"> · {r.orgName}</span> : null}</p>
+              <label className="flex items-start gap-2 text-sm"><input type="checkbox" form="bulk-report-form" name="reportIds" value={r.id} className="mt-1"/><span><span className="font-medium">{r.offerTitle ?? 'Offer'}</span>{r.orgName ? <span className="text-muted-foreground"> · {r.orgName}</span> : null}</span></label>
               <p className="text-sm text-muted-foreground">{r.reason}</p>
               <div className="flex gap-2">
                 <form action={setReportStatus}>
