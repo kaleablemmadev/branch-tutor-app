@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
+import { getStrings } from '@/lib/i18n';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,7 @@ async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: s
   const searchTerm = String(params.q ?? '').trim().slice(0, 80);
   const statusFilter = ['OPEN', 'CLOSED'].includes(params.status ?? '') ? params.status! : 'ALL';
   const session = await getSession();
+  const { t } = await getStrings();
   if (!session) redirect('/signin?next=/parent');
 
   const { rows: parent } = await pool.query<{ id: string }>(
@@ -55,7 +57,7 @@ async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: s
     <main className="space-y-6">
       <header className="rise space-y-2">
         <p className="text-sm font-medium text-primary">Parent</p>
-        <h1 className="text-3xl font-semibold tracking-tight">Your requests</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">{t.parentTitle}</h1>
       </header>
       {params.closed === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your request has been closed.</p> : null}
       <section className="grid grid-cols-3 gap-2">

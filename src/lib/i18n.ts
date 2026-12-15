@@ -14,6 +14,8 @@ const DICT = {
     language: 'አማርኛ',
     tutor: 'I am a tutor',
     parent: 'I am a parent',
+    parentTitle: 'Your requests',
+    parentDeleteTitle: 'Delete my parent account',
     business: 'I run a business',
     applicationsTitle: 'My applications',
     applicationsSub: 'Status and notes from each business.',
@@ -101,6 +103,8 @@ const DICT = {
     offerNoLongerOpen: 'ይህ ስራ ከአሁን በኋላ ክፍት አይደለም።',
     applicationUnavailable: 'ለዚህ ስራ ማመልከት አልተቻለም። መገለጫዎንና የስራውን ሁኔታ ያረጋግጡ።',
     notificationRetry: 'ምላሽዎን ማስኬድ አልተቻለም። እባክዎ እንደገና ይሞክሩ።'
+    parentTitle: 'የእርስዎ ጥያቄዎች',
+    parentDeleteTitle: 'የወላጅ መለያዬን ሰርዝ',
   },
 } as const;
 
