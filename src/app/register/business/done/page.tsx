@@ -65,6 +65,11 @@ async function Verify({ error }: { error?: string }) {
         </div>
       ) : (
         <form action={verifyBusinessCodes} className="space-y-5">
+          {chats.every((c) => c.verified) ? (
+            <p className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+              Ownership was confirmed automatically for every chat. Submit to send your business for approval.
+            </p>
+          ) : null}
           {chats.filter((c) => !c.verified).map((c) => (
             <div key={c.kind} className="space-y-2">
               <Label htmlFor={`code_${c.kind}`}>Setup code for @{c.username}</Label>
