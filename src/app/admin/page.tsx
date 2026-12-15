@@ -2,9 +2,10 @@ import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
-import { setBusinessVerified, setReportStatus, rejectBusinessLeaveRequest, approveBusinessLeaveRequest, setSeferStatus } from './actions';
+import { setBusinessVerified, setReportStatus, rejectBusinessLeaveRequest, approveBusinessLeaveRequest, setSeferStatus, approveBusinessSignup, rejectBusinessSignup } from './actions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { DEFAULT_OFFER_TEMPLATE } from '@/lib/offer-template';
 
 const ADMIN_ID = Number(process.env.ADMIN_TELEGRAM_ID ?? 0);
 
@@ -198,8 +199,8 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
       </CardContent></Card>
 
       <Card><CardContent className="space-y-4 p-6">
-        <div><p className="font-semibold">Business signups awaiting approval</p><p className="text-sm text-muted-foreground">Review business details here. Final approval still requires the business-specific offer template setup in the Telegram bot.</p></div>
-        {pendingBusinesses.length ? <ul className="divide-y">{pendingBusinesses.map((b) => <li key={b.id} className="space-y-1 py-3"><p className="font-medium">{b.name} · @{b.telegramUsername}</p><p className="text-xs text-muted-foreground">Owner: {b.ownerUsername ? '@' + b.ownerUsername : 'Not listed'} · {b.postDestination} · Submitted {new Date(b.createdAt).toLocaleDateString('en-GB')}</p>{b.postTemplate ? <p className="line-clamp-3 whitespace-pre-wrap rounded-lg bg-muted/40 p-2 text-xs">{b.postTemplate}</p> : null}</li>)}</ul> : <p className="text-sm text-muted-foreground">No pending business signups.</p>}
+        <div><p className="font-semibold">Business signups awaiting approval</p><p className="text-sm text-muted-foreground">Review the sample offer, configure its reusable posting template, then approve or reject the business here.</p></div>
+        {pendingBusinesses.length ? <ul className="divide-y">{pendingBusinesses.map((b) => <li key={b.id} className="space-y-3 py-4"><div><p className="font-medium">{b.name} · @{b.telegramUsername}</p><p className="text-xs text-muted-foreground">Owner: {b.ownerUsername ? '@' + b.ownerUsername : 'Not listed'} · {b.postDestination} · Submitted {new Date(b.createdAt).toLocaleDateString('en-GB')}</p></div>{b.postTemplate ? <details className="rounded-lg bg-muted/40 p-3"><summary className="cursor-pointer text-xs font-medium">View sample offer</summary><p className="mt-2 whitespace-pre-wrap text-xs">{b.postTemplate}</p></details> : null}<form action={approveBusinessSignup} className="space-y-2 rounded-lg border p-3"><input type="hidden" name="orgId" value={b.id}/><label htmlFor={`template-${b.id}`} className="text-xs font-medium">Offer posting template</label><textarea id={`template-${b.id}`} name="template" required maxLength={4000} rows={10} defaultValue={DEFAULT_OFFER_TEMPLATE} className="w-full rounded-lg border bg-background p-3 font-mono text-xs"/><p className="text-xs text-muted-foreground">Supported placeholders: {'{TITLE}'}, {'{SUBJECT}'}, {'{GRADES}'}, {'{SUB_CITY}'}, {'{LOCATION}'}, {'{SESSIONS_PER_WEEK}'}, {'{HOURS_PER_SESSION}'}, {'{MONTHLY_SALARY}'}, {'{HOURLY_SALARY}'}, {'{SALARY}'}, {'{GENDER}'}, {'{REQUIREMENTS}'}, {'{CONTACT}'}, {'{AGENCY_NAME}'}, {'{STATUS}'}.</p><Button type="submit" size="sm">Approve with this template</Button></form><form action={rejectBusinessSignup}><input type="hidden" name="orgId" value={b.id}/><Button type="submit" size="sm" variant="outline">Reject signup</Button></form></li>)}</ul> : <p className="text-sm text-muted-foreground">No pending business signups.</p>}
       </CardContent></Card>
       <Card><CardContent className="space-y-4 p-6">
         <div><p className="font-semibold">Business leave requests</p><p className="text-sm text-muted-foreground">Approval requires explicit settlement confirmation and closes the business, removes its offers and public posts, and anonymizes retained history.</p></div>
