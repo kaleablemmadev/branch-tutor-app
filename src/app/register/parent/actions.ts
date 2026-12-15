@@ -17,6 +17,7 @@ export async function saveParentRequest(formData: FormData) {
   const selectedChildId = String(formData.get('childId') ?? '').trim() || null;
   const childNameInput = String(formData.get('childName') ?? '').trim().slice(0, 60);
   if (contact.length < 3) redirect('/register/parent?error=contact');
+  if (!selectedChildId && !childNameInput) redirect('/register/parent?error=child');
 
   const grades = formData.getAll('grades').map(String).filter((g) => (GRADES as readonly string[]).includes(g));
   if (grades.length === 0) redirect('/register/parent?error=grades');
@@ -61,10 +62,15 @@ export async function saveParentRequest(formData: FormData) {
         `INSERT INTO "ParentChild" (id, "parentId", name)
          VALUES (gen_random_uuid()::text, $1, $2)
          RETURNING id, name`,
-        [parent.id, childName || 'Child'],
+        [parent.id, childName],
       );
       childId = childRows[0].id;
       childName = childRows[0].name;
+      await client.query(
+        `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
+         VALUES ($1, 'PARENT', 'CHILD_PROFILE_CREATED', 'PARENT_CHILD', $2)`,
+        [parent.auditRef, childId],
+      );
     }
     for (const grade of grades) {
       const { rows } = await client.query<{ id: string }>(
