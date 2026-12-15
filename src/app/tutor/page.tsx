@@ -77,7 +77,6 @@ async function TutorHome() {
   ];
   const completedProfileItems = profileChecklist.filter((item) => item.complete).length;
   const profilePercent = Math.round((completedProfileItems / profileChecklist.length) * 100);
-  const missingProfileItems = profileChecklist.filter((item) => !item.complete);
 
   return (
     <main className="wide space-y-6">
