@@ -8,10 +8,10 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { confirmPlacementTutor, remindBusinessPlacement } from '../actions-features';
-import { withdrawApplication } from './actions';
+import { withdrawApplication, replyToBusinessNote } from './actions';
 import { getStrings } from '@/lib/i18n';
 
-async function MyApplications({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; minPay?: string }> }) {
+async function MyApplications({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; minPay?: string; replied?: string }> }) {
   const params = await searchParams;
   const allowedStatuses = ['PENDING', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'];
   const statusFilter = allowedStatuses.includes(params.status ?? '') ? params.status! : 'ALL';
@@ -33,9 +33,15 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
   const statusHref = (status: string) => `/tutor/applications?status=${status}&q=${encodeURIComponent(searchTerm)}&minPay=${minPay || ''}`;
 
   const { rows } = await pool.query<{
-    offerId: string; title: string; subCity: string; monthlySalaryEtb: number; status: string; appliedAt: Date; decidedAt: Date | null; ownerNote: string | null; tutorConfirmedAt: Date | null; ownerConfirmedAt: Date | null; lastReminderAt: Date | null;
+    offerId: string; title: string; subCity: string; monthlySalaryEtb: number; status: string; appliedAt: Date; decidedAt: Date | null; ownerNote: string | null; tutorReply: string | null; tutorConfirmedAt: Date | null; ownerConfirmedAt: Date | null; lastReminderAt: Date | null;
   }>(
     `SELECT t.id AS "offerId", t.title, t."subCity", t."monthlySalaryEtb", a.status, a."appliedAt", a."decidedAt", a."ownerNote",
+            (SELECT e.metadata->>'reply' FROM "AuditEvent" e
+             WHERE e.action = 'APPLICANT_NOTE_REPLIED_BY_TUTOR'
+               AND e.metadata->>'offerId' = t.id
+               AND e.metadata->>'tutorTelegramId' = s."telegramId"::text
+               AND e.metadata->>'noteAtReply' = a."ownerNote"
+             ORDER BY e."createdAt" DESC LIMIT 1) AS "tutorReply",
             p."tutorConfirmedAt", p."ownerConfirmedAt",
             (SELECT max(e."createdAt") FROM "AuditEvent" e
              WHERE e.action = 'PLACEMENT_REMINDER_SENT_BY_TUTOR'
@@ -61,6 +67,7 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
         <h1 className="text-3xl font-semibold tracking-tight">{t.applicationsTitle}</h1>
         <p className="text-sm text-muted-foreground">{t.applicationsSub}</p>
       </div>
+      {params.replied === '1' ? <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your reply was sent to the business.</p> : null}
       <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {([{ key: 'PENDING', label: 'Pending' }, { key: 'ACCEPTED', label: 'Accepted' }, { key: 'REJECTED', label: 'Rejected' }, { key: 'WITHDRAWN', label: 'Withdrawn' }] as const).map((item) => (
           <Link key={item.key} href={statusHref(item.key)} aria-current={statusFilter === item.key ? 'page' : undefined} className={`rounded-xl border p-3 transition hover:border-primary/50 ${statusFilter === item.key ? 'border-primary bg-primary/5' : ''}`}>
@@ -93,7 +100,17 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
                     <Badge variant={r.status === 'ACCEPTED' ? 'success' : r.status === 'REJECTED' || r.status === 'WITHDRAWN' ? 'secondary' : 'warning'}>{r.status.toLowerCase()}</Badge>
                   </div>
                   {r.status === 'PENDING' ? <form action={withdrawApplication} className="border-t pt-3"><input type="hidden" name="offerId" value={r.offerId} /><Button type="submit" size="sm" variant="outline">Withdraw application</Button></form> : null}
-                  {r.ownerNote ? <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">Note from the business: {r.ownerNote}</p> : null}
+                  {r.ownerNote ? <div className="space-y-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
+                    <p className="font-medium">Note from the business</p><p className="whitespace-pre-wrap">{r.ownerNote}</p>
+                    {r.tutorReply ? <p className="border-t border-emerald-200 pt-2"><span className="font-medium">Your latest reply:</span> {r.tutorReply}</p> : null}
+                    <form action={replyToBusinessNote} className="space-y-2 border-t border-emerald-200 pt-2">
+                      <input type="hidden" name="offerId" value={r.offerId}/>
+                      <label className="block text-xs font-medium">Reply to the business
+                        <textarea name="reply" maxLength={500} rows={2} defaultValue={r.tutorReply ?? ''} placeholder="Write a short reply or follow-up…" className="mt-1 w-full rounded-lg border border-emerald-200 bg-white p-2 text-sm text-foreground"/>
+                      </label>
+                      <Button type="submit" size="sm" variant="outline">{r.tutorReply ? 'Send updated reply' : 'Send reply'}</Button>
+                    </form>
+                  </div> : null}
                   {r.status === 'ACCEPTED' ? (
                     r.tutorConfirmedAt ? (
                       <div className="space-y-2">
@@ -124,7 +141,7 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
   );
 }
 
-export default function MyApplicationsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; minPay?: string }> }) {
+export default function MyApplicationsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; minPay?: string; replied?: string }> }) {
   return (
     <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}>
       <MyApplications searchParams={searchParams} />

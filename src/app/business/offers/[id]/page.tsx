@@ -211,6 +211,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
                       <Button type="submit" size="sm">Update stage</Button>
                     </form>
                   ) : null}
+                  {a.ownerNote ? <div className="space-y-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm"><div><p className="mb-1 text-xs font-medium text-muted-foreground">Note from your business</p><p className="whitespace-pre-wrap">{a.ownerNote}</p></div>{a.tutorReply ? <div className="border-t pt-2"><p className="mb-1 text-xs font-medium text-muted-foreground">Tutor&apos;s latest reply</p><p className="whitespace-pre-wrap">{a.tutorReply}</p></div> : <p className="border-t pt-2 text-xs text-muted-foreground">No reply from the tutor yet.</p>}</div> : null}
                   {canManageApplicants ? <form action={saveOwnerNote} className="space-y-2">
                     <input type="hidden" name="offerId" value={id} />
                     <input type="hidden" name="tutorId" value={a.tutorId} />
