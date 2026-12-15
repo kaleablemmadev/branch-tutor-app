@@ -33,6 +33,15 @@ async function FlagsContent() {
      GROUP BY title, "subCity" HAVING count(*) > 1 LIMIT 50`,
   );
 
+  // Same phone number on more than one tutor profile.
+  const { rows: phones } = await pool.query<Flag>(
+    `SELECT min(id) AS id, '"' || count(*)::int || ' tutor profiles share one phone number' AS title, '' AS "subCity",
+            NULL::int AS "salaryAmountEtb", NULL::text AS "salaryUnit", max("createdAt") AS "postedAt",
+            'Same phone number on several tutor profiles' AS reason
+     FROM "TelegramSubscriber" WHERE "phoneNumber" IS NOT NULL
+     GROUP BY "phoneNumber" HAVING count(*) > 1 LIMIT 50`,
+  );
+
   const section = (heading: string, list: Flag[]) => (
     <section className="space-y-3">
       <h2 className="font-semibold">{heading} ({list.length})</h2>
@@ -53,6 +62,7 @@ async function FlagsContent() {
       <p className="text-sm text-muted-foreground">These are rule-based flags to review. Nothing is changed automatically.</p>
       {section('Unusual pay', pay)}
       {section('Possible duplicates', dupes)}
+      {section('Shared phone numbers', phones)}
     </main>
   );
 }

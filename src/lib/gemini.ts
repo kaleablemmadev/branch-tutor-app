@@ -47,3 +47,28 @@ export async function geminiJson<T>(prompt: string): Promise<T | null> {
     return null;
   }
 }
+
+// Sends one image plus a question. Same daily cap and fail-safe behaviour as geminiJson.
+export async function geminiJsonWithImage<T>(prompt: string, bytes: Uint8Array, mimeType: string): Promise<T | null> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return null;
+  if (!takeAllowance()) return null;
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: Buffer.from(bytes).toString('base64') } }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+    const text = body.candidates?.[0]?.content?.parts?.[0]?.text;
+    return text ? (JSON.parse(text) as T) : null;
+  } catch (err) {
+    console.error('Gemini image call failed:', err);
+    return null;
+  }
+}
