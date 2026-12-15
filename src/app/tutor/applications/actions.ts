@@ -24,7 +24,12 @@ export async function withdrawApplication(formData: FormData) {
          ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
        VALUES (
          $1, 'TUTOR', 'TUTOR_APPLICATION_WITHDRAWN', 'OFFER',
-         CASE WHEN $2::text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+         CASE WHEN $2::text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN $2::uuid ELSE NULL END,
+         jsonb_build_object('offerId', $2, 'tutorTelegramId', $3::text, 'stage', 'WITHDRAWN')
+       )`,
+      [rows[0].auditRef, offerId, Number(session.telegramId)],
+    );
+  }
   if (rows[0]?.ownerTelegramId) {
     await sendTelegramMessage(Number(rows[0].ownerTelegramId), `${rows[0].tutorName || 'A tutor'} withdrew their application for "${rows[0].offerTitle}".`)
       .catch((error) => console.error('Could not notify business about withdrawn application:', error));
