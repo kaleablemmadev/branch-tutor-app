@@ -21,10 +21,16 @@ export async function respondToTutorIntroduction(formData: FormData) {
        AND ps."revokedAt" IS NULL AND ps."expiresAt" > now()
        AND ps."responseStatus" = 'PENDING'
      RETURNING o."telegramUserId"::text AS "agencyTelegramId", o.name AS "agencyName",
-               COALESCE(s."firstName", 'Tutor') AS "tutorName"`,
+               COALESCE(s."firstName", 'Tutor') AS "tutorName", p."auditRef"::text AS "parentAuditRef", ps."requestId"`,
     [tokenHash, responseStatus, responseNote],
   );
   if (!rows[0]) redirect(`/parent/tutor/${token}?error=expired`);
+
+  await pool.query(
+    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
+     VALUES ($1::uuid, 'PARENT', $2, 'PARENT_REQUEST', $3)`,
+    [rows[0].parentAuditRef, `TUTOR_INTRODUCTION_${responseStatus}`, rows[0].requestId],
+  );
 
   const label = responseStatus === 'INTERESTED' ? 'is interested in meeting' : responseStatus === 'NOT_INTERESTED' ? 'is not interested in this tutor' : 'requested more information about';
   if (rows[0].agencyTelegramId) {
