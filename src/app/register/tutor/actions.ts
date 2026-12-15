@@ -7,6 +7,7 @@ import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
 import { getApprovedSefers } from '@/lib/sefers';
 import { parseSubjects, SALARY_VALUES } from '@/lib/tutor-rules';
+import { decideSefer } from '@/lib/sefer-ai';
 
 // Saves a tutor's area and grades to the same TelegramSubscriber table the bot uses.
 // Subjects, salary and gender stay optional, as in the bot: a missing subject means "any".
@@ -81,6 +82,16 @@ export async function saveTutor(formData: FormData) {
   }
 
   if (proposedName) {
+    // Same name as an approved sefer in this sub-city? Attach it instead of queuing a duplicate.
+    const { rows: approved } = await pool.query<{ id: string; name: string }>(
+      `SELECT id, name FROM "Sefer" WHERE "subCity" = $1 AND status = 'APPROVED'`,
+      [subCity],
+    );
+    const decision = await decideSefer(proposedName, approved);
+    if (decision.decision === 'MATCH') {
+      await pool.query(`UPDATE "TelegramSubscriber" SET "seferId" = $1 WHERE "telegramId" = $2`, [decision.seferId, telegramId]);
+      redirect('/register/tutor/done?sefer=matched');
+    }
     try {
       await pool.query(
         `INSERT INTO "Sefer" (name, "subCity", status, "proposedByTelegramId") VALUES ($1, $2, 'PENDING', $3)`,

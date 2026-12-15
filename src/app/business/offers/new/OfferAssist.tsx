@@ -11,6 +11,15 @@ export default function OfferAssist() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
+
+  // Reads the current form values and asks the rule-based salary check.
+  async function checkSalary() {
+    const val = (name: string) => document.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)?.value ?? '';
+    const res = await fetch('/api/offers/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subCity: val('subCity'), salaryUnit: val('salaryUnit'), salaryAmountEtb: val('salaryAmountEtb') }) });
+    const body = (await res.json().catch(() => ({ warnings: [] }))) as { warnings?: string[] };
+    setWarnings(body.warnings ?? []);
+  }
 
   async function draft() {
     setBusy(true);
@@ -29,6 +38,7 @@ export default function OfferAssist() {
         field.dispatchEvent(new Event('change', { bubbles: true }));
         filled++;
       }
+      void checkSalary();
       setMessage(filled ? `Filled ${filled} field${filled === 1 ? '' : 's'}. Check them before you post.` : 'The note did not include details I could fill in.');
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Something went wrong.');
@@ -41,6 +51,7 @@ export default function OfferAssist() {
     <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
       <p className="text-sm font-medium">Write it in a sentence or two</p>
       <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} placeholder="e.g. Grade 9 maths tutor needed in Bole, 3 sessions a week, 2 hours each, female preferred" aria-label="Offer note"/>
+      {warnings.map((w) => <p key={w} className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{w}</p>)}
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground" aria-live="polite">{message}</p>
         <Button type="button" onClick={draft} disabled={busy || note.trim().length < 10}>{busy ? 'Drafting…' : 'Fill the form'}</Button>
