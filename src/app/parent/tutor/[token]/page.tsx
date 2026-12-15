@@ -23,12 +23,12 @@ async function ParentTutorIntroductionContent({ params, searchParams }: {
     tutorName: string; subCity: string | null; seferName: string | null;
     grades: string[]; subjects: string[]; gender: string | null;
     requestGrade: string; requestSubCity: string; agencyName: string; agencyUsername: string | null;
-    expiresAt: Date; revokedAt: Date | null; responseStatus: string; respondedAt: Date | null;
+    expiresAt: Date; revokedAt: Date | null; responseStatus: string; responseNote: string | null; respondedAt: Date | null;
   }>(
     `SELECT COALESCE(s."firstName", 'Tutor') AS "tutorName", s."subCity", sf.name AS "seferName",
             s.grades, s.subjects, s.gender, r."gradeLevel" AS "requestGrade",
             r."subCity" AS "requestSubCity", o.name AS "agencyName", o."telegramUsername" AS "agencyUsername",
-            ps."expiresAt", ps."revokedAt", ps."responseStatus", ps."respondedAt"
+            ps."expiresAt", ps."revokedAt", ps."responseStatus", ps."responseNote", ps."respondedAt"
      FROM "ParentTutorShare" ps
      JOIN "ParentRequest" r ON r.id = ps."requestId"
      JOIN "Assignment" a ON a.id = ps."assignmentId"
@@ -56,7 +56,7 @@ async function ParentTutorIntroductionContent({ params, searchParams }: {
         </div>
         <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">This private link shows information about this tutor only. The tutor&apos;s phone number is not shared here. Your response will go to the agency.</p>
       </CardContent></Card>
-      {query.responded === '1' || responded ? <Card><CardContent className="space-y-2 p-5"><Badge variant={tutor.responseStatus === 'INTERESTED' ? 'success' : 'secondary'}>Response recorded</Badge><p className="font-medium">{tutor.responseStatus === 'INTERESTED' ? 'You are interested in this tutor.' : tutor.responseStatus === 'NOT_INTERESTED' ? 'You declined this tutor.' : 'You requested more information.'}</p><p className="text-sm text-muted-foreground">The agency has been notified. You can contact them directly if you need to discuss your response.</p>{agencyUsername ? <a href={`https://t.me/${agencyUsername}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border px-4 text-sm font-medium hover:bg-accent">Contact {tutor.agencyName} on Telegram</a> : <p className="text-xs text-muted-foreground">The agency has not published a Telegram contact link.</p>}</CardContent></Card> : <Card><CardContent className="space-y-4 p-5">
+      {query.responded === '1' || responded ? <Card><CardContent className="space-y-2 p-5"><Badge variant={tutor.responseStatus === 'INTERESTED' ? 'success' : 'secondary'}>Response recorded</Badge><p className="font-medium">{tutor.responseStatus === 'INTERESTED' ? 'You are interested in this tutor.' : tutor.responseStatus === 'NOT_INTERESTED' ? 'You declined this tutor.' : 'You requested more information.'}</p><p className="text-sm text-muted-foreground">The agency has been notified. You can contact them directly if you need to discuss your response.</p>{tutor.responseNote ? <p className="whitespace-pre-wrap rounded-md bg-muted/50 p-3 text-sm">Your note: {tutor.responseNote}</p> : null}{agencyUsername ? <a href={`https://t.me/${agencyUsername}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border px-4 text-sm font-medium hover:bg-accent">Contact {tutor.agencyName} on Telegram</a> : <p className="text-xs text-muted-foreground">The agency has not published a Telegram contact link.</p>}</CardContent></Card> : <Card><CardContent className="space-y-4 p-5">
         <div><h2 className="font-semibold">What do you think?</h2><p className="text-sm text-muted-foreground">Choose one response. You do not need a Branch Tutor account.</p></div>
         {query.error ? <p role="alert" className="text-sm text-rose-600">This link has expired or is no longer active.</p> : null}
         <form action={respondToTutorIntroduction} className="space-y-3">
