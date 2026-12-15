@@ -25,7 +25,7 @@ export async function addTeamMember(formData: FormData) {
   const rawId = String(formData.get('telegramUserId') ?? '').trim();
   const telegramUserId = Number(rawId);
   const permissions = readPermissions(formData);
-  if (!/^\\d{5,15}$/.test(rawId) || !Number.isSafeInteger(telegramUserId) ||
+  if (!/^\d{5,15}$/.test(rawId) || !Number.isSafeInteger(telegramUserId) ||
       telegramUserId <= 0 || telegramUserId === owner.telegramId || permissions.length === 0) {
     redirect('/business/team?error=invalid');
   }
