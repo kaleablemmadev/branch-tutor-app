@@ -41,7 +41,8 @@ async function BusinessHome({ searchParams }: { searchParams: Promise<{ created?
   const offers = org[0]
     ? (await pool.query<OfferRow>(
         `SELECT t.id, t.title, t.status, t."subCity", t."postedAt", t."monthlySalaryEtb", t."salaryUnit",
-                (SELECT count(*)::int FROM "OfferApplication" a WHERE a."offerId" = t.id) AS applicants
+                ((SELECT count(*)::int FROM "OfferApplication" a WHERE a."offerId" = t.id) +
+                 (SELECT count(*)::int FROM "ExternalTutorApplication" a WHERE a."offerId" = t.id)) AS applicants
          FROM "TutoringOffer" t
          WHERE t."organizationId" = $1 ORDER BY t."postedAt" DESC LIMIT 50`,
         [org[0].id],

@@ -10,7 +10,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import DownloadButtons from './DownloadButtons';
-import { saveOwnerNote, confirmPlacementOwner, updateApplicantStage, setOfferStatus } from './actions';
+import ExternalTutorInviteManager from './ExternalTutorInviteManager';
+import { saveOwnerNote, confirmPlacementOwner, updateApplicantStage, updateExternalApplicantStage, setOfferStatus } from './actions';
 
 async function Applicants({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string }> }) {
   await connection();
@@ -27,6 +28,20 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
   );
   if (!rows[0]) notFound();
   const applicants = await listApplicants(id, Number(session.telegramId));
+  const { rows: externalApplicants } = await pool.query<{
+    id: string; fullName: string; phoneNumber: string; subCity: string; grades: string[];
+    subjects: string[]; gender: string | null; experience: string | null; message: string | null;
+    pipelineStage: 'NEW' | 'REVIEWING' | 'SHORTLISTED' | 'ACCEPTED' | 'REJECTED'; createdAt: Date;
+  }>(
+    `SELECT a.id, a."fullName", a."phoneNumber", a."subCity", a.grades, a.subjects,
+            a.gender, a.experience, a.message, a."pipelineStage", a."createdAt"
+     FROM "ExternalTutorApplication" a
+     JOIN "TutoringOffer" t ON t.id = a."offerId"
+     JOIN "Organization" o ON o.id = t."organizationId"
+     WHERE a."offerId" = $1 AND o."telegramUserId" = $2
+     ORDER BY a."createdAt" DESC`,
+    [id, Number(session.telegramId)],
+  );
 
   return (
     <main className="wide space-y-6 pb-16">
@@ -38,34 +53,71 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
             <span className="text-xs text-muted-foreground">{rows[0].subCity}</span>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">{rows[0].title}</h1>
-          <p className="text-sm text-muted-foreground">{applicants.length} applicant{applicants.length === 1 ? '' : 's'}</p>
+          <p className="text-sm text-muted-foreground">{applicants.length + externalApplicants.length} applicant{applicants.length + externalApplicants.length === 1 ? '' : 's'}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline"><Link href={`/business/offers/${id}/edit`}><Edit3 className="h-4 w-4" /> Edit offer</Link></Button>
           <form action={setOfferStatus}>
             <input type="hidden" name="offerId" value={id} />
             <input type="hidden" name="status" value={rows[0].status === 'OPEN' ? 'CLOSED' : 'OPEN'} />
-            <Button type="submit" variant={rows[0].status === 'OPEN' ? 'destructive' : 'default'}>{rows[0].status === 'OPEN' ? 'Close offer' : 'Reopen offer'}</Button>
+            <Button type="submit" variant="outline">{rows[0].status === 'OPEN' ? 'Close offer' : 'Reopen offer'}</Button>
           </form>
         </div>
       </div>
       {updated === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Offer updated successfully.</p> : null}
 
-      <section className="grid gap-3 sm:grid-cols-4">
+      <section className="grid gap-3 sm:grid-cols-5">
         {([
           ['NEW', 'New', 'text-sky-700'],
           ['REVIEWING', 'Reviewing', 'text-amber-700'],
           ['SHORTLISTED', 'Shortlisted', 'text-violet-700'],
           ['ACCEPTED', 'Accepted', 'text-emerald-700'],
+          ['REJECTED', 'Rejected', 'text-rose-700'],
         ] as const).map(([stage, label, color]) => (
           <Card key={stage}><CardContent className="flex items-center justify-between p-4">
-            <div><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-1 text-2xl font-semibold tabular-nums ${color}`}>{applicants.filter((a) => a.pipelineStage === stage).length}</p></div>
+            <div><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-1 text-2xl font-semibold tabular-nums ${color}`}>{applicants.filter((a) => a.pipelineStage === stage).length + externalApplicants.filter((a) => a.pipelineStage === stage).length}</p></div>
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardContent></Card>
         ))}
       </section>
 
-      {applicants.length === 0 ? (
+      <ExternalTutorInviteManager offerId={id} offerOpen={rows[0].status === 'OPEN'} />
+
+      {externalApplicants.length ? (
+        <section className="space-y-3">
+          <div><h2 className="text-xl font-semibold tracking-tight">External tutor applications</h2><p className="text-sm text-muted-foreground">Applications submitted through private links by tutors without a Branch Tutor account.</p></div>
+          <ul className="grid gap-4 md:grid-cols-2">
+            {externalApplicants.map((a) => (
+              <li key={a.id}>
+                <Card><CardContent className="space-y-3 p-5">
+                  <div className="flex items-start justify-between gap-3"><div><p className="font-semibold">{a.fullName}</p><p className="text-xs text-muted-foreground">Applied {new Date(a.createdAt).toLocaleDateString('en-GB')}</p></div><Badge variant={a.pipelineStage === 'ACCEPTED' ? 'success' : a.pipelineStage === 'REJECTED' ? 'secondary' : 'warning'}>{a.pipelineStage.toLowerCase()}</Badge></div>
+                  <dl className="grid grid-cols-2 gap-2 text-sm">
+                    <dt className="text-muted-foreground">Phone</dt><dd><a href={`tel:${a.phoneNumber}`} className="underline-offset-4 hover:underline">{a.phoneNumber}</a></dd>
+                    <dt className="text-muted-foreground">Sub-city</dt><dd>{a.subCity}</dd>
+                    <dt className="text-muted-foreground">Grades</dt><dd>{a.grades.join(', ')}</dd>
+                    <dt className="text-muted-foreground">Subjects</dt><dd>{a.subjects.join(', ')}</dd>
+                    {a.gender ? <><dt className="text-muted-foreground">Gender</dt><dd>{a.gender}</dd></> : null}
+                  </dl>
+                  {a.experience ? <div className="rounded-lg bg-muted/40 p-3 text-sm"><p className="mb-1 text-xs font-medium text-muted-foreground">Experience</p>{a.experience}</div> : null}
+                  {a.message ? <div className="rounded-lg bg-muted/40 p-3 text-sm"><p className="mb-1 text-xs font-medium text-muted-foreground">Message</p>{a.message}</div> : null}
+                  {a.pipelineStage !== 'ACCEPTED' && a.pipelineStage !== 'REJECTED' ? (
+                    <form action={updateExternalApplicantStage} className="flex items-end gap-2 rounded-xl bg-muted/40 p-3">
+                      <input type="hidden" name="offerId" value={id} /><input type="hidden" name="applicantId" value={a.id} />
+                      <label className="min-w-0 flex-1 space-y-1 text-xs font-medium">Applicant stage
+                        <select name="stage" defaultValue={a.pipelineStage} className="h-10 w-full rounded-lg border bg-background px-3 text-sm">
+                          <option value="NEW">New</option><option value="REVIEWING">Reviewing</option><option value="SHORTLISTED">Shortlisted</option><option value="ACCEPTED">Accept</option><option value="REJECTED">Reject</option>
+                        </select>
+                      </label><Button type="submit" size="sm">Update stage</Button>
+                    </form>
+                  ) : null}
+                </CardContent></Card>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {applicants.length === 0 && externalApplicants.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-muted-foreground">No applicants yet. Tutors who tap Apply will appear here.</CardContent></Card>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
