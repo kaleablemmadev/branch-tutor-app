@@ -71,10 +71,14 @@ export default function ParentTutorShareManager({ assignmentId, tutors, initialS
       </div> : <p className="text-sm text-muted-foreground">{canManage ? "No active tutors currently match this request's sub-city and grade." : "You have view-only access to these tutor introductions."}</p>}
       {error ? <p role="alert" className="text-sm text-rose-600">{error}</p> : null}
       {link ? <div className="space-y-2 rounded-lg bg-muted/50 p-3"><p className="text-xs font-medium">New parent link</p><p className="break-all text-sm">{link}</p><Button type="button" variant="outline" size="sm" onClick={copyLink}>{copied ? <Check className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}{copied ? 'Copied' : 'Copy link'}</Button></div> : null}
-      {shares.length ? <ul className="divide-y">{shares.map((share) => <li key={share.id} className="flex items-center justify-between gap-3 py-2">
-        <div className="min-w-0"><p className="truncate text-sm font-medium">{share.tutorName}</p><p className="text-xs text-muted-foreground">Parent response: {share.responseStatus.toLowerCase().replace('_',' ')} · Expires {new Date(share.expiresAt).toLocaleDateString('en-GB')}</p></div>
-        <div className="flex shrink-0 items-center gap-2"><Badge variant={share.revokedAt ? 'secondary' : share.responseStatus === 'INTERESTED' ? 'success' : 'outline'}>{share.revokedAt ? 'revoked' : share.responseStatus.toLowerCase()}</Badge>{canManage && !share.revokedAt ? <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => revoke(share.id)} aria-label="Revoke share link"><X className="h-4 w-4"/></Button> : null}</div>
-      </li>)}</ul> : null}
+      {shares.length ? <ul className="divide-y">{shares.map((share) => {
+        const expired = new Date(share.expiresAt).getTime() <= Date.now();
+        const inactive = Boolean(share.revokedAt) || expired;
+        return <li key={share.id} className="flex items-center justify-between gap-3 py-2">
+          <div className="min-w-0"><p className="truncate text-sm font-medium">{share.tutorName}</p><p className="text-xs text-muted-foreground">Parent response: {share.responseStatus.toLowerCase().replace('_',' ')} · Expires {new Date(share.expiresAt).toLocaleDateString('en-GB')}</p></div>
+          <div className="flex shrink-0 items-center gap-2"><Badge variant={inactive ? 'secondary' : share.responseStatus === 'INTERESTED' ? 'success' : 'outline'}>{share.revokedAt ? 'revoked' : expired ? 'expired' : share.responseStatus.toLowerCase()}</Badge>{canManage && !inactive ? <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => revoke(share.id)} aria-label="Revoke share link"><X className="h-4 w-4"/></Button> : null}</div>
+        </li>;
+      })}</ul> : null}
     </section>
   );
 }
