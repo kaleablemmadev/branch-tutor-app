@@ -131,7 +131,7 @@ async function SettingsContent() {
         <Card className="lg:col-span-2">
           <CardContent className="space-y-3 p-5">
             <p className="font-semibold">Quiet hours</p>
-            <p className="text-sm text-muted-foreground">No phone alerts between these hours (Nairobi time). Offers still wait in the app.</p>
+            <p className="text-sm text-muted-foreground">No phone alerts between these hours (Ethiopia time). Offers still wait in the app.</p>
             <form action={saveQuietHours} className="flex flex-wrap items-end gap-3">
               <label className="text-sm">From
                 <select name="from" defaultValue={profile.quietFromHour ?? ''} className="ml-2 h-10 rounded-xl border border-input bg-background px-3 text-sm">
