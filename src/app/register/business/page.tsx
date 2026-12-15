@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Clock, CheckCircle2 } from 'lucide-react';
+import { getStrings } from '@/lib/i18n';
 
 const ERRORS: Record<string, string> = {
   name: 'Please type a business name between 2 and 100 characters.',
@@ -19,6 +20,7 @@ const ERRORS: Record<string, string> = {
 };
 
 async function BusinessRegistration({ error }: { error?: string }) {
+  const { t } = await getStrings();
   const session = await getSession();
   if (!session) redirect('/signin?next=/register/business');
 
@@ -42,7 +44,7 @@ async function BusinessRegistration({ error }: { error?: string }) {
               ? 'An admin is reviewing your business. You can post offers once it is approved. We will message you on Telegram.'
               : (
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <span>Your business is active. Post offers and manage applicants right here in the app.</span>
+                  <span>{t.regActive}</span>
                   <Button asChild size="lg" className="shrink-0"><Link href="/business/offers/new">Create an offer</Link></Button>
                 </div>
               )}
@@ -56,13 +58,13 @@ async function BusinessRegistration({ error }: { error?: string }) {
     <main className="space-y-8">
       <header className="rise space-y-2">
         <p className="text-sm font-medium text-primary">Business</p>
-        <h1 className="text-3xl font-semibold tracking-tight">Register your business</h1>
-        <p className="text-muted-foreground">Takes about two minutes. An admin approves it before you can post.</p>
+        <h1 className="text-3xl font-semibold tracking-tight">{t.regTitle}</h1>
+        <p className="text-muted-foreground">{t.regIntro}</p>
         {error && ERRORS[error] ? <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{ERRORS[error]}</p> : null}
       </header>
       <form action={saveBusiness} className="space-y-8">
         <BusinessFields />
-        <Button type="submit" size="lg" className="w-full">Continue</Button>
+        <Button type="submit" size="lg" className="w-full">{t.regContinue}</Button>
       </form>
     </main>
   );

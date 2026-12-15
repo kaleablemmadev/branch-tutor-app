@@ -60,7 +60,11 @@ const DICT = {
     bizClosedOffers: 'Closed offers',
     bizYourOffers: 'Your offers',
     bizCreateOffer: 'Create an offer',
-    bizNeedApproval: 'Your business must be approved before you can publish offers.'
+    bizNeedApproval: 'Your business must be approved before you can publish offers.',
+    regTitle: 'Register your business',
+    regIntro: 'Takes about two minutes. An admin approves it before you can post.',
+    regContinue: 'Continue',
+    regActive: 'Your business is active. Post offers and manage applicants right here in the app.',
   },
   am: {
     tagline: 'ትምህርት በጋራ ያድጋል',
@@ -117,6 +121,10 @@ const DICT = {
     bizYourOffers: 'የእርስዎ ስራዎች',
     bizCreateOffer: 'ስራ ይለጥፉ',
     bizNeedApproval: 'ንግድዎ ስራ ከመለጠፍዎ በፊት መፀደቅ አለበት።',
+    regTitle: 'ንግድዎን ይመዝግቡ',
+    regIntro: 'ወደ ሁለት ደቂቃ ያህል ይወስዳል። ከመለጠፍዎ በፊት አስተዳዳሪ ያፀድቀዋል።',
+    regContinue: 'ቀጥል',
+    regActive: 'ንግድዎ ንቁ ነው። ስራዎችን ይለጥፉ እና አመልካቾችን እዚሁ መተግበሪያ ውስጥ ያስተዳድሩ።',
     parentTitle: 'የእርስዎ ጥያቄዎች',
     parentDeleteTitle: 'የወላጅ መለያዬን ሰርዝ',
   },
