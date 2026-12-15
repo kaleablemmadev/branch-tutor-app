@@ -22,6 +22,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
   const { updated } = await searchParams;
   const access = await getBusinessAccess(session.telegramId);
   const canEditOffers = access?.permissions.includes('offers:edit') ?? false;
+  const canViewApplicants = access?.permissions.includes('applicants:view') ?? false;
   const canManageApplicants = access?.permissions.includes('applicants:manage') ?? false;
   const canManageInvites = access?.permissions.includes('invites:manage') ?? false;
 
@@ -31,13 +32,14 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
      WHERE t.id = $1 AND (o."telegramUserId" = $2 OR EXISTS (
        SELECT 1 FROM "OrganizationMember" m
        WHERE m."organizationId" = o.id AND m."telegramUserId" = $2
-         AND m."revokedAt" IS NULL AND 'applicants:view' = ANY(m.permissions)
+         AND m."revokedAt" IS NULL
+         AND m.permissions && ARRAY['applicants:view','offers:edit','invites:manage']::text[]
      ))`,
     [id, Number(session.telegramId)],
   );
   if (!rows[0]) notFound();
-  const applicants = await listApplicants(id, Number(session.telegramId));
-  const { rows: externalApplicants } = await pool.query<{
+  const applicants = canViewApplicants ? await listApplicants(id, Number(session.telegramId)) : [];
+  const externalApplicants = canViewApplicants ? (await pool.query<{
     id: string; fullName: string; phoneNumber: string; subCity: string; grades: string[];
     subjects: string[]; gender: string | null; experience: string | null; message: string | null;
     pipelineStage: 'NEW' | 'REVIEWING' | 'SHORTLISTED' | 'ACCEPTED' | 'REJECTED'; createdAt: Date;
@@ -54,7 +56,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
      ))
      ORDER BY a."createdAt" DESC`,
     [id, Number(session.telegramId)],
-  );
+  )).rows : [];
 
   return (
     <main className="wide space-y-6 pb-16">
