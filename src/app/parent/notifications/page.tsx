@@ -45,16 +45,17 @@ async function ParentNotificationsContent({ searchParams }: { searchParams: Prom
       <select name="category" defaultValue={categoryFilter} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="ALL">All update types</option><option value="REQUEST_UPDATES">Request updates</option><option value="TUTOR_INTRODUCTIONS">Tutor introductions</option><option value="PLACEMENT_UPDATES">Placement updates</option></select>
       <select name="read" defaultValue={readFilter} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="ALL">Read and unread</option><option value="UNREAD">Unread only</option><option value="READ">Read only</option></select>
       <Button type="submit" variant="outline">Filter updates</Button>
+      {(searchTerm || categoryFilter !== 'ALL' || readFilter !== 'ALL') ? <Button asChild type="button" variant="ghost"><Link href="/parent/notifications">Clear filters</Link></Button> : null}
     </form>
     <p className="text-xs text-muted-foreground">{rows.length} matching update{rows.length === 1 ? '' : 's'}{rows.length === 100 ? ' · latest 100' : ''}{categoryFilter !== 'ALL' || readFilter !== 'ALL' ? ' · filtered results' : ''}</p>
     {unread > 0 ? <form action={markAllParentNotificationsRead}><Button type="submit" variant="outline" size="sm"><CheckCheck className="h-4 w-4"/> Mark all read</Button></form> : null}
-    {rows.length === 0 ? <Card><CardContent className="p-8 text-center"><Bell className="mx-auto mb-3 h-8 w-8 text-muted-foreground"/><p className="font-medium">{categoryFilter !== 'ALL' || readFilter !== 'ALL' ? 'No updates match these filters' : 'No updates yet'}</p><p className="mt-1 text-sm text-muted-foreground">Agency responses and tutor introductions will appear here.</p></CardContent></Card> : <ul className="space-y-3">{rows.map((item) => <li key={item.id}><Card className={item.readAt ? 'opacity-80' : 'border-primary/40'}><CardContent className="space-y-3 p-4">
+    {rows.length === 0 ? <Card><CardContent className="p-8 text-center"><Bell className="mx-auto mb-3 h-8 w-8 text-muted-foreground"/><p className="font-medium">{searchTerm || categoryFilter !== 'ALL' || readFilter !== 'ALL' ? 'No updates match these filters' : 'No updates yet'}</p><p className="mt-1 text-sm text-muted-foreground">Agency responses and tutor introductions will appear here.</p></CardContent></Card> : <ul className="space-y-3">{rows.map((item) => <li key={item.id}><Card className={item.readAt ? 'opacity-80' : 'border-primary/40'}><CardContent className="space-y-3 p-4">
       <div className="flex items-start justify-between gap-3"><div><p className="font-medium">{item.title}</p><p className="mt-1 text-sm text-muted-foreground">{item.message}</p></div>{!item.readAt ? <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="Unread"/> : null}</div>
       <div className="flex items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{new Date(item.createdAt).toLocaleString('en-GB')}</span><div className="flex items-center gap-3"><Link href={item.href} className="text-sm font-medium text-primary">View request</Link>{!item.readAt ? <form action={markParentNotificationRead}><input type="hidden" name="notificationId" value={item.id}/><Button type="submit" size="sm" variant="ghost">Mark read</Button></form> : null}</div></div>
     </CardContent></Card></li>)}</ul>}
   </main>;
 }
 
-export default function ParentNotificationsPage({ searchParams }: { searchParams: Promise<{ category?: string; read?: string }> }) {
+export default function ParentNotificationsPage({ searchParams }: { searchParams: Promise<{ category?: string; read?: string; q?: string }> }) {
   return <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading updates…</p>}><ParentNotificationsContent searchParams={searchParams}/></Suspense>;
 }
