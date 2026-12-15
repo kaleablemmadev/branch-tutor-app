@@ -7,5 +7,9 @@ Maps are built from current routes, server actions, SQL and integrations. Observ
 - parent.md
 - administrator.md
 - offer-application-lifecycle.md
+- external-applications.md
+- tutor-onboarding.md
+- placement-confirmation.md
+- diagrams/offer-application-states.md
 
-The term application is overloaded. Offer applications cover registered and external applicants. Tutor onboarding is separate and must be documented independently.
+The term application is overloaded. Offer applications cover registered and external applicants. Tutor onboarding is separate and must not be merged into offer application lifecycle.
