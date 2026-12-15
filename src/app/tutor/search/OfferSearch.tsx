@@ -5,7 +5,7 @@ import type { Strings } from '@/lib/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Search, X, Calendar, UserRound, Users, Building2, SlidersHorizontal } from 'lucide-react';
+import { Search, X, Calendar, UserRound, Users, Building2, SlidersHorizontal, Bookmark } from 'lucide-react';
 
 export type OfferCard = {
   id: string;
@@ -29,6 +29,7 @@ type Props = {
   grades: readonly string[];
   areas: readonly string[];
   appliedIds: string[];
+  savedIds: string[];
   hasPhone: boolean;
 };
 
@@ -71,6 +72,42 @@ function ApplyButton({ t, offerId, initiallyApplied, hasPhone }: { t: Strings; o
   );
 }
 
+function SaveButton({ offerId, initiallySaved }: { offerId: string; initiallySaved: boolean }) {
+  const [saved, setSaved] = useState(initiallySaved);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function toggleSaved() {
+    setBusy(true);
+    setError(false);
+    try {
+      const response = await fetch('/api/saved-offers', {
+        method: saved ? 'DELETE' : 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ offerId }),
+      });
+      if (!response.ok) throw new Error('Could not update saved offer');
+      setSaved(!saved);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <button type="button" onClick={toggleSaved} disabled={busy}
+        aria-pressed={saved} aria-label={saved ? 'Remove saved offer' : 'Save offer'}
+        className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition hover:bg-muted disabled:opacity-50">
+        <Bookmark className={`h-3.5 w-3.5 ${saved ? 'fill-current' : ''}`} />
+        {saved ? 'Saved' : 'Save'}
+      </button>
+      {error ? <span className="text-xs text-red-600">Please try again.</span> : null}
+    </div>
+  );
+}
+
 const GENDERS = [
   { key: '', label: 'Any' },
   { key: 'MALE', label: 'Male' },
@@ -98,7 +135,7 @@ function toggle<T>(list: T[], value: T): T[] {
 
 // Filters run on the device, so every change is instant. The rules match the bot's /search:
 // grades overlap, sub-city is one of the chosen, and gender matches the offer or accepts any.
-export default function OfferSearch({ t, offers, grades, areas, appliedIds, hasPhone }: Props) {
+export default function OfferSearch({ t, offers, grades, areas, appliedIds, savedIds, hasPhone }: Props) {
   // Offers posted since this device last opened the list. Stored per device, so it only drives a hint.
   const [newCount, setNewCount] = useState(0);
   useEffect(() => {
@@ -222,7 +259,10 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, hasP
                 {o.requirements ? <p className="text-sm">{o.requirements}</p> : null}
                 <div className="flex items-center justify-between gap-3 pt-1">
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="h-3 w-3" /> {o.agencyName}</p>
-                  <ApplyButton t={t} offerId={o.id} initiallyApplied={appliedIds.includes(o.id)} hasPhone={hasPhone} />
+                  <div className="flex items-center gap-2">
+                    <SaveButton offerId={o.id} initiallySaved={savedIds.includes(o.id)} />
+                    <ApplyButton t={t} offerId={o.id} initiallyApplied={appliedIds.includes(o.id)} hasPhone={hasPhone} />
+                  </div>
                 </div>
               </Card>
             </li>
