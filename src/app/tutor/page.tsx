@@ -34,6 +34,13 @@ async function TutorHome() {
     [Number(session.telegramId)],
   );
   const appliedIds = appliedRows.map((r) => r.offerId);
+  const { rows: savedRows } = await pool.query<{ offerId: string }>(
+    `SELECT f."offerId" FROM "SavedOffer" f
+     JOIN "TelegramSubscriber" s ON s.id = f."subscriberId"
+     WHERE s."telegramId" = $1`,
+    [Number(session.telegramId)],
+  );
+  const savedIds = savedRows.map((r) => r.offerId);
 
   // Newest open offers first. Search and filters run on the device.
   const rows = await searchOffers({ grades: [], areas: [], gender: null, tutorGender: profile.gender, tutorTelegramId: Number(session.telegramId) }, 100);
@@ -74,7 +81,7 @@ async function TutorHome() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_300px] lg:items-start">
         <div className="min-w-0">
-          <OfferSearch t={t} offers={offers} grades={GRADES} areas={SUB_CITIES} appliedIds={appliedIds} hasPhone={Boolean(profile.phoneNumber)} />
+          <OfferSearch t={t} offers={offers} grades={GRADES} areas={SUB_CITIES} appliedIds={appliedIds} savedIds={savedIds} hasPhone={Boolean(profile.phoneNumber)} />
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-6">
