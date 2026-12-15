@@ -83,7 +83,8 @@ export async function rejectBusinessLeaveRequest(formData: FormData) {
 export async function approveBusinessLeaveRequest(formData: FormData) {
   await requireAdmin();
   const requestId = String(formData.get('requestId') ?? '').trim();
-  if (!requestId || formData.get('settledConfirmed') !== 'yes') return;\n  if (!process.env.BOT_TOKEN) throw new Error('Cannot approve a business departure without the Telegram bot token configured.');
+  if (!requestId || formData.get('settledConfirmed') !== 'yes') return;
+  if (!process.env.BOT_TOKEN) throw new Error('Cannot approve a business departure without the Telegram bot token configured.');
 
   const client = await pool.connect();
   let outcome: {
