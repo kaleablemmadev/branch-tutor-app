@@ -251,6 +251,7 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
         <div className="mt-4 flex flex-wrap gap-3 text-sm">
           <a className="text-primary underline" href="/api/admin/export?type=businesses">Export businesses</a>
           <a className="text-primary underline" href="/api/admin/export?type=tutors">Export tutors</a>
+          <a className="text-primary underline" href="/admin/outbox">Outbound message delivery</a>
           <a className="text-primary underline" href="/api/admin/export?type=parent-requests">Export parent requests</a>
           <a className="text-primary underline" href="/api/admin/export?type=offers">Export offers</a>
           <a className="text-primary underline" href="/api/admin/export?type=applications">Export applications</a>
