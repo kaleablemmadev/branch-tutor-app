@@ -77,7 +77,8 @@ export async function GET(request: Request) {
               r."gradeLevel", r."subCity", o.name AS "businessName"
        FROM "ParentFeedback" f
        LEFT JOIN "ParentRequest" r ON r.id = f."requestId"
-       LEFT JOIN "Organization" o ON o.id = f."assignmentId"
+       LEFT JOIN "Assignment" a ON a.id = f."assignmentId"
+       LEFT JOIN "Organization" o ON o.id = a."organizationId"
        ORDER BY f."createdAt" DESC`,
     ));
   } else if (type === 'locations') {
