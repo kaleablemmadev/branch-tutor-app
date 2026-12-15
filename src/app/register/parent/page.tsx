@@ -6,6 +6,7 @@ import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
 import { SESSION_OPTIONS, BUDGET_MIN, BUDGET_MAX } from '@/lib/parent-rules';
 import { saveParentRequest } from './actions';
+import ParentDescriptionAssistant from './ParentDescriptionAssistant';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -55,7 +56,8 @@ async function ParentForm({ error }: { error?: string }) {
         {error && ERRORS[error] ? <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{ERRORS[error]}</p> : null}
       </header>
 
-      <form action={saveParentRequest} className="space-y-8">
+      <form action={saveParentRequest} data-parent-request-form className="space-y-8">
+        <ParentDescriptionAssistant grades={GRADES} subCities={SUB_CITIES} />
         <Step n={1} title="How can agencies reach you?">
           <div className="flex items-center gap-2">
             <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />
