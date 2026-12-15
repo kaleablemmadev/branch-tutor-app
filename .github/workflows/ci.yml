@@ -24,6 +24,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Inspect npm audit findings (diagnostic only)
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node -e "const a=require('/tmp/npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,isDirect:v.isDirect,fixAvailable:v.fixAvailable,via:v.via.map(x => typeof x === 'string' ? x : {name:x.name,title:x.title,url:x.url,range:x.range})}));"
       - run: npm test
       - run: npm run lint
       - run: npm run build
