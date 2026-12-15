@@ -72,7 +72,17 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
                   {r.ownerNote ? <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">Note from the business: {r.ownerNote}</p> : null}
                   {r.status === 'ACCEPTED' ? (
                     r.tutorConfirmedAt ? (
-                      <p className="text-sm text-muted-foreground">You confirmed this placement{r.ownerConfirmedAt ? ' and the business confirmed too.' : '. Waiting for the business to confirm.'}</p>
+                      <div className="space-y-2">
+                        <p className="text-sm text-muted-foreground">{r.ownerConfirmedAt ? "Placement confirmed by both sides." : "You confirmed this placement. The business still needs to confirm."}</p>
+                        {!r.ownerConfirmedAt ? (
+                          r.lastReminderAt && new Date(r.lastReminderAt).getTime() > Date.now() - 24 * 60 * 60 * 1000 ?
+                            <p className="text-xs text-muted-foreground">Reminder sent {new Date(r.lastReminderAt).toLocaleString("en-GB")}. You can remind the business again after 24 hours.</p> :
+                            <form action={remindBusinessPlacement}>
+                              <input type="hidden" name="offerId" value={r.offerId} />
+                              <Button type="submit" size="sm" variant="outline">Remind business to confirm</Button>
+                            </form>
+                        ) : null}
+                      </div>
                     ) : (
                       <form action={confirmPlacementTutor}>
                         <input type="hidden" name="offerId" value={r.offerId} />
