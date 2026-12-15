@@ -12,7 +12,7 @@ export async function respondToTutorIntroduction(formData: FormData) {
   if (!/^[A-Za-z0-9_-]{40,60}$/.test(token) || !['INTERESTED','NOT_INTERESTED','MORE_INFO'].includes(responseStatus)) redirect('/');
 
   const tokenHash = createHash('sha256').update(token).digest('hex');
-  const { rows } = await pool.query<{ agencyTelegramId: string | null; agencyName: string; tutorName: string; parentAuditRef: string; requestId: string }>(
+  const { rows } = await pool.query<{ agencyTelegramId: string | null; agencyUsername: string | null; agencyName: string; tutorName: string; parentAuditRef: string; requestId: string }>(
     `UPDATE "ParentTutorShare" ps
      SET "responseStatus" = $2, "responseNote" = $3, "respondedAt" = now()
      FROM "ParentRequest" r, "Parent" p, "Assignment" a, "Organization" o, "TelegramSubscriber" s
@@ -20,7 +20,7 @@ export async function respondToTutorIntroduction(formData: FormData) {
        AND a.id = ps."assignmentId" AND o.id = a."organizationId" AND s.id = ps."subscriberId"
        AND ps."revokedAt" IS NULL AND ps."expiresAt" > now()
        AND ps."responseStatus" = 'PENDING'
-     RETURNING o."telegramUserId"::text AS "agencyTelegramId", o.name AS "agencyName",
+     RETURNING o."telegramUserId"::text AS "agencyTelegramId", o."telegramUsername" AS "agencyUsername", o.name AS "agencyName",
                COALESCE(s."firstName", 'Tutor') AS "tutorName", p."auditRef"::text AS "parentAuditRef", ps."requestId"`,
     [tokenHash, responseStatus, responseNote],
   );
