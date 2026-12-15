@@ -103,3 +103,17 @@ export async function deleteTutorAccount(formData: FormData) {
   jar.delete(SESSION_COOKIE);
   redirect('/?deleted=1');
 }
+
+// Tutors choose whether to get one summary of offers they missed during quiet hours.
+export async function setQuietListMode(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/tutor/settings');
+  const enabled = String(formData.get('enabled') ?? '') === '1';
+  await pool.query(
+    `INSERT INTO "NotificationPreference" ("subscriberId", category, enabled)
+     SELECT id, 'OFFER_LIST', $2 FROM "TelegramSubscriber" WHERE "telegramId" = $1
+     ON CONFLICT ("subscriberId", category) DO UPDATE SET enabled = EXCLUDED.enabled`,
+    [Number(session.telegramId), enabled],
+  );
+  revalidatePath('/tutor/settings');
+}

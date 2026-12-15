@@ -7,6 +7,7 @@ import { getSession } from '@/lib/session';
 import { getTutorProfile } from '@/lib/tutors';
 import { updateAlerts, undoTooFarSefer, deleteTutorAccount } from './actions';
 import { saveQuietHours, ensureReferralCode } from '../actions-features';
+import { setQuietListMode } from './actions';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,11 @@ async function SettingsContent() {
     [Number(session.telegramId)],
   );
   const alertsOn = rows[0]?.enabled ?? true;
+  const { rows: listRows } = await pool.query<{ enabled: boolean }>(
+    `SELECT p.enabled FROM "NotificationPreference" p JOIN "TelegramSubscriber" s ON s.id = p."subscriberId" WHERE s."telegramId" = $1 AND p.category = 'OFFER_LIST'`,
+    [Number(session.telegramId)],
+  );
+  const listOn = listRows[0]?.enabled ?? false;
   const referralCode = await ensureReferralCode(Number(session.telegramId));
 
   let statusText = 'Active';
@@ -87,6 +93,19 @@ async function SettingsContent() {
           <input type="hidden" name="action" value="stop" />
           <Button type="submit" variant="outline" className="w-full text-red-600 hover:text-red-700 dark:text-red-300"><Ban className="h-4 w-4" /> Stop all messages</Button>
         </form>
+        <Card className="lg:col-span-2">
+          <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
+            <div className="max-w-md">
+              <p className="font-semibold">Summary after quiet hours</p>
+              <p className="text-sm text-muted-foreground">When quiet hours end, get one list of the offers that matched while you were off, instead of nothing.</p>
+            </div>
+            <form action={setQuietListMode}>
+              <input type="hidden" name="enabled" value={listOn ? '0' : '1'} />
+              <Button type="submit" variant={listOn ? 'default' : 'outline'} className="min-w-28">{listOn ? 'On' : 'Off'}</Button>
+            </form>
+          </CardContent>
+        </Card>
+
         <Card className="lg:col-span-2">
           <CardContent className="space-y-3 p-5">
             <p className="font-semibold">Quiet hours</p>
