@@ -53,6 +53,13 @@ export async function updateParentRequest(formData: FormData) {
   if (!rowCount) redirect(`/parent/${requestId}?error=locked`);
 
   await pool.query(
+    `UPDATE "ParentChild" c SET name = $3, "updatedAt" = now()
+     FROM "ParentRequest" r
+     WHERE r.id = $1 AND r."parentId" = $2 AND r."childId" = c.id AND c."parentId" = $2`,
+    [requestId, parent.id, childName || 'Child'],
+  );
+
+  await pool.query(
     `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
      VALUES ($1, 'PARENT', 'REQUEST_UPDATED', 'PARENT_REQUEST', $2)`,
     [parent.auditRef, requestId],
@@ -97,9 +104,9 @@ export async function createRequestFromPrevious(formData: FormData) {
   const requestId = String(formData.get('requestId') ?? '').trim();
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO "ParentRequest"
-      (id, "parentId", "createdBy", "childName", "gradeLevel", "subCity", "locationDetail",
+      (id, "parentId", "createdBy", "childId", "childName", "gradeLevel", "subCity", "locationDetail",
        "weakSubjects", "sessionsPerWeek", "budgetEtb", "preferredTutorGender", notes, status, "createdAt")
-     SELECT gen_random_uuid()::text, r."parentId", 'PARENT', r."childName", r."gradeLevel", r."subCity",
+     SELECT gen_random_uuid()::text, r."parentId", 'PARENT', r."childId", r."childName", r."gradeLevel", r."subCity",
             r."locationDetail", r."weakSubjects", r."sessionsPerWeek", r."budgetEtb",
             r."preferredTutorGender", r.notes, 'OPEN', now()
      FROM "ParentRequest" r
@@ -125,10 +132,10 @@ export async function createReplacementRequest(formData: FormData) {
   const requestId = String(formData.get('requestId') ?? '').trim();
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO "ParentRequest"
-      (id, "parentId", "createdBy", "childName", "gradeLevel", "subCity", "locationDetail",
+      (id, "parentId", "createdBy", "childId", "childName", "gradeLevel", "subCity", "locationDetail",
        "weakSubjects", "sessionsPerWeek", "budgetEtb", "preferredTutorGender", notes,
        status, "createdAt", "replacementOfRequestId")
-     SELECT gen_random_uuid()::text, r."parentId", 'PARENT', r."childName", r."gradeLevel", r."subCity",
+     SELECT gen_random_uuid()::text, r."parentId", 'PARENT', r."childId", r."childName", r."gradeLevel", r."subCity",
             r."locationDetail", r."weakSubjects", r."sessionsPerWeek", r."budgetEtb",
             r."preferredTutorGender", r.notes, 'OPEN', now(), r.id
      FROM "ParentRequest" r
