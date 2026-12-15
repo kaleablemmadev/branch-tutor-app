@@ -68,7 +68,7 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <Link href={`/tutor/offers/${r.offerId}`} className="font-semibold underline-offset-4 hover:underline">{r.title}</Link>
-                      <p className="text-xs text-muted-foreground">{r.subCity} · submitted {new Date(r.appliedAt).toLocaleDateString('en-GB')}{r.decidedAt ? ` · ${r.status.toLowerCase()} ${new Date(r.decidedAt).toLocaleDateString('en-GB')}` : ''}</p>
+                      <p className="text-xs text-muted-foreground">{r.subCity} · {Number(r.monthlySalaryEtb).toLocaleString('en-ET')} ETB/month · submitted {new Date(r.appliedAt).toLocaleDateString('en-GB')}{r.decidedAt ? ` · ${r.status.toLowerCase()} ${new Date(r.decidedAt).toLocaleDateString('en-GB')}` : ''}</p>
                     </div>
                     <Badge variant={r.status === 'ACCEPTED' ? 'success' : r.status === 'REJECTED' || r.status === 'WITHDRAWN' ? 'secondary' : 'warning'}>{r.status.toLowerCase()}</Badge>
                   </div>
