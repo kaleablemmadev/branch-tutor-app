@@ -102,7 +102,7 @@ const DICT = {
     tooFarNote: 'ተረድቻለሁ። ከዚያ ሴፈር የሚመጡ ስራዎችን ማሳየት እናቆማለን።',
     offerNoLongerOpen: 'ይህ ስራ ከአሁን በኋላ ክፍት አይደለም።',
     applicationUnavailable: 'ለዚህ ስራ ማመልከት አልተቻለም። መገለጫዎንና የስራውን ሁኔታ ያረጋግጡ።',
-    notificationRetry: 'ምላሽዎን ማስኬድ አልተቻለም። እባክዎ እንደገና ይሞክሩ።'
+    notificationRetry: 'ምላሽዎን ማስኬድ አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
     parentTitle: 'የእርስዎ ጥያቄዎች',
     parentDeleteTitle: 'የወላጅ መለያዬን ሰርዝ',
   },
