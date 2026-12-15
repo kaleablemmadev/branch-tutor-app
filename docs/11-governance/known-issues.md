@@ -12,5 +12,5 @@ These are engineering questions/risks, not necessarily confirmed user-facing def
 - Backup/restore procedures and recovery objectives need confirmation.
 
 - Vercel production deployment appears behind main: latest observed production commit is PR #112 while main includes PR #131 (2026-12-15). Automatic deployment configuration needs verification; no manual deployment has been run.
-- CI dependency installation reports four high-severity npm audit findings. Exact advisories have not yet been extracted; do not run a forced bulk fix without identifying affected packages and compatibility risk.
+- Resolved in PR #134: four high-severity npm audit entries came from one nested Zod advisory. The lockfile now resolves the @vercel/cli-config dependency to Zod 4.6.7 through a same-major override; CI includes an npm audit high-severity gate.
 - Vercel advanced Observability metric queries are unavailable on the connected Hobby plan; end-to-end latency baselines are not yet measured.
