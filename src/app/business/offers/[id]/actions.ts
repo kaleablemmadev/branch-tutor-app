@@ -5,6 +5,8 @@ import { revalidatePath } from 'next/cache';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { sendTelegramMessage } from '@/lib/telegram';
+import { GRADES } from '@/lib/curriculum';
+import { parseSubjects } from '@/lib/tutor-rules';
 
 // Only the owner of the offer's business can change applicant notes or confirm placements.
 async function ownsOffer(offerId: string, telegramId: number): Promise<boolean> {
@@ -58,4 +60,101 @@ export async function confirmPlacementOwner(formData: FormData) {
     [offerId, Number(tutorId)],
   );
   revalidatePath(`/business/offers/${offerId}`);
+}
+
+export async function updateApplicantStage(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/business');
+  const offerId = String(formData.get('offerId') ?? '').trim();
+  const tutorId = String(formData.get('tutorId') ?? '').trim();
+  const stage = String(formData.get('stage') ?? '');
+  const allowed = ['NEW', 'REVIEWING', 'SHORTLISTED', 'ACCEPTED', 'REJECTED'] as const;
+  if (!offerId || !/^\\d+$/.test(tutorId) || !allowed.includes(stage as typeof allowed[number])) redirect('/business');
+  if (!(await ownsOffer(offerId, Number(session.telegramId)))) redirect('/business');
+
+  const status = stage === 'ACCEPTED' ? 'ACCEPTED' : stage === 'REJECTED' ? 'REJECTED' : 'PENDING';
+  const { rowCount } = await pool.query(
+    `UPDATE "OfferApplication" a
+     SET "pipelineStage" = $3,
+         status = $4,
+         "decidedAt" = CASE WHEN $4 IN ('ACCEPTED','REJECTED') THEN now() ELSE NULL END
+     FROM "TelegramSubscriber" s
+     WHERE s.id = a."subscriberId" AND s."telegramId" = $2 AND a."offerId" = $1
+       AND (a.status = 'PENDING' OR $4 = a.status)`,
+    [offerId, Number(tutorId), stage, status],
+  );
+  if (!rowCount) redirect(`/business/offers/${offerId}?error=applicant_stage`);
+  revalidatePath(`/business/offers/${offerId}`);
+  revalidatePath('/business');
+}
+
+export async function setOfferStatus(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/business');
+  const offerId = String(formData.get('offerId') ?? '').trim();
+  const nextStatus = String(formData.get('status') ?? '');
+  if (!offerId || !['OPEN', 'CLOSED'].includes(nextStatus)) redirect('/business');
+  if (!(await ownsOffer(offerId, Number(session.telegramId)))) redirect('/business');
+
+  await pool.query(
+    `UPDATE "TutoringOffer"
+     SET status = $2, "closedAt" = CASE WHEN $2 = 'CLOSED' THEN now() ELSE NULL END
+     WHERE id = $1`,
+    [offerId, nextStatus],
+  );
+  revalidatePath('/business');
+  revalidatePath(`/business/offers/${offerId}`);
+  revalidatePath('/tutor');
+}
+
+export async function updateOffer(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/business');
+  const offerId = String(formData.get('offerId') ?? '').trim();
+  if (!offerId || !(await ownsOffer(offerId, Number(session.telegramId)))) redirect('/business');
+
+  const title = String(formData.get('title') ?? '').replace(/\\s+/g, ' ').trim().slice(0, 80);
+  const grades = [...new Set(formData.getAll('grades').map(String).filter((g) => (GRADES as readonly string[]).includes(g)))];
+  const parsedSubjects = parseSubjects(String(formData.get('subjects') ?? ''));
+  const locationDetail = String(formData.get('locationDetail') ?? '').replace(/\\s+/g, ' ').trim().slice(0, 80);
+  const sessionsPerWeek = Number(formData.get('sessionsPerWeek'));
+  const sessionHours = Number(formData.get('sessionHours'));
+  const salaryUnit = String(formData.get('salaryUnit') ?? '');
+  const salaryAmountEtb = Number(String(formData.get('salaryAmountEtb') ?? '').replace(/[ ,\\s]/g, ''));
+  const genderRaw = String(formData.get('preferredTutorGender') ?? '');
+  const preferredTutorGender = genderRaw === 'ANY' ? null : genderRaw;
+  const requirements = String(formData.get('requirements') ?? '').trim().slice(0, 200) || null;
+
+  if (!title || title.length < 3 || !grades.length || parsedSubjects.error || !parsedSubjects.values.length ||
+      locationDetail.length < 2 || ![2,3,4,5].includes(sessionsPerWeek) ||
+      !Number.isFinite(sessionHours) || sessionHours < 1 || sessionHours > 8 || Math.round(sessionHours * 4) !== sessionHours * 4 ||
+      !['MONTH','HOUR'].includes(salaryUnit) ||
+      !Number.isInteger(salaryAmountEtb) ||
+      (salaryUnit === 'MONTH' && (salaryAmountEtb < 500 || salaryAmountEtb > 20000)) ||
+      (salaryUnit === 'HOUR' && (salaryAmountEtb < 50 || salaryAmountEtb > 5000)) ||
+      ![null,'MALE','FEMALE'].includes(preferredTutorGender)) {
+    redirect(`/business/offers/${offerId}/edit?error=invalid`);
+  }
+
+  const monthlySalaryEtb = salaryUnit === 'MONTH'
+    ? salaryAmountEtb
+    : Math.round((salaryAmountEtb * sessionHours * sessionsPerWeek * 4.33) / 50) * 50;
+
+  await pool.query(
+    `UPDATE "TutoringOffer"
+     SET title = $2, "gradeLevel" = $3, "gradeLevels" = $4::text[],
+         subject = $5, subjects = $6::text[], "locationDetail" = $7,
+         "sessionsPerWeek" = $8, "sessionHours" = $9, "salaryUnit" = $10,
+         "salaryAmountEtb" = $11, "monthlySalaryEtb" = $12,
+         "preferredTutorGender" = $13, requirements = $14
+     WHERE id = $1`,
+    [offerId, title, grades[0], grades, parsedSubjects.values[0], parsedSubjects.values,
+     locationDetail, sessionsPerWeek, sessionHours, salaryUnit, salaryAmountEtb,
+     monthlySalaryEtb, preferredTutorGender, requirements],
+  );
+  revalidatePath('/business');
+  revalidatePath(`/business/offers/${offerId}`);
+  revalidatePath(`/business/offers/${offerId}/edit`);
+  revalidatePath('/tutor');
+  redirect(`/business/offers/${offerId}?updated=1`);
 }
