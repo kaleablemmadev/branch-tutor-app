@@ -74,10 +74,11 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
         <select name="status" defaultValue={statusFilter} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="ACCEPTED">Accepted</option><option value="REJECTED">Rejected</option><option value="WITHDRAWN">Withdrawn</option></select>
         <input type="number" name="minPay" min="0" max="1000000" step="100" defaultValue={minPay || ""} placeholder="Minimum ETB/month" aria-label="Minimum monthly pay in ETB" className="h-10 rounded-lg border border-input bg-background px-3 text-sm"/>
         <Button type="submit" variant="outline">Filter</Button>
+        {(searchTerm || statusFilter !== 'ALL' || minPay > 0) ? <Button asChild type="button" variant="ghost"><Link href="/tutor/applications">Clear filters</Link></Button> : null}
       </form>
       <p className="text-xs text-muted-foreground">Showing {rows.length} application{rows.length === 1 ? '' : 's'}{rows.length === 100 ? ' · latest 100' : ''}.</p>
       {rows.length === 0 ? (
-        <Card><CardContent className="p-8 text-center text-muted-foreground">{searchTerm || statusFilter !== 'ALL' ? 'No applications match these filters. Try another status or search.' : t.noApplications}</CardContent></Card>
+        <Card><CardContent className="p-8 text-center text-muted-foreground">{searchTerm || statusFilter !== 'ALL' || minPay > 0 ? 'No applications match these filters. Try changing or clearing your filters.' : t.noApplications}</CardContent></Card>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
           {rows.map((r) => (
