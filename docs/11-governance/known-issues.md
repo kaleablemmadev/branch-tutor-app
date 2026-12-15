@@ -6,4 +6,3 @@
 - Application table has no confirmed active Next.js caller; identify its owner (possibly the Telegram bot or legacy workflow) before schema changes.
 - OfferApplication.phoneRevealedAt is read by the web applicant projection, but no writer was found in inspected Next.js actions or database triggers. Identify the external writer/consumer.
 - External applicant single-stage updates can change an ACCEPTED or REJECTED stage, while bulk updates exclude those final stages. Agree whether final decisions are reversible before changing the single-action behavior.
-- Tutor-initiated withdrawal updates application state and audit history in separate operations; review for atomicity.

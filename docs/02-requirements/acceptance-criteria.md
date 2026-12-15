@@ -23,3 +23,5 @@ Release: CI tests/lint/build pass; migrations have compatibility and rollback pl
 - An external applicant stage update and its audit event commit atomically.
 - Bulk registered/external stage updates and all corresponding audit events commit atomically.
 - Telegram delivery failure does not roll back a committed applicant decision.
+
+- Tutor withdrawal and its audit event commit atomically; a failed audit write must not leave an unaudited withdrawal.

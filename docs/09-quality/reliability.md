@@ -28,3 +28,5 @@ Seven-day Vercel error aggregation contained historical Next.js rendering and Re
 
 ## Applicant stage and audit consistency
 Registered, external and bulk applicant-stage updates now write their audit history inside the same PostgreSQL transaction as the stage change. Bulk audit entries are inserted in one set-based statement. If the audit insert fails or does not create the expected rows, the stage update rolls back. Telegram notifications remain post-commit and best-effort.
+
+Tutor-initiated withdrawal now commits the OfferApplication state change and its AuditEvent in one transaction. The agency Telegram notification remains post-commit and best-effort.
