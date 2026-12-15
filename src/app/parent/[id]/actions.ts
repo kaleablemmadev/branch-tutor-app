@@ -23,6 +23,7 @@ export async function updateParentRequest(formData: FormData) {
   if (!parent) redirect('/register/parent');
 
   const requestId = String(formData.get('requestId') ?? '').trim();
+  const childName = String(formData.get('childName') ?? '').trim().slice(0, 60) || null;
   const gradeLevel = String(formData.get('gradeLevel') ?? '');
   const subCity = String(formData.get('subCity') ?? '');
   const sessions = Number(formData.get('sessionsPerWeek'));
@@ -42,12 +43,12 @@ export async function updateParentRequest(formData: FormData) {
 
   const { rowCount } = await pool.query(
     `UPDATE "ParentRequest" r
-     SET "gradeLevel" = $3, "subCity" = $4, "locationDetail" = $5,
-         "weakSubjects" = $6, "sessionsPerWeek" = $7, "budgetEtb" = $8,
-         "preferredTutorGender" = $9, notes = $10
+     SET "childName" = $3, "gradeLevel" = $4, "subCity" = $5, "locationDetail" = $6,
+         "weakSubjects" = $7, "sessionsPerWeek" = $8, "budgetEtb" = $9,
+         "preferredTutorGender" = $10, notes = $11
      WHERE r.id = $1 AND r."parentId" = $2 AND r.status = 'OPEN'
        AND NOT EXISTS (SELECT 1 FROM "Assignment" a WHERE a."requestId" = r.id)`,
-    [requestId, parent.id, gradeLevel, subCity, location, weakSubjects, sessions, budget, gender, notes],
+    [requestId, parent.id, childName, gradeLevel, subCity, location, weakSubjects, sessions, budget, gender, notes],
   );
   if (!rowCount) redirect(`/parent/${requestId}?error=locked`);
 
@@ -96,9 +97,9 @@ export async function createRequestFromPrevious(formData: FormData) {
   const requestId = String(formData.get('requestId') ?? '').trim();
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO "ParentRequest"
-      (id, "parentId", "createdBy", "gradeLevel", "subCity", "locationDetail",
+      (id, "parentId", "createdBy", "childName", "gradeLevel", "subCity", "locationDetail",
        "weakSubjects", "sessionsPerWeek", "budgetEtb", "preferredTutorGender", notes, status, "createdAt")
-     SELECT gen_random_uuid()::text, r."parentId", 'PARENT', r."gradeLevel", r."subCity",
+     SELECT gen_random_uuid()::text, r."parentId", 'PARENT', r."childName", r."gradeLevel", r."subCity",
             r."locationDetail", r."weakSubjects", r."sessionsPerWeek", r."budgetEtb",
             r."preferredTutorGender", r.notes, 'OPEN', now()
      FROM "ParentRequest" r
@@ -124,10 +125,10 @@ export async function createReplacementRequest(formData: FormData) {
   const requestId = String(formData.get('requestId') ?? '').trim();
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO "ParentRequest"
-      (id, "parentId", "createdBy", "gradeLevel", "subCity", "locationDetail",
+      (id, "parentId", "createdBy", "childName", "gradeLevel", "subCity", "locationDetail",
        "weakSubjects", "sessionsPerWeek", "budgetEtb", "preferredTutorGender", notes,
        status, "createdAt", "replacementOfRequestId")
-     SELECT gen_random_uuid()::text, r."parentId", 'PARENT', r."gradeLevel", r."subCity",
+     SELECT gen_random_uuid()::text, r."parentId", 'PARENT', r."childName", r."gradeLevel", r."subCity",
             r."locationDetail", r."weakSubjects", r."sessionsPerWeek", r."budgetEtb",
             r."preferredTutorGender", r.notes, 'OPEN', now(), r.id
      FROM "ParentRequest" r

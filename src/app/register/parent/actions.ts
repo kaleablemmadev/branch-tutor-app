@@ -14,6 +14,7 @@ export async function saveParentRequest(formData: FormData) {
   const telegramId = Number(session.telegramId);
 
   const contact = String(formData.get('contact') ?? '').trim().slice(0, 100);
+  const childName = String(formData.get('childName') ?? '').trim().slice(0, 60) || null;
   if (contact.length < 3) redirect('/register/parent?error=contact');
 
   const grades = formData.getAll('grades').map(String).filter((g) => (GRADES as readonly string[]).includes(g));
@@ -48,11 +49,11 @@ export async function saveParentRequest(formData: FormData) {
     for (const grade of grades) {
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO "ParentRequest"
-         (id, "parentId", "createdBy", "gradeLevel", "subCity", "locationDetail",
+         (id, "parentId", "createdBy", "childName", "gradeLevel", "subCity", "locationDetail",
           "weakSubjects", "sessionsPerWeek", "budgetEtb", "preferredTutorGender", notes, status, "createdAt")
-         VALUES (gen_random_uuid()::text, $1, 'PARENT', $2, $3, $4, $5, $6, $7, $8, $9, 'OPEN', now())
+         VALUES (gen_random_uuid()::text, $1, 'PARENT', $2, $3, $4, $5, $6, $7, $8, $9, $10, 'OPEN', now())
          RETURNING id`,
-        [parent.id, grade, subCity, location, weakSubjects, sessions, budget, gender, notes],
+        [parent.id, childName, grade, subCity, location, weakSubjects, sessions, budget, gender, notes],
       );
       await client.query(
         `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")

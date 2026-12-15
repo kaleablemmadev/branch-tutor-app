@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Phone, Users, MapPin, BookOpen, CalendarDays, Wallet, UserRound, StickyNote } from 'lucide-react';
+import { Phone, Users, MapPin, BookOpen, CalendarDays, Wallet, UserRound, StickyNote, Baby } from 'lucide-react';
 
 const ERRORS: Record<string, string> = {
   contact: 'Please enter a phone number or Telegram @username.',
@@ -54,7 +54,12 @@ async function ParentForm({ error }: { error?: string }) {
           </div>
         </Step>
 
-        <Step n={2} title="Child's grade (one request per grade)">
+        <Step n={2} title="Child's name or nickname (optional)">
+          <div className="flex items-center gap-2"><Baby className="h-4 w-4 shrink-0 text-muted-foreground"/><Input name="childName" maxLength={60} placeholder="e.g. Sami (nickname is fine)"/></div>
+          <p className="text-xs text-muted-foreground">This label is private to your parent dashboard. Agencies and tutors will not see it.</p>
+        </Step>
+
+        <Step n={3} title="Child's grade (one request per grade)">
           <div className="grid grid-cols-3 gap-2">
             {GRADES.map((g) => (
               <label key={g} className="group cursor-pointer">
@@ -65,7 +70,7 @@ async function ParentForm({ error }: { error?: string }) {
           </div>
         </Step>
 
-        <Step n={3} title="Sub-city">
+        <Step n={4} title="Sub-city">
           <div className="grid grid-cols-2 gap-2">
             {SUB_CITIES.map((city) => (
               <label key={city} className="group cursor-pointer">
@@ -79,7 +84,7 @@ async function ParentForm({ error }: { error?: string }) {
           <Input name="locationDetail" maxLength={200} placeholder="Nearby landmark (optional)" />
         </Step>
 
-        <Step n={4} title="Sessions and budget">
+        <Step n={5} title="Sessions and budget">
           <Card>
             <CardContent className="space-y-5 p-4">
               <div className="space-y-2">
@@ -101,7 +106,7 @@ async function ParentForm({ error }: { error?: string }) {
           </Card>
         </Step>
 
-        <Step n={5} title="Tutor gender">
+        <Step n={6} title="Tutor gender">
           <div className="grid grid-cols-3 gap-2">
             {[{ v: 'ANY', l: 'Any' }, { v: 'MALE', l: 'Male' }, { v: 'FEMALE', l: 'Female' }].map((g) => (
               <label key={g.v} className="group cursor-pointer">
@@ -112,7 +117,7 @@ async function ParentForm({ error }: { error?: string }) {
           </div>
         </Step>
 
-        <Step n={6} title="Details (optional)">
+        <Step n={7} title="Details (optional)">
           <Card>
             <CardContent className="space-y-4 p-4">
               <div className="flex items-center gap-2"><BookOpen className="h-4 w-4 shrink-0 text-muted-foreground" /><Input name="weakSubjects" maxLength={300} placeholder="Subjects, e.g. Mathematics, English" /></div>

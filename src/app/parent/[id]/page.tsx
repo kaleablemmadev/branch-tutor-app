@@ -25,12 +25,12 @@ async function ParentRequestDetailContent({ params, searchParams }: { params: Pr
   if (!parentRows[0]) redirect('/register/parent');
 
   const { rows } = await pool.query<{
-    id: string; gradeLevel: string; subCity: string; locationDetail: string | null;
+    id: string; childName: string | null; gradeLevel: string; subCity: string; locationDetail: string | null;
     weakSubjects: string | null; sessionsPerWeek: number; budgetEtb: number | null;
     preferredTutorGender: string | null; notes: string | null; status: string;
     createdAt: Date; assignmentCount: number; replacementOfRequestId: string | null;
   }>(
-    `SELECT r.id, r."gradeLevel", r."subCity", r."locationDetail", r."weakSubjects",
+    `SELECT r.id, r."childName", r."gradeLevel", r."subCity", r."locationDetail", r."weakSubjects",
             r."sessionsPerWeek", r."budgetEtb", r."preferredTutorGender", r.notes,
             r.status, r."createdAt", r."replacementOfRequestId",
             (SELECT count(*)::int FROM "Assignment" a WHERE a."requestId" = r.id) AS "assignmentCount"
@@ -58,7 +58,7 @@ async function ParentRequestDetailContent({ params, searchParams }: { params: Pr
   return (
     <main className="space-y-6">
       <Link href="/parent" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> All requests</Link>
-      <header className="space-y-2"><p className="text-sm font-medium text-primary">Parent request</p><div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">{request.gradeLevel} · {request.subCity}</h1><Badge variant={request.status === 'OPEN' ? 'success' : 'secondary'}>{request.status.toLowerCase()}</Badge></div><p className="text-sm text-muted-foreground">Created {new Date(request.createdAt).toLocaleDateString('en-GB')}{request.replacementOfRequestId ? ' · Replacement request' : ''}</p></header>
+      <header className="space-y-2"><p className="text-sm font-medium text-primary">Parent request</p><div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">{request.childName ? request.childName + " · " : ""}{request.gradeLevel} · {request.subCity}</h1><Badge variant={request.status === 'OPEN' ? 'success' : 'secondary'}>{request.status.toLowerCase()}</Badge></div><p className="text-sm text-muted-foreground">Created {new Date(request.createdAt).toLocaleDateString('en-GB')}{request.replacementOfRequestId ? ' · Replacement request' : ''}</p></header>
       {query.updated === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your request was updated.</p> : null}
       {query.feedback === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Thank you. Your feedback was saved.</p> : null}
       {query.error === 'feedback' || query.error === 'feedback_locked' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">Feedback could not be saved. Confirm that the placement is complete and try again.</p> : null}
@@ -89,6 +89,7 @@ async function ParentRequestDetailContent({ params, searchParams }: { params: Pr
         <div><h2 className="font-semibold">Request details</h2><p className="text-sm text-muted-foreground">{editable ? 'You can update these details while agencies have not started processing the request.' : 'This request is locked because an agency has started processing it or it is no longer open.'}</p></div>
         <form action={updateParentRequest} className="space-y-4">
           <input type="hidden" name="requestId" value={id}/>
+          <div className="space-y-2"><Label htmlFor="childName">Child's name or nickname (private)</Label><Input id="childName" name="childName" maxLength={60} defaultValue={request.childName ?? ""} disabled={!editable}/></div>
           <div className="space-y-2"><Label htmlFor="gradeLevel">Child's grade</Label><select id="gradeLevel" name="gradeLevel" defaultValue={request.gradeLevel} disabled={!editable} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm">{GRADES.map(g => <option key={g} value={g}>{g}</option>)}</select></div>
           <div className="space-y-2"><Label htmlFor="subCity">Sub-city</Label><select id="subCity" name="subCity" defaultValue={request.subCity} disabled={!editable} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm">{SUB_CITIES.map(c => <option key={c} value={c}>{c}</option>)}</select></div>
           <div className="space-y-2"><Label htmlFor="locationDetail">Nearby landmark</Label><Input id="locationDetail" name="locationDetail" defaultValue={request.locationDetail ?? ''} maxLength={200} disabled={!editable}/></div>
