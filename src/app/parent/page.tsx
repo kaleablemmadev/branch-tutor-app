@@ -10,7 +10,8 @@ import { Plus, ChevronRight } from 'lucide-react';
 
 type RequestRow = { id: string; gradeLevel: string; subCity: string; status: string; sessionsPerWeek: number; budgetEtb: number | null; createdAt: Date; agencyName: string | null; assignmentStatus: string | null };
 
-async function ParentHome() {
+async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: string }> }) {
+  const params = await searchParams;
   const session = await getSession();
   if (!session) redirect('/signin?next=/parent');
 
@@ -34,6 +35,7 @@ async function ParentHome() {
         <p className="text-sm font-medium text-primary">Parent</p>
         <h1 className="text-3xl font-semibold tracking-tight">Your requests</h1>
       </header>
+      {params.closed === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your request has been closed.</p> : null}
       <Button asChild size="lg" className="w-full"><Link href="/register/parent"><Plus className="h-4 w-4" /> New request</Link></Button>
       <p className="text-xs text-muted-foreground">Each request represents one child/grade. Open a request to edit it or follow agency progress.</p>
       {requests.length === 0 ? <p className="text-sm text-muted-foreground">No requests yet.</p> : null}
@@ -57,10 +59,10 @@ async function ParentHome() {
   );
 }
 
-export default function ParentPage() {
+export default function ParentPage({ searchParams }: { searchParams: Promise<{ closed?: string }> }) {
   return (
     <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}>
-      <ParentHome />
+      <ParentHome searchParams={searchParams} />
     </Suspense>
   );
 }
