@@ -66,7 +66,7 @@ async function BusinessParentRequestsContent({ searchParams }: { searchParams: P
 
   const rankedTutorsByAssignment = new Map(assignments.map((assignment) => {
     const requestedSubjects = (assignment.weakSubjects ?? '')
-      .split(/[,;\\n]/)
+      .split(/[,;\n]/)
       .map((subject) => subject.trim().toLocaleLowerCase())
       .filter(Boolean);
     const ranked = tutors
