@@ -8,6 +8,8 @@ import OfferSearch, { type OfferCard } from './search/OfferSearch';
 import DetailsCard from './DetailsCard';
 import NotificationBar from '@/components/NotificationBar';
 import PushOptIn from '@/components/PushOptIn';
+import LanguageToggle from '@/components/LanguageToggle';
+import { getStrings } from '@/lib/i18n';
 import { Card, CardContent } from '@/components/ui/card';
 import { pool } from '@/lib/db';
 
@@ -18,6 +20,7 @@ function pay(salaryUnit: string, salaryAmountEtb: number | null, monthly: number
 }
 
 async function TutorHome() {
+  const { lang, t } = await getStrings();
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor');
   const profile = await getTutorProfile(Number(session.telegramId));
@@ -58,7 +61,7 @@ async function TutorHome() {
     <main className="wide space-y-6">
       <header className="rise space-y-1">
         <p className="text-sm font-medium text-primary">Branch Tutor</p>
-        <h1 className="text-3xl font-semibold tracking-tight">Open offers</h1>
+        <div className="flex items-start justify-between gap-3"><h1 className="text-3xl font-semibold tracking-tight">{t.openOffers}</h1><LanguageToggle label={t.language} next={lang === 'am' ? 'en' : 'am'} /></div>
         <PushOptIn />
         <NotificationBar />
       </header>

@@ -1,21 +1,25 @@
 import Link from 'next/link';
 import { ArrowRight, BookOpenCheck, BriefcaseBusiness, GraduationCap, UsersRound } from 'lucide-react';
+import { getStrings } from '@/lib/i18n';
+import LanguageToggle from '@/components/LanguageToggle';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 
-const roles = [
-  { href: '/register/tutor', label: 'I am a tutor', hint: 'Discover teaching opportunities that match your skills.', detail: 'Find your next classroom', icon: GraduationCap },
-  { href: '/register/business', label: 'I run a business', hint: 'Connect with qualified tutors and grow your learning network.', detail: 'Build your teaching team', icon: BriefcaseBusiness },
-  { href: '/register/parent', label: 'I am a parent', hint: 'Find the right learning support for your child.', detail: 'Support their progress', icon: UsersRound },
+const rolesFor = (t: Awaited<ReturnType<typeof getStrings>>['t']) => [
+  { href: '/register/tutor', label: t.tutor, hint: 'Discover teaching opportunities that match your skills.', detail: 'Find your next classroom', icon: GraduationCap },
+  { href: '/register/business', label: t.business, hint: 'Connect with qualified tutors and grow your learning network.', detail: 'Build your teaching team', icon: BriefcaseBusiness },
+  { href: '/register/parent', label: t.parent, hint: 'Find the right learning support for your child.', detail: 'Support their progress', icon: UsersRound },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const { lang, t } = await getStrings();
+  const roles = rolesFor(t);
   return (
     <main className="wide mx-auto max-w-6xl space-y-10 sm:space-y-14">
       <header className="rise flex items-center justify-between">
         <Link href="/" className="inline-flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm"><BookOpenCheck className="h-5 w-5" /></span>
-          <span><span className="block text-base font-bold tracking-tight">Branch Tutor</span><span className="block text-[11px] font-medium text-muted-foreground">Learning grows together</span></span>
+          <span><span className="block text-base font-bold tracking-tight">Branch Tutor</span><span className="block text-[11px] font-medium text-muted-foreground">{t.tagline}</span></span>
         </Link>
         <Button asChild variant="outline" size="sm"><Link href="/signin">Sign in</Link></Button>
       </header>
@@ -37,7 +41,7 @@ export default function Home() {
       <section id="get-started" className="space-y-5">
         <div className="space-y-2">
           <p className="text-sm font-semibold text-primary">Your journey starts here</p>
-          <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">How will you use Branch Tutor?</h2>
+          <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t.howUse}</h2>
           <p className="max-w-xl text-sm leading-6 text-muted-foreground">Choose the path that fits you. We will help you get set up in just a few steps.</p>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
@@ -58,6 +62,7 @@ export default function Home() {
         </div>
       </section>
 
+      <div className="flex justify-center"><LanguageToggle label={t.language} next={lang === 'am' ? 'en' : 'am'} /></div>
       <footer className="border-t border-border pt-5 text-center text-xs text-muted-foreground">A connected learning community · Branch Tutor</footer>
     </main>
   );

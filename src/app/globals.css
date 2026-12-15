@@ -104,3 +104,8 @@ body::after {
   body::before, body::after, .rise, .pulse-ring { animation: none; }
   .shimmer, .shimmer:hover { transition: none; }
 }
+
+/* Amharic text uses an Ethiopic-capable font. */
+html[lang="am"] body {
+  font-family: 'Noto Sans Ethiopic', system-ui, sans-serif;
+}
