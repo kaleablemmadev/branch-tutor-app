@@ -329,28 +329,32 @@ export async function bulkUpdateApplicantStages(formData: FormData) {
   if (!(await canManageOffer(offerId, Number(session.telegramId), 'applicants:manage'))) redirect('/business');
 
   const client = await pool.connect();
-  let registeredUpdated = 0;
-  let externalUpdated = 0;
+  let registeredTutorIds: string[] = [];
+  let externalApplicantIds: string[] = [];
   try {
     await client.query('BEGIN');
     if (tutorIds.length) {
-      const result = await client.query(
+      const result = await client.query<{ telegramId: string }>(
         `UPDATE "OfferApplication" a SET "pipelineStage" = $3
          FROM "TelegramSubscriber" s
          WHERE s.id = a."subscriberId" AND s."telegramId" = ANY($2::bigint[])
-           AND a."offerId" = $1 AND a.status = 'PENDING'`,
+           AND a."offerId" = $1 AND a.status = 'PENDING'
+           AND a."pipelineStage" IS DISTINCT FROM $3
+         RETURNING s."telegramId"::text AS "telegramId"`,
         [offerId, tutorIds.map(Number), stage],
       );
-      registeredUpdated = result.rowCount ?? 0;
+      registeredTutorIds = result.rows.map((row) => row.telegramId);
     }
     if (externalIds.length) {
-      const result = await client.query(
+      const result = await client.query<{ id: string }>(
         `UPDATE "ExternalTutorApplication" SET "pipelineStage" = $3
          WHERE "offerId" = $1 AND id::text = ANY($2::text[])
-           AND "pipelineStage" NOT IN ('ACCEPTED', 'REJECTED')`,
+           AND "pipelineStage" NOT IN ('ACCEPTED', 'REJECTED')
+           AND "pipelineStage" IS DISTINCT FROM $3
+         RETURNING id::text AS id`,
         [offerId, externalIds, stage],
       );
-      externalUpdated = result.rowCount ?? 0;
+      externalApplicantIds = result.rows.map((row) => row.id);
     }
     await client.query('COMMIT');
   } catch (error) {
@@ -360,9 +364,14 @@ export async function bulkUpdateApplicantStages(formData: FormData) {
     client.release();
   }
 
-  if (registeredUpdated || externalUpdated) {
-    await recordOfferAuditEvent(Number(session.telegramId), offerId, 'APPLICANTS_BULK_STAGE_UPDATED', {
-      stage, registeredUpdated, externalUpdated,
+  for (const tutorTelegramId of registeredTutorIds) {
+    await recordOfferAuditEvent(Number(session.telegramId), offerId, 'APPLICANT_STAGE_UPDATED', {
+      tutorTelegramId: Number(tutorTelegramId), stage, source: 'BULK',
+    });
+  }
+  for (const externalApplicantId of externalApplicantIds) {
+    await recordOfferAuditEvent(Number(session.telegramId), offerId, 'EXTERNAL_APPLICANT_STAGE_UPDATED', {
+      externalApplicantId, stage, source: 'BULK',
     });
   }
   revalidatePath(`/business/offers/${offerId}`);
