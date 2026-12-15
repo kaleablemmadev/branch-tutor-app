@@ -10,7 +10,10 @@ import { parseSubjects } from '@/lib/tutor-rules';
 export async function submitExternalTutorApplication(formData: FormData) {
   const token = String(formData.get('token') ?? '').trim();
   const fullName = String(formData.get('fullName') ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
-  const phoneNumber = String(formData.get('phoneNumber') ?? '').replace(/[\s()-]/g, '').trim();
+  const phoneInput = String(formData.get('phoneNumber') ?? '').trim();
+  const phoneDigits = phoneInput.replace(/\D/g, '');
+  const normalizedDigits = phoneDigits.startsWith('0') ? `251${phoneDigits.slice(1)}` : phoneDigits;
+  const phoneNumber = `+${normalizedDigits}`;
   const subCity = String(formData.get('subCity') ?? '');
   const grades = [...new Set(formData.getAll('grades').map(String).filter((grade) => (GRADES as readonly string[]).includes(grade)))];
   const parsedSubjects = parseSubjects(String(formData.get('subjects') ?? ''));
@@ -21,7 +24,7 @@ export async function submitExternalTutorApplication(formData: FormData) {
   const consent = formData.get('consent') === 'on';
 
   if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) redirect('/apply/invalid');
-  if (fullName.length < 2 || !/^\+?\d{9,15}$/.test(phoneNumber) ||
+  if (fullName.length < 2 || !/^\d{9,15}$/.test(normalizedDigits) ||
       !(SUB_CITIES as readonly string[]).includes(subCity) ||
       grades.length === 0 || parsedSubjects.error || parsedSubjects.values.length === 0 ||
       ![null, 'MALE', 'FEMALE'].includes(gender) || !consent) {
@@ -60,6 +63,7 @@ export async function submitExternalTutorApplication(formData: FormData) {
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
+    if ((error as { code?: string }).code === '23505') redirect(`/apply/${token}?error=duplicate`);
     throw error;
   } finally {
     client.release();
