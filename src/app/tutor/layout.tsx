@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import TutorMobileNav from './TutorMobileNav';
 import PullToRefresh from './PullToRefresh';
 
@@ -5,7 +6,7 @@ export default function TutorLayout({ children }: Readonly<{ children: React.Rea
   return (
     <>
       <PullToRefresh>{children}</PullToRefresh>
-      <TutorMobileNav />
+      <Suspense fallback={null}><TutorMobileNav /></Suspense>
     </>
   );
 }
