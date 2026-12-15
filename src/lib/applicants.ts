@@ -36,10 +36,10 @@ const SELECT = `
   LEFT JOIN "Sefer" sf ON sf.id = s."seferId"
   LEFT JOIN "PlacementOutcome" p ON p."subscriberId" = s.id AND p."offerId" = a."offerId"`;
 
-// Applicants for one offer, only if the signed-in owner owns the offer's business.
+// Applicants for one offer, only if the signed-in user has applicant-view access.
 export async function listApplicants(offerId: string, ownerTelegramId: number): Promise<Applicant[]> {
   const { rows } = await pool.query(
-    `${SELECT} WHERE a."offerId" = $1 AND o."telegramUserId" = $2 ORDER BY a."appliedAt" DESC`,
+    `${SELECT} WHERE a."offerId" = $1 AND (o."telegramUserId" = $2 OR EXISTS (SELECT 1 FROM "OrganizationMember" m WHERE m."organizationId" = o.id AND m."telegramUserId" = $2 AND m."revokedAt" IS NULL AND 'applicants:view' = ANY(m.permissions))) ORDER BY a."appliedAt" DESC`,
     [offerId, ownerTelegramId],
   );
   return rows.map(toApplicant);
@@ -47,7 +47,7 @@ export async function listApplicants(offerId: string, ownerTelegramId: number): 
 
 export async function getApplicant(offerId: string, tutorId: string, ownerTelegramId: number): Promise<Applicant | null> {
   const { rows } = await pool.query(
-    `${SELECT} WHERE a."offerId" = $1 AND s."telegramId" = $2 AND o."telegramUserId" = $3`,
+    `${SELECT} WHERE a."offerId" = $1 AND s."telegramId" = $2 AND (o."telegramUserId" = $3 OR EXISTS (SELECT 1 FROM "OrganizationMember" m WHERE m."organizationId" = o.id AND m."telegramUserId" = $3 AND m."revokedAt" IS NULL AND 'applicants:view' = ANY(m.permissions)))`,
     [offerId, Number(tutorId), ownerTelegramId],
   );
   return rows[0] ? toApplicant(rows[0]) : null;
