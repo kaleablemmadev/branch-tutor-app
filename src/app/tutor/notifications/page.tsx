@@ -15,6 +15,8 @@ type NotificationRow = {
   gradeLevel: string | null;
   title: string | null;
   subCity: string | null;
+  salaryUnit: string | null;
+  salaryAmountEtb: number | null;
   monthlySalaryEtb: number | null;
   status: 'QUEUED' | 'SENT' | 'ANSWERED' | string;
   createdAt: Date;
@@ -34,7 +36,7 @@ async function TutorNotificationsContent({ searchParams }: { searchParams: Promi
             n.payload->>'gradeLevel' AS "gradeLevel",
             CASE WHEN n.type = 'PARENT_INTRODUCTION' THEN 'Your tutor profile was shared with a parent' ELSE t.title END AS title,
             COALESCE(t."subCity", n.payload->>'subCity') AS "subCity",
-            t."monthlySalaryEtb", n.status, n."createdAt"
+            t."salaryUnit", t."salaryAmountEtb", t."monthlySalaryEtb", n.status, n."createdAt"
      FROM "AppNotification" n
      JOIN "TelegramSubscriber" s ON s.id = n."subscriberId"
      LEFT JOIN "TutoringOffer" t ON t.id = n.payload->>'offerId'
@@ -83,7 +85,7 @@ async function TutorNotificationsContent({ searchParams }: { searchParams: Promi
                     ) : (
                       <p className="font-medium">{item.title ?? 'Tutoring offer'}</p>
                     )}
-                    <p className="text-sm text-muted-foreground">{item.subCity ?? 'Location unavailable'}{item.type === 'PARENT_INTRODUCTION' ? ` · ${item.gradeLevel ?? 'Tutoring'}` : item.monthlySalaryEtb != null ? ` · ${Number(item.monthlySalaryEtb).toLocaleString('en-ET')} ETB/month` : ''} · {new Date(item.createdAt).toLocaleString('en-GB')}</p>
+                    <p className="text-sm text-muted-foreground">{item.subCity ?? 'Location unavailable'}{item.type === 'PARENT_INTRODUCTION' ? ` · ${item.gradeLevel ?? 'Tutoring'}` : item.salaryAmountEtb != null ? ` · ${Number(item.salaryAmountEtb).toLocaleString('en-ET')} ETB/${item.salaryUnit === 'HOUR' ? 'hour' : 'month'}` : ''} · {new Date(item.createdAt).toLocaleString('en-GB')}</p>
                   </div>
                   <Badge variant={item.type === 'PARENT_INTRODUCTION' ? 'success' : item.status === 'ANSWERED' ? 'success' : item.status === 'QUEUED' ? 'warning' : 'secondary'}>
                     {item.type === 'PARENT_INTRODUCTION' ? 'Profile shared' : item.status === 'ANSWERED' ? 'Responded' : item.status === 'QUEUED' ? 'Waiting' : 'Delivered'}
