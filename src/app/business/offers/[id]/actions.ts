@@ -69,7 +69,7 @@ export async function updateApplicantStage(formData: FormData) {
   const tutorId = String(formData.get('tutorId') ?? '').trim();
   const stage = String(formData.get('stage') ?? '');
   const allowed = ['NEW', 'REVIEWING', 'SHORTLISTED', 'ACCEPTED', 'REJECTED'] as const;
-  if (!offerId || !/^\\d+$/.test(tutorId) || !allowed.includes(stage as typeof allowed[number])) redirect('/business');
+  if (!offerId || !/^\d+$/.test(tutorId) || !allowed.includes(stage as typeof allowed[number])) redirect('/business');
   if (!(await ownsOffer(offerId, Number(session.telegramId)))) redirect('/business');
 
   const status = stage === 'ACCEPTED' ? 'ACCEPTED' : stage === 'REJECTED' ? 'REJECTED' : 'PENDING';
@@ -113,14 +113,14 @@ export async function updateOffer(formData: FormData) {
   const offerId = String(formData.get('offerId') ?? '').trim();
   if (!offerId || !(await ownsOffer(offerId, Number(session.telegramId)))) redirect('/business');
 
-  const title = String(formData.get('title') ?? '').replace(/\\s+/g, ' ').trim().slice(0, 80);
+  const title = String(formData.get('title') ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
   const grades = [...new Set(formData.getAll('grades').map(String).filter((g) => (GRADES as readonly string[]).includes(g)))];
   const parsedSubjects = parseSubjects(String(formData.get('subjects') ?? ''));
-  const locationDetail = String(formData.get('locationDetail') ?? '').replace(/\\s+/g, ' ').trim().slice(0, 80);
+  const locationDetail = String(formData.get('locationDetail') ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
   const sessionsPerWeek = Number(formData.get('sessionsPerWeek'));
   const sessionHours = Number(formData.get('sessionHours'));
   const salaryUnit = String(formData.get('salaryUnit') ?? '');
-  const salaryAmountEtb = Number(String(formData.get('salaryAmountEtb') ?? '').replace(/[ ,\\s]/g, ''));
+  const salaryAmountEtb = Number(String(formData.get('salaryAmountEtb') ?? '').replace(/[ ,\s]/g, ''));
   const genderRaw = String(formData.get('preferredTutorGender') ?? '');
   const preferredTutorGender = genderRaw === 'ANY' ? null : genderRaw;
   const requirements = String(formData.get('requirements') ?? '').trim().slice(0, 200) || null;
