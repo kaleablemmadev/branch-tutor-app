@@ -23,7 +23,11 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
   const { rows } = await pool.query<{ title: string; subCity: string; status: string }>(
     `SELECT t.title, t."subCity", t.status FROM "TutoringOffer" t
      JOIN "Organization" o ON o.id = t."organizationId"
-     WHERE t.id = $1 AND o."telegramUserId" = $2`,
+     WHERE t.id = $1 AND (o."telegramUserId" = $2 OR EXISTS (
+       SELECT 1 FROM "OrganizationMember" m
+       WHERE m."organizationId" = o.id AND m."telegramUserId" = $2
+         AND m."revokedAt" IS NULL AND 'applicants:view' = ANY(m.permissions)
+     ))`,
     [id, Number(session.telegramId)],
   );
   if (!rows[0]) notFound();
@@ -38,7 +42,11 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
      FROM "ExternalTutorApplication" a
      JOIN "TutoringOffer" t ON t.id = a."offerId"
      JOIN "Organization" o ON o.id = t."organizationId"
-     WHERE a."offerId" = $1 AND o."telegramUserId" = $2
+     WHERE a."offerId" = $1 AND (o."telegramUserId" = $2 OR EXISTS (
+       SELECT 1 FROM "OrganizationMember" m
+       WHERE m."organizationId" = o.id AND m."telegramUserId" = $2
+         AND m."revokedAt" IS NULL AND 'applicants:view' = ANY(m.permissions)
+     ))
      ORDER BY a."createdAt" DESC`,
     [id, Number(session.telegramId)],
   );
