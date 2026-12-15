@@ -1,4 +1,6 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
+import { Bell, ClipboardList } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/session';
 import { getTutorProfile, searchOffers } from '@/lib/tutors';
@@ -62,6 +64,10 @@ async function TutorHome() {
       <header className="rise space-y-1">
         <p className="text-sm font-medium text-primary">Branch Tutor</p>
         <div className="flex items-start justify-between gap-3"><h1 className="text-3xl font-semibold tracking-tight">{t.openOffers}</h1><LanguageToggle label={t.language} next={lang === 'am' ? 'en' : 'am'} /></div>
+        <div className="flex flex-wrap gap-2 pt-2">
+          <Link href="/tutor/notifications" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition hover:bg-muted"><Bell className="h-4 w-4" /> Notification centre</Link>
+          <Link href="/tutor/applications" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition hover:bg-muted"><ClipboardList className="h-4 w-4" /> My applications</Link>
+        </div>
         <PushOptIn />
         <NotificationBar t={t} />
       </header>
