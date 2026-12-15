@@ -54,7 +54,7 @@ export async function updateParentRequest(formData: FormData) {
 
   await pool.query(
     `UPDATE "ParentChild" c SET name = $3, "updatedAt" = now()
-     WHERE c.id = (SELECT r."childId" FROM "ParentRequest" r WHERE r.id = $1 AND r."parentId" = $2)`,
+     WHERE $3 IS NOT NULL AND c.id = (SELECT r."childId" FROM "ParentRequest" r WHERE r.id = $1 AND r."parentId" = $2)`,
     [requestId, parent.id, childName],
   );
 
