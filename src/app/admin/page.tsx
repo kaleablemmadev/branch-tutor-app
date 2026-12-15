@@ -101,7 +101,7 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
 
   const maxDaily = Math.max(1, ...daily.map((d) => d.applications));
 
-  // Review lists only. Nothing is deleted or changed from here.
+  // Stale-offer and quiet-tutor lists are review-only; no cleanup runs automatically.
   const { rows: staleOffers } = await pool.query<{ title: string; subCity: string; postedAt: Date }>(
     `SELECT title, "subCity", "postedAt" FROM "TutoringOffer"
      WHERE status = 'OPEN' AND "postedAt" < now() - interval '30 days'
