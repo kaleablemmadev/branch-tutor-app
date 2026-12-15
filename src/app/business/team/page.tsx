@@ -1,6 +1,7 @@
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
+import Link from 'next/link';
 import { Users, ShieldCheck, UserRound, UserX, History } from 'lucide-react';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
@@ -98,7 +99,7 @@ async function TeamContent({ searchParams }: { searchParams: Promise<{ error?: s
           <input type="search" name="q" defaultValue={searchTerm} maxLength={80} placeholder="Search name, username or Telegram ID…" className="h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm"/>
           <select name="status" defaultValue={statusFilter} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="ALL">All members</option><option value="ACTIVE">Active only</option><option value="REVOKED">Revoked only</option></select>
           <Button type="submit" variant="outline">Filter members</Button>
-          {(searchTerm || statusFilter !== 'ALL') ? <Button asChild type="button" variant="ghost"><a href="/business/team">Clear filters</a></Button> : null}
+          {(searchTerm || statusFilter !== 'ALL') ? <Button asChild type="button" variant="ghost"><Link href="/business/team">Clear filters</Link></Button> : null}
         </form>
         <p className="text-xs text-muted-foreground">{members.length} matching team member{members.length === 1 ? '' : 's'}{members.length === 100 ? ' · latest 100' : ''}</p>
         {members.length ? <ul className="space-y-3">{members.map(member => (
