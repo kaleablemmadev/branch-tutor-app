@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowLeft, Bell } from 'lucide-react';
@@ -15,7 +16,7 @@ type NotificationRow = {
   createdAt: Date;
 };
 
-export default async function TutorNotificationsPage() {
+async function TutorNotificationsContent() {
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor/notifications');
 
@@ -70,5 +71,14 @@ export default async function TutorNotificationsPage() {
       )}
       {rows.length === 50 ? <p className="text-center text-xs text-muted-foreground">Showing the latest 50 notifications.</p> : null}
     </main>
+  );
+}
+
+
+export default function TutorNotificationsPage() {
+  return (
+    <Suspense fallback={<main className="wide p-6 text-sm text-muted-foreground">Loading…</main>}>
+      <TutorNotificationsContent />
+    </Suspense>
   );
 }
