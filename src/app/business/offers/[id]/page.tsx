@@ -14,7 +14,7 @@ import DownloadButtons from './DownloadButtons';
 import ExternalTutorInviteManager from './ExternalTutorInviteManager';
 import ApplicantComparison from './ApplicantComparison';
 import BulkApplicantReview from './BulkApplicantReview';
-import { saveOwnerNote, confirmPlacementOwner, remindTutorPlacement, updateApplicantStage, updateExternalApplicantStage, setOfferStatus } from './actions';
+import { saveOwnerNote, saveExternalOwnerNote, confirmPlacementOwner, remindTutorPlacement, updateApplicantStage, updateExternalApplicantStage, setOfferStatus } from './actions';
 
 async function Applicants({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string; stage?: string; q?: string }> }) {
   await connection();
