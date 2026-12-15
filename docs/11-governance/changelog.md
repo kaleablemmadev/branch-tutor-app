@@ -6,3 +6,4 @@
 - Recorded current architecture, requirements, workflow boundaries, database observations and quality risks.
 - Added bounded Telegram requests and API-level success validation.
 - Added a single PostgreSQL idle-client error listener; no database schema change.
+- Reduced tutor home dashboard summary loading from three sequential PostgreSQL round trips to one query; no schema change.
