@@ -16,7 +16,10 @@ type NotificationRow = {
   createdAt: Date;
 };
 
-async function TutorNotificationsContent() {
+async function TutorNotificationsContent({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
+  const params = await searchParams;
+  const statusFilter = ['QUEUED', 'SENT', 'ANSWERED'].includes(params.status ?? '') ? params.status! : 'ALL';
+  const searchTerm = String(params.q ?? '').trim().slice(0, 80);
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor/notifications');
 
@@ -27,9 +30,12 @@ async function TutorNotificationsContent() {
      JOIN "TelegramSubscriber" s ON s.id = n."subscriberId"
      LEFT JOIN "TutoringOffer" t ON t.id = n.payload->>'offerId'
      WHERE s."telegramId" = $1 AND n.type = 'OFFER'
+       AND ($2 = 'ALL' OR n.status = $2)
+       AND ($3 = '' OR COALESCE(t.title, 'Tutoring offer') ILIKE '%' || $3 || '%'
+            OR COALESCE(t."subCity", '') ILIKE '%' || $3 || '%')
      ORDER BY n."createdAt" DESC
-     LIMIT 50`,
-    [Number(session.telegramId)],
+     LIMIT 100`,
+    [Number(session.telegramId), statusFilter, searchTerm],
   );
 
   return (
@@ -42,6 +48,12 @@ async function TutorNotificationsContent() {
         <p className="text-sm text-muted-foreground">Your latest offer notifications, including queued and previously delivered offers.</p>
       </header>
 
+      <form method="get" className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_160px_auto]">
+        <input type="search" name="q" defaultValue={searchTerm} maxLength={80} placeholder="Search offer or area…" className="h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm"/>
+        <select name="status" defaultValue={statusFilter} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="ALL">All statuses</option><option value="QUEUED">Waiting</option><option value="SENT">Delivered</option><option value="ANSWERED">Responded</option></select>
+        <button type="submit" className="h-10 rounded-lg border px-4 text-sm font-medium hover:bg-muted">Filter</button>
+      </form>
+      <p className="text-xs text-muted-foreground">{rows.length} matching notification{rows.length === 1 ? '' : 's'}{rows.length === 100 ? ' · latest 100' : ''}</p>
       {rows.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">You don&apos;t have any offer notifications yet.</CardContent></Card>
       ) : (
@@ -75,10 +87,10 @@ async function TutorNotificationsContent() {
 }
 
 
-export default function TutorNotificationsPage() {
+export default function TutorNotificationsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   return (
     <Suspense fallback={<main className="wide p-6 text-sm text-muted-foreground">Loading…</main>}>
-      <TutorNotificationsContent />
+      <TutorNotificationsContent searchParams={searchParams} />
     </Suspense>
   );
 }
