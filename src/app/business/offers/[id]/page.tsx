@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect, notFound } from 'next/navigation';
@@ -11,6 +12,7 @@ import DownloadButtons from './DownloadButtons';
 import { saveOwnerNote, confirmPlacementOwner } from './actions';
 
 async function Applicants({ params }: { params: Promise<{ id: string }> }) {
+  await connection();
   const session = await getSession();
   if (!session) redirect('/signin?next=/business');
   const { id } = await params;

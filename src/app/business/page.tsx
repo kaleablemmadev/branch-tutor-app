@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -26,6 +27,7 @@ async function benchmarkFor(subCity: string): Promise<Benchmark> {
 }
 
 async function BusinessHome({ searchParams }: { searchParams: Promise<{ created?: string; location?: string; error?: string }> }) {
+  await connection();
   const session = await getSession();
   if (!session) redirect('/signin?next=/business');
   const account = (await getAccount(session.telegramId)).business;

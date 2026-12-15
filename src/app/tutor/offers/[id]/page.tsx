@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect, notFound } from 'next/navigation';
@@ -14,6 +15,7 @@ import { reportOffer } from '@/app/tutor/actions-features';
 import { Button } from '@/components/ui/button';
 
 async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
+  await connection();
   const { t } = await getStrings();
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor');
