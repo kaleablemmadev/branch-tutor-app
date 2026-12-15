@@ -164,7 +164,8 @@ export async function updateApplicantStage(formData: FormData) {
     );
     updated = result.rows;
     if (updated.length) {
-      await recordOfferAuditEvent(Number(session.telegramId), offerId, 'APPLICANT_STAGE_UPDATED', { tutorTelegramId: Number(tutorId), stage }, client);
+      const recorded = await recordOfferAuditEvent(Number(session.telegramId), offerId, 'APPLICANT_STAGE_UPDATED', { tutorTelegramId: Number(tutorId), stage }, client);
+      if (!recorded) throw new Error('Could not record applicant stage audit event');
     }
     await client.query('COMMIT');
   } catch (error) {
@@ -311,7 +312,8 @@ export async function updateExternalApplicantStage(formData: FormData) {
     );
     rowCount = result.rowCount ?? 0;
     if (rowCount) {
-      await recordOfferAuditEvent(Number(session.telegramId), offerId, 'EXTERNAL_APPLICANT_STAGE_UPDATED', { externalApplicantId: applicantId, stage }, client);
+      const recorded = await recordOfferAuditEvent(Number(session.telegramId), offerId, 'EXTERNAL_APPLICANT_STAGE_UPDATED', { externalApplicantId: applicantId, stage }, client);
+      if (!recorded) throw new Error('Could not record external applicant stage audit event');
     }
     await client.query('COMMIT');
   } catch (error) {

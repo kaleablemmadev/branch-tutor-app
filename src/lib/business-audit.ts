@@ -37,8 +37,8 @@ export async function recordOfferAuditEvent(
   action: string,
   metadata: Record<string, unknown> = {},
   executor: QueryExecutor = pool,
-) {
-  await executor.query(
+): Promise<boolean> {
+  const result = await executor.query(
     `INSERT INTO "AuditEvent"
        ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
      SELECT s."auditRef", 'AGENCY', $3, 'OFFER',
@@ -51,6 +51,7 @@ export async function recordOfferAuditEvent(
        AND s."auditRef" IS NOT NULL`,
     [actorTelegramId, offerId, action, safeMetadata(metadata)],
   );
+  return result.rowCount === 1;
 }
 
 export async function recordOfferAuditEvents(
