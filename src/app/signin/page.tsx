@@ -1,10 +1,11 @@
 import { Suspense } from 'react';
 import SignInClient from './SignInClient';
+import { safeInternalPath } from '@/lib/safe-redirect';
 
 async function NextFromParams({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
   // Only allow in-app redirects.
-  const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : '/tutor';
+  const safeNext = safeInternalPath(next, '/tutor');
   return <SignInClient next={safeNext} />;
 }
 
