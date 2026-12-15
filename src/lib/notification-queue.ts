@@ -1,5 +1,6 @@
 import 'server-only';
 import { pool } from './db';
+import { canSeeOfferSql } from './early-access';
 
 // The app's notification stack. New matching offers are queued per tutor and shown one at a time.
 // Queued items wait on the server, so they are there when the phone comes back online.
@@ -27,6 +28,7 @@ export async function refreshQueue(telegramId: number): Promise<number> {
      WHERE s."telegramId" = $1
        AND s.status = 'ACTIVE'
        AND t.status = 'OPEN'
+       AND ${canSeeOfferSql('t', '$1::bigint')}
        AND s.grades @> t."gradeLevels"
        AND (s."minSalaryEtb" IS NULL OR s."minSalaryEtb" <= t."monthlySalaryEtb")
        AND (t."preferredTutorGender" IS NULL OR t."preferredTutorGender" = 'ANY' OR t."preferredTutorGender" = s.gender)

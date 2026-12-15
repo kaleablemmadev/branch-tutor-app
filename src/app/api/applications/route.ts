@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
+import { canSeeOfferSql } from '@/lib/early-access';
 import { getSession } from '@/lib/session';
 
 // A tutor applies to an open offer. The bot then sends the business owner the structured card.
@@ -17,6 +18,7 @@ export async function POST(request: Request) {
      SELECT s.id, t.id
      FROM "TelegramSubscriber" s
      JOIN "TutoringOffer" t ON t.id = $2 AND t.status = 'OPEN'
+       AND ${canSeeOfferSql('t', '$1::bigint')}
      JOIN "Organization" o ON o.id = t."organizationId" AND o.status IN ('ACTIVE', 'TRIAL')
      WHERE s."telegramId" = $1
        AND s."subCity" IS NOT NULL

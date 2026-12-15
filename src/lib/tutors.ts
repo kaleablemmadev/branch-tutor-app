@@ -1,5 +1,6 @@
 import 'server-only';
 import { pool } from './db';
+import { canSeeOfferSql } from './early-access';
 
 export type TutorProfile = {
   telegramId: string;
@@ -75,6 +76,7 @@ export async function searchOffers(f: OfferFilters, limit = 20): Promise<OpenOff
      JOIN "Organization" o ON o.id = t."organizationId"
      WHERE t.status = 'OPEN'
        AND o.status IN ('ACTIVE', 'TRIAL')
+       AND ${canSeeOfferSql('t', '$6::bigint')}
        AND (cardinality($1::text[]) = 0 OR t."gradeLevels" && $1::text[])
        AND (cardinality($2::text[]) = 0 OR t."subCity" = ANY($2::text[]))
        AND ($3::text IS NULL OR t."preferredTutorGender" IS NULL OR t."preferredTutorGender" = $3::text)

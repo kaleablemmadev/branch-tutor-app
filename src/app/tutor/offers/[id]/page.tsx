@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect, notFound } from 'next/navigation';
 import { ArrowLeft, MapPin, Wallet, Calendar, Building2, UserRound } from 'lucide-react';
 import { pool } from '@/lib/db';
+import { canSeeOfferSql } from '@/lib/early-access';
 import { getSession } from '@/lib/session';
 import { getTutorProfile } from '@/lib/tutors';
 import { Card, CardContent } from '@/components/ui/card';
@@ -34,7 +35,8 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
      FROM "TutoringOffer" t
      JOIN "Organization" o ON o.id = t."organizationId"
      LEFT JOIN "Sefer" sf ON sf.id = t."seferId"
-     WHERE t.id = $1 AND o.status IN ('ACTIVE', 'TRIAL')`,
+     WHERE t.id = $1 AND o.status IN ('ACTIVE', 'TRIAL')
+       AND ${canSeeOfferSql('t', '$2::bigint')}`,
     [id, Number(session.telegramId)],
   );
   const o = rows[0];
