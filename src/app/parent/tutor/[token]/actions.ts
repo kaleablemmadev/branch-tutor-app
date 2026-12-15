@@ -12,7 +12,10 @@ export async function respondToTutorIntroduction(formData: FormData) {
   if (!/^[A-Za-z0-9_-]{40,60}$/.test(token) || !['INTERESTED','NOT_INTERESTED','MORE_INFO'].includes(responseStatus)) redirect('/');
 
   const tokenHash = createHash('sha256').update(token).digest('hex');
-  const { rows } = await pool.query<{ agencyTelegramId: string | null; agencyUsername: string | null; agencyName: string; tutorName: string; parentAuditRef: string; requestId: string }>(
+  const { rows } = await pool.query<{
+    agencyTelegramId: string | null; agencyUsername: string | null; agencyName: string;
+    tutorName: string; tutorTelegramId: string; parentAuditRef: string; requestId: string;
+  }>(
     `UPDATE "ParentTutorShare" ps
      SET "responseStatus" = $2, "responseNote" = $3, "respondedAt" = now()
      FROM "ParentRequest" r, "Parent" p, "Assignment" a, "Organization" o, "TelegramSubscriber" s
@@ -21,7 +24,8 @@ export async function respondToTutorIntroduction(formData: FormData) {
        AND ps."revokedAt" IS NULL AND ps."expiresAt" > now()
        AND ps."responseStatus" = 'PENDING'
      RETURNING o."telegramUserId"::text AS "agencyTelegramId", o."telegramUsername" AS "agencyUsername", o.name AS "agencyName",
-               COALESCE(s."firstName", 'Tutor') AS "tutorName", p."auditRef"::text AS "parentAuditRef", ps."requestId"`,
+               COALESCE(s."firstName", 'Tutor') AS "tutorName", s."telegramId"::text AS "tutorTelegramId",
+               p."auditRef"::text AS "parentAuditRef", ps."requestId"`,
     [tokenHash, responseStatus, responseNote],
   );
   if (!rows[0]) redirect(`/parent/tutor/${token}?error=expired`);
@@ -35,6 +39,12 @@ export async function respondToTutorIntroduction(formData: FormData) {
   const label = responseStatus === 'INTERESTED' ? 'is interested in meeting' : responseStatus === 'NOT_INTERESTED' ? 'is not interested in this tutor' : 'requested more information about';
   if (rows[0].agencyTelegramId) {
     await sendTelegramMessage(Number(rows[0].agencyTelegramId), `Parent response for ${rows[0].tutorName}: the parent ${label} this tutor.${responseNote ? `\nNote: ${responseNote}` : ''}`);
+  }
+  if (responseStatus === 'INTERESTED' || responseStatus === 'MORE_INFO') {
+    const tutorMessage = responseStatus === 'INTERESTED'
+      ? `A parent is interested in your tutor profile for a ${rows[0].agencyName} introduction. The agency will coordinate any next steps with you.`
+      : `A parent requested more information about your tutor profile shared by ${rows[0].agencyName}. The agency will coordinate any follow-up with you.`;
+    await sendTelegramMessage(Number(rows[0].tutorTelegramId), tutorMessage);
   }
   redirect(`/parent/tutor/${token}?responded=1`);
 }
