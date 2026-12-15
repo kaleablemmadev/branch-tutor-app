@@ -58,6 +58,17 @@ export async function GET(request: Request) {
        JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
        ORDER BY a."appliedAt" DESC`,
     ));
+  } else if (type === 'external-applications') {
+    filename = 'branch-tutor-external-applications.csv';
+    ({ rows } = await pool.query(
+      `SELECT a.id, a."fullName", a."phoneNumber", a."subCity", a.grades, a.subjects,
+              a.gender, a.experience, a."pipelineStage", a."createdAt",
+              t.title AS "offerTitle", o.name AS "businessName"
+       FROM "ExternalTutorApplication" a
+       JOIN "TutoringOffer" t ON t.id = a."offerId"
+       JOIN "Organization" o ON o.id = t."organizationId"
+       ORDER BY a."createdAt" DESC`,
+    ));
   } else if (type === 'placements') {
     filename = 'branch-tutor-placements.csv';
     ({ rows } = await pool.query(
