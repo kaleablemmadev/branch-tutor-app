@@ -11,9 +11,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-async function ChildrenContent({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
+async function ChildrenContent({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; q?: string }> }) {
   await connection();
   const params = await searchParams;
+  const searchTerm = String(params.q ?? '').trim().slice(0, 60);
   const session = await getSession();
   if (!session) redirect('/signin?next=/parent/children');
   const { rows: parents } = await pool.query<{ id: string }>(
@@ -34,10 +35,10 @@ async function ChildrenContent({ searchParams }: { searchParams: Promise<{ error
        WHERE pr."childId" = c.id AND pr."parentId" = c."parentId"
        ORDER BY pr."createdAt" DESC LIMIT 1
      ) latest ON true
-     WHERE c."parentId" = $1
+     WHERE c."parentId" = $1 AND ($2 = '' OR c.name ILIKE '%' || $2 || '%')
      GROUP BY c.id, latest.id, latest."gradeLevel", latest."subCity", latest.status, latest."createdAt"
      ORDER BY c."createdAt" ASC`,
-    [parents[0].id],
+    [parents[0].id, searchTerm],
   );
 
   return (
@@ -58,9 +59,14 @@ async function ChildrenContent({ searchParams }: { searchParams: Promise<{ error
           <Button type="submit" className="sm:mt-7"><Plus className="h-4 w-4"/> Add child</Button>
         </form>
       </CardContent></Card>
+      <form method="get" className="flex flex-col gap-2 sm:flex-row">
+        <Input type="search" name="q" defaultValue={searchTerm} maxLength={60} placeholder="Find a child by name…" aria-label="Search child profiles" className="min-w-0 flex-1"/>
+        <Button type="submit" variant="outline">Search</Button>
+        {searchTerm ? <Button asChild type="button" variant="ghost"><Link href="/parent/children">Clear</Link></Button> : null}
+      </form>
       <section className="space-y-3">
-        <h2 className="font-semibold">Your children ({children.length})</h2>
-        {children.length === 0 ? <p className="text-sm text-muted-foreground">No child profiles yet. Add one above or create one when submitting your first request.</p> : null}
+        <h2 className="font-semibold">Your children ({children.length}{searchTerm ? ' found' : ''})</h2>
+        {children.length === 0 ? <p className="text-sm text-muted-foreground">{searchTerm ? 'No child profiles match that name.' : 'No child profiles yet. Add one above or create one when submitting your first request.'}</p> : null}
         {children.map((child) => <Card key={child.id}><CardContent className="space-y-3 p-4">
           <div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><Baby className="h-5 w-5 shrink-0 text-primary"/><div className="min-w-0"><p className="font-medium">{child.name}</p><p className="text-xs text-muted-foreground">{child.requestCount} {child.requestCount === 1 ? 'request' : 'requests'}</p></div></div></div>
           {child.latestRequestId ? <div className="rounded-lg bg-muted/50 p-3">
