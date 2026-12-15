@@ -8,8 +8,10 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { confirmPlacementTutor } from '../actions-features';
+import { getStrings } from '@/lib/i18n';
 
 async function MyApplications() {
+  const { t } = await getStrings();
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor/applications');
   const { rows } = await pool.query<{
@@ -28,13 +30,13 @@ async function MyApplications() {
 
   return (
     <main className="wide space-y-6 pb-16">
-      <Link href="/tutor" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Back to offers</Link>
+      <Link href="/tutor" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"><ArrowLeft className="h-4 w-4" /> {t.backToOffers}</Link>
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">My applications</h1>
-        <p className="text-sm text-muted-foreground">Status and notes from each business.</p>
+        <h1 className="text-3xl font-semibold tracking-tight">{t.applicationsTitle}</h1>
+        <p className="text-sm text-muted-foreground">{t.applicationsSub}</p>
       </div>
       {rows.length === 0 ? (
-        <Card><CardContent className="p-8 text-center text-muted-foreground">You have not applied to any offers yet.</CardContent></Card>
+        <Card><CardContent className="p-8 text-center text-muted-foreground">{t.noApplications}</CardContent></Card>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
           {rows.map((r) => (
@@ -55,7 +57,7 @@ async function MyApplications() {
                     ) : (
                       <form action={confirmPlacementTutor}>
                         <input type="hidden" name="offerId" value={r.offerId} />
-                        <Button type="submit" size="sm">I started this placement</Button>
+                        <Button type="submit" size="sm">{t.placementStart}</Button>
                       </form>
                     )
                   ) : null}

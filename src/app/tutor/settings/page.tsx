@@ -8,11 +8,13 @@ import { getTutorProfile } from '@/lib/tutors';
 import { updateAlerts, undoTooFarSefer, deleteTutorAccount } from './actions';
 import { saveQuietHours, ensureReferralCode } from '../actions-features';
 import { setQuietListMode } from './actions';
+import { getStrings } from '@/lib/i18n';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
 async function SettingsContent() {
+  const { t } = await getStrings();
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor/settings');
   const profile = await getTutorProfile(Number(session.telegramId));
@@ -30,6 +32,16 @@ async function SettingsContent() {
     [Number(session.telegramId)],
   );
   const listOn = listRows[0]?.enabled ?? false;
+  const { rows: [early] } = await pool.query<{ credits: number }>(
+    `SELECT ((SELECT count(*) FROM "Referral" r WHERE r."referrerTelegramId" = $1 AND r."usedByTelegramId" IS NOT NULL)
+            - (SELECT count(*) FROM "OfferApplication" a
+               JOIN "TelegramSubscriber" s2 ON s2.id = a."subscriberId"
+               JOIN "TutoringOffer" t2 ON t2.id = a."offerId"
+               WHERE s2."telegramId" = $1 AND a."appliedAt" < t2."postedAt" + interval '6 hours'))::int AS credits`,
+    [Number(session.telegramId)],
+  );
+  const earlyCredits = Math.max(0, early?.credits ?? 0);
+  const quietOn = profile.quietFromHour !== null && profile.quietToHour !== null && profile.quietFromHour !== profile.quietToHour;
   const referralCode = await ensureReferralCode(Number(session.telegramId));
 
   let statusText = 'Active';
@@ -54,9 +66,19 @@ async function SettingsContent() {
         <ArrowLeft className="h-4 w-4" /> Back to offers
       </Link>
       <header className="rise space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Alert settings</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">{t.settingsTitle}</h1>
         <p className="text-muted-foreground">These match the bot's /settings.</p>
       </header>
+
+      <Card className="rise">
+        <CardContent className="grid gap-3 p-5 sm:grid-cols-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:col-span-2">{t.prefsGlance}</p>
+          <div className="rounded-2xl bg-emerald-50 p-4"><p className="text-xs text-emerald-700">{t.alertsLabel}</p><p className="font-semibold">{alertsOn ? t.on : t.off}</p></div>
+          <div className="rounded-2xl bg-emerald-50 p-4"><p className="text-xs text-emerald-700">{t.quietLabel}</p><p className="font-semibold">{quietOn ? `${String(profile.quietFromHour).padStart(2, '0')}:00 – ${String(profile.quietToHour).padStart(2, '0')}:00` : t.off}</p></div>
+          <div className="rounded-2xl bg-emerald-50 p-4"><p className="text-xs text-emerald-700">{t.summaryLabel}</p><p className="font-semibold">{listOn ? t.on : t.off}</p></div>
+          <div className="rounded-2xl bg-emerald-50 p-4"><p className="text-xs text-emerald-700">{t.earlyLabel}</p><p className="font-semibold">{earlyCredits} {earlyCredits === 1 ? 'sequence' : 'sequences'} available</p></div>
+        </CardContent>
+      </Card>
 
       <Card className="rise">
         <CardContent className="divide-y divide-border p-2">
