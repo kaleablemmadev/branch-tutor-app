@@ -11,6 +11,11 @@ Static review on 2026-12-15; runtime failure rates are not measured.
 6. Registered applicant pipelineStage and status are separate; consistency must be verified.
 7. Web app shares DB with Telegram bot; schema changes require cross-consumer checks.
 
+## Implemented delivery checks
+Telegram send helpers now use an eight-second request timeout and validate both HTTP success and Telegram's JSON ok field. This detects API-level rejections that HTTP 200 alone would miss. The helpers continue to log and resolve rather than throw, preserving existing caller behavior.
+
+This is not durable delivery: failed messages are not automatically retried or persisted by this change.
+
 ## Improvement sequence
 Characterize operations; add regression tests; make transitions atomic/concurrency-safe; make retries idempotent; standardize provider timeouts/errors; introduce durable notification delivery only after mapping current semantics and job capabilities; expose delayed/failed work.
 
