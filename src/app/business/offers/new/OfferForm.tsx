@@ -15,17 +15,17 @@ import type { Strings } from '@/lib/i18n';
 type Sefer = { id: string; name: string; subCity: string };
 type SimilarOffer = { id: string; title: string; subCity: string; gradeLevel: string; gradeLevels: string[] | null; locationDetail: string | null; monthlySalaryEtb: number | null };
 
-const ERROR_TEXT: Record<string, string> = {
-  grades: 'Choose at least one grade.',
-  subjects: 'Add between 1 and 12 subjects. Each subject can be up to 60 characters.',
-  area: 'Choose a valid sub-city.',
-  sefer: 'That sefer is no longer available for this sub-city. Please choose again.',
-  location: 'Enter a specific location with at least 2 characters.',
-  sessions: 'Choose 2, 3, 4 or 5 sessions per week.',
-  salary: 'Enter a valid whole-number salary within the allowed range.',
-  hours: 'Session length must be between 1 and 8 hours, in 15-minute steps.',
-  gender: 'Choose Male, Female, or No preference for this offer.',
-  similar: 'A very similar open offer already exists. Review it and confirm this is a separate opportunity before publishing.',
+type ErrorKey = 'errGrades' | 'errSubjects' | 'errArea' | 'errSefer' | 'errLocation' | 'errSessions' | 'errSalary' | 'errHours' | 'errGender';
+const ERROR_KEYS: Record<string, ErrorKey> = {
+  grades: 'errGrades',
+  subjects: 'errSubjects',
+  area: 'errArea',
+  sefer: 'errSefer',
+  location: 'errLocation',
+  sessions: 'errSessions',
+  salary: 'errSalary',
+  hours: 'errHours',
+  gender: 'errGender',
 };
 
 export default function OfferForm({ sefers, error, similarOffers = [], t }: { sefers: Sefer[]; error?: string; similarOffers?: SimilarOffer[]; t: Strings }) {
@@ -50,13 +50,13 @@ export default function OfferForm({ sefers, error, similarOffers = [], t }: { se
 
   return (
     <form action={createOffer} className="space-y-5">
-      {error && ERROR_TEXT[error] ? (
+      {error && ERROR_KEYS[error] ? (
         <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
-          {ERROR_TEXT[error]}
+          {t[ERROR_KEYS[error]]}
         </div>
       ) : null}
 
-      {duplicates.length || error === 'similar' ? <Card className="border-amber-300 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/20"><CardContent className="space-y-2 p-4"><div className="flex items-center gap-2 font-semibold text-amber-900 dark:text-amber-200"><AlertTriangle className="h-4 w-4"/> Similar open offers already exist</div><p className="text-xs text-amber-900/80 dark:text-amber-200/80">Check whether an existing offer already covers this exact location, grade and subject combination. Confirm only if this is a genuinely separate opportunity.</p><ul className="space-y-1">{duplicates.slice(0,5).map((offer) => <li key={offer.id} className="text-sm text-amber-950 dark:text-amber-100">{offer.title} · {offer.locationDetail || offer.subCity} · {offer.monthlySalaryEtb ? `${offer.monthlySalaryEtb.toLocaleString()} ETB/month` : 'Salary not set'}</li>)}</ul><label className="flex items-start gap-2 pt-2 text-sm font-medium text-amber-950 dark:text-amber-100"><input type="checkbox" name="confirmSimilarOffer" value="yes" checked={confirmSimilar} onChange={(event) => setConfirmSimilar(event.target.checked)} className="mt-1"/> I reviewed the similar offer(s); this is a separate opportunity.</label></CardContent></Card> : null}
+      {duplicates.length || error === 'similar' ? <Card className="border-amber-300 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/20"><CardContent className="space-y-2 p-4"><div className="flex items-center gap-2 font-semibold text-amber-900 dark:text-amber-200"><AlertTriangle className="h-4 w-4"/> {t.errSimilar}</div><p className="text-xs text-amber-900/80 dark:text-amber-200/80">Check whether an existing offer already covers this exact location, grade and subject combination. Confirm only if this is a genuinely separate opportunity.</p><ul className="space-y-1">{duplicates.slice(0,5).map((offer) => <li key={offer.id} className="text-sm text-amber-950 dark:text-amber-100">{offer.title} · {offer.locationDetail || offer.subCity} · {offer.monthlySalaryEtb ? `${offer.monthlySalaryEtb.toLocaleString()} ETB/month` : 'Salary not set'}</li>)}</ul><label className="flex items-start gap-2 pt-2 text-sm font-medium text-amber-950 dark:text-amber-100"><input type="checkbox" name="confirmSimilarOffer" value="yes" checked={confirmSimilar} onChange={(event) => setConfirmSimilar(event.target.checked)} className="mt-1"/> I reviewed the similar offer(s); this is a separate opportunity.</label></CardContent></Card> : null}
       <Card><CardContent className="space-y-3 p-4"><div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2 font-semibold"><Lightbulb className="h-4 w-4 text-primary"/> Offer quality</div><span className="text-xs font-semibold tabular-nums">{qualityScore}/5 details</span></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{width:`${qualityScore * 20}%`}}/></div><ul className="grid gap-1 sm:grid-cols-2">{qualityChecks.map((item) => <li key={item.label} className={item.done ? 'text-xs text-emerald-700' : 'text-xs text-muted-foreground'}>{item.done ? '✓' : '○'} {item.label}</li>)}</ul><p className="text-xs text-muted-foreground">Clear, complete offers help tutors decide faster. The quality score is guidance, not a publishing restriction.</p></CardContent></Card>
 
       <Card>
@@ -149,7 +149,7 @@ export default function OfferForm({ sefers, error, similarOffers = [], t }: { se
             <div className="space-y-2">
               <Label htmlFor="salaryAmountEtb">{salaryUnit === 'MONTH' ? 'Monthly salary (ETB)' : 'Hourly rate (ETB)'}</Label>
               <Input id="salaryAmountEtb" name="salaryAmountEtb" type="number" min={salaryUnit === 'MONTH' ? 500 : 50} max={salaryUnit === 'MONTH' ? 20000 : 5000} step="1" required value={salaryInput} onChange={(event) => setSalaryInput(event.target.value)} placeholder={salaryUnit === 'MONTH' ? 'e.g. 4000' : 'e.g. 300'} />
-              <p className="text-xs text-muted-foreground">{salaryUnit === 'MONTH' ? 'Allowed range: 500–20,000 ETB per month.' : 'Allowed range: 50–5,000 ETB per hour.'}</p>
+              <p className="text-xs text-muted-foreground">{salaryUnit === 'MONTH' ? t.salaryRangeMonth : t.salaryRangeHour}</p>
             </div>
           </fieldset>
 
