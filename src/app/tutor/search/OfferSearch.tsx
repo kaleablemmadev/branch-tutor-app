@@ -1,6 +1,7 @@
 'use client';
 
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import type { Strings } from '@/lib/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -23,6 +24,7 @@ export type OfferCard = {
 };
 
 type Props = {
+  t: Strings;
   offers: OfferCard[];
   grades: readonly string[];
   areas: readonly string[];
@@ -30,7 +32,7 @@ type Props = {
   hasPhone: boolean;
 };
 
-function ApplyButton({ offerId, initiallyApplied, hasPhone }: { offerId: string; initiallyApplied: boolean; hasPhone: boolean }) {
+function ApplyButton({ t, offerId, initiallyApplied, hasPhone }: { t: Strings; offerId: string; initiallyApplied: boolean; hasPhone: boolean }) {
   const [applied, setApplied] = useState(initiallyApplied);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,10 +51,10 @@ function ApplyButton({ offerId, initiallyApplied, hasPhone }: { offerId: string;
   }
 
   if (applied) {
-    return <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700">✓ Applied</span>;
+    return <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700">✓ {t.applied}</span>;
   }
   if (!hasPhone) {
-    return <a href="/register/tutor" className="text-xs font-medium text-primary underline-offset-4 hover:underline">Add your phone number to apply</a>;
+    return <a href="/register/tutor" className="text-xs font-medium text-primary underline-offset-4 hover:underline">{t.addPhoneToApply}</a>;
   }
   return (
     <div className="flex flex-col items-end gap-1">
@@ -62,7 +64,7 @@ function ApplyButton({ offerId, initiallyApplied, hasPhone }: { offerId: string;
         disabled={busy}
         className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-md shadow-emerald-600/20 transition-all duration-200 hover:-translate-y-px hover:shadow-lg active:scale-[0.97] disabled:opacity-60"
       >
-        {busy ? 'Applying…' : 'Apply'}
+        {busy ? t.applying : t.apply}
       </button>
       {error ? <span className="text-xs text-red-600">{error}</span> : null}
     </div>
@@ -96,7 +98,7 @@ function toggle<T>(list: T[], value: T): T[] {
 
 // Filters run on the device, so every change is instant. The rules match the bot's /search:
 // grades overlap, sub-city is one of the chosen, and gender matches the offer or accepts any.
-export default function OfferSearch({ offers, grades, areas, appliedIds, hasPhone }: Props) {
+export default function OfferSearch({ t, offers, grades, areas, appliedIds, hasPhone }: Props) {
   // Offers posted since this device last opened the list. Stored per device, so it only drives a hint.
   const [newCount, setNewCount] = useState(0);
   useEffect(() => {
@@ -147,7 +149,7 @@ export default function OfferSearch({ offers, grades, areas, appliedIds, hasPhon
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search subject, sub-city or agency"
+            placeholder={t.search}
             className="pl-10 pr-10"
             aria-label="Search offers"
           />
@@ -160,7 +162,7 @@ export default function OfferSearch({ offers, grades, areas, appliedIds, hasPhon
 
         <details className="group rounded-2xl border border-border bg-card p-3 open:shadow-sm">
           <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium">
-            <span className="flex items-center gap-2"><SlidersHorizontal className="h-4 w-4" /> Filters</span>
+            <span className="flex items-center gap-2"><SlidersHorizontal className="h-4 w-4" /> {t.filters}</span>
             <span className="flex items-center gap-2">
               {activeCount ? <Badge variant="default">{activeCount}</Badge> : null}
               <span className="text-xs text-muted-foreground transition-transform group-open:rotate-180">▾</span>
@@ -168,37 +170,37 @@ export default function OfferSearch({ offers, grades, areas, appliedIds, hasPhon
           </summary>
           <div className="mt-4 space-y-4">
             <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground">Grades</p>
+              <p className="text-xs font-medium text-muted-foreground">{t.grades}</p>
               <div className="flex flex-wrap gap-2">
                 {grades.map((g) => <Chip key={g} active={grade.includes(g)} onClick={() => setGrade(toggle(grade, g))}>{g}</Chip>)}
               </div>
             </div>
             <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground">Sub-city</p>
+              <p className="text-xs font-medium text-muted-foreground">{t.subCity}</p>
               <div className="flex flex-wrap gap-2">
                 {areas.map((a) => <Chip key={a} active={area.includes(a)} onClick={() => setArea(toggle(area, a))}>{a}</Chip>)}
               </div>
             </div>
             <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground">Tutor gender</p>
+              <p className="text-xs font-medium text-muted-foreground">{t.tutorGender}</p>
               <div className="flex flex-wrap gap-2">
                 {GENDERS.map((g) => <Chip key={g.key || 'any'} active={gender === g.key} onClick={() => setGender(g.key)}>{g.label}</Chip>)}
               </div>
             </div>
             {activeCount || query ? (
-              <button type="button" onClick={clearAll} className="text-xs font-medium text-primary underline-offset-4 hover:underline">Clear all</button>
+              <button type="button" onClick={clearAll} className="text-xs font-medium text-primary underline-offset-4 hover:underline">{t.clearAll}</button>
             ) : null}
           </div>
         </details>
 
         <p className="text-xs text-muted-foreground" aria-live="polite">
-          {visible.length === 0 ? 'Nothing matches.' : `${visible.length} offer${visible.length === 1 ? '' : 's'}, newest first`}
+          {visible.length === 0 ? t.nothingMatches : `${visible.length} ${visible.length === 1 ? t.offerSingular : t.offerPlural} · ${t.offerCountNewest}`}
         </p>
       </div>
 
       {visible.length === 0 ? (
         <div className="rise py-10 text-center">
-          <p className="text-sm text-muted-foreground">Try fewer filters or a different word.</p>
+          <p className="text-sm text-muted-foreground">{t.tryFewer}</p>
         </div>
       ) : (
         <ul className="space-y-3">
@@ -220,7 +222,7 @@ export default function OfferSearch({ offers, grades, areas, appliedIds, hasPhon
                 {o.requirements ? <p className="text-sm">{o.requirements}</p> : null}
                 <div className="flex items-center justify-between gap-3 pt-1">
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="h-3 w-3" /> {o.agencyName}</p>
-                  <ApplyButton offerId={o.id} initiallyApplied={appliedIds.includes(o.id)} hasPhone={hasPhone} />
+                  <ApplyButton t={t} offerId={o.id} initiallyApplied={appliedIds.includes(o.id)} hasPhone={hasPhone} />
                 </div>
               </Card>
             </li>

@@ -9,10 +9,12 @@ import { getTutorProfile } from '@/lib/tutors';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import OfferActions from './OfferActions';
+import { getStrings } from '@/lib/i18n';
 import { reportOffer } from '@/app/tutor/actions-features';
 import { Button } from '@/components/ui/button';
 
 async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
+  const { t } = await getStrings();
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor');
   const profile = await getTutorProfile(Number(session.telegramId));
@@ -107,7 +109,7 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
         </CardContent>
       </Card>
 
-      <OfferActions offerId={o.id} title={o.title} initiallyApplied={o.applied} isOpen={o.status === 'OPEN'} hasPhone={Boolean(profile.phoneNumber)} />
+      <OfferActions t={t} offerId={o.id} title={o.title} initiallyApplied={o.applied} isOpen={o.status === 'OPEN'} hasPhone={Boolean(profile.phoneNumber)} />
     </main>
   );
 }

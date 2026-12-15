@@ -63,12 +63,12 @@ async function TutorHome() {
         <p className="text-sm font-medium text-primary">Branch Tutor</p>
         <div className="flex items-start justify-between gap-3"><h1 className="text-3xl font-semibold tracking-tight">{t.openOffers}</h1><LanguageToggle label={t.language} next={lang === 'am' ? 'en' : 'am'} /></div>
         <PushOptIn />
-        <NotificationBar />
+        <NotificationBar t={t} />
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_300px] lg:items-start">
         <div className="min-w-0">
-          <OfferSearch offers={offers} grades={GRADES} areas={SUB_CITIES} appliedIds={appliedIds} hasPhone={Boolean(profile.phoneNumber)} />
+          <OfferSearch t={t} offers={offers} grades={GRADES} areas={SUB_CITIES} appliedIds={appliedIds} hasPhone={Boolean(profile.phoneNumber)} />
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-6">

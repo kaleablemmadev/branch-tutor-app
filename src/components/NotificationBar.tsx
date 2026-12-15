@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { BellRing, MapPin, Wallet, Ban, Check, WifiOff } from 'lucide-react';
+import type { Strings } from '@/lib/i18n';
 
 type Item = {
   notificationId: string;
@@ -19,7 +20,7 @@ type Item = {
 };
 
 // One notification at a time. Items wait on the server while offline and load when the phone is back.
-export default function NotificationBar() {
+export default function NotificationBar({ t }: { t: Strings }) {
   const [item, setItem] = useState<Item | null>(null);
   const [busy, setBusy] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -58,8 +59,8 @@ export default function NotificationBar() {
       body: JSON.stringify({ action }),
     });
     setBusy(false);
-    if (action === 'apply' && res.ok) setNote('Applied. The agency will review your profile.');
-    if (action === 'far' && res.ok) setNote('Got it. We will stop showing offers from that sefer.');
+    if (action === 'apply' && res.ok) setNote(t.appliedNote);
+    if (action === 'far' && res.ok) setNote(t.tooFarNote);
     setItem(null);
     setTimeout(() => setNote(null), 3000);
     await load();
@@ -68,7 +69,7 @@ export default function NotificationBar() {
   if (offline) {
     return (
       <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-        <WifiOff className="h-4 w-4" /> You're offline. New offers will appear when you're back online.
+        <WifiOff className="h-4 w-4" /> {t.offlineNote}
       </div>
     );
   }
@@ -96,8 +97,8 @@ export default function NotificationBar() {
           {item.requirements ? <li className="text-muted-foreground">Requirements: {item.requirements}</li> : null}
         </ul>
         <div className="grid grid-cols-2 gap-3">
-          <Button variant="outline" disabled={busy} onClick={() => answer('far')}><Ban className="h-4 w-4" /> Too far</Button>
-          <Button disabled={busy} onClick={() => answer('apply')}><Check className="h-4 w-4" /> Apply</Button>
+          <Button variant="outline" disabled={busy} onClick={() => answer('far')}><Ban className="h-4 w-4" /> {t.tooFar}</Button>
+          <Button disabled={busy} onClick={() => answer('apply')}><Check className="h-4 w-4" /> {t.apply}</Button>
         </div>
       </CardContent>
     </Card>
