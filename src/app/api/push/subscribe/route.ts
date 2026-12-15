@@ -15,7 +15,15 @@ export async function POST(request: Request) {
   }
   let endpoint: URL;
   try { endpoint = new URL(sub.endpoint); } catch { return NextResponse.json({ error: 'subscription' }, { status: 400 }); }
-  if (endpoint.protocol !== 'https:') return NextResponse.json({ error: 'subscription' }, { status: 400 });
+  const host = endpoint.hostname.toLowerCase();
+  const allowedPushHost = host === 'fcm.googleapis.com' ||
+    host === 'web.push.apple.com' ||
+    host === 'updates.push.services.mozilla.com' ||
+    host.endsWith('.push.services.mozilla.com') ||
+    host.endsWith('.notify.windows.com');
+  if (endpoint.protocol !== 'https:' || !allowedPushHost) {
+    return NextResponse.json({ error: 'subscription' }, { status: 400 });
+  }
 
   const { rows } = await pool.query(
     `INSERT INTO "PushDevice" ("subscriberId", token, platform)

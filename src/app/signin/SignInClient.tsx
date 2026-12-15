@@ -18,7 +18,7 @@ export default function SignInClient({ next }: { next: string }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function stopPolling() {
-    if (timer.current) clearInterval(timer.current);
+    if (timer.current) clearTimeout(timer.current);
     timer.current = null;
   }
 
