@@ -29,3 +29,5 @@ Release: CI tests/lint/build pass; migrations have compatibility and rollback pl
 - Tutor placement confirmation and its audit event commit atomically.
 - Agency placement confirmation and its audit event commit atomically.
 - A notification provider failure does not roll back a confirmed placement.
+
+- Tutor and agency placement confirmations each create one corresponding audit event in the same transaction as the confirmation timestamp.

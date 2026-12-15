@@ -32,3 +32,5 @@ Registered, external and bulk applicant-stage updates now write their audit hist
 Tutor-initiated withdrawal now commits the OfferApplication state change and its AuditEvent in one transaction. The agency Telegram notification remains post-commit and best-effort.
 
 Tutor and agency placement confirmations now commit their PlacementOutcome timestamp and matching AuditEvent in one transaction. Notifications are delivered after commit and are best-effort.
+
+Placement confirmation audit coverage now includes both agency and tutor confirmations. Each side's PlacementOutcome timestamp and AuditEvent commit together; Telegram notifications run only after commit.

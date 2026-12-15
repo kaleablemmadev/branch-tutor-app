@@ -6,6 +6,7 @@ import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { sendTelegramMessage } from '@/lib/telegram';
 import { referralCode } from '@/lib/features';
+import { recordTutorOfferAuditEvent } from '@/lib/business-audit';
 
 export async function reportOffer(formData: FormData) {
   const session = await getSession();
