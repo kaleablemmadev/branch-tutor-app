@@ -1,4 +1,5 @@
 import { connection } from 'next/server';
+import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Save, XCircle } from 'lucide-react';
@@ -14,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 
-export default async function ParentRequestDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; updated?: string; feedback?: string }> }) {
+async function ParentRequestDetailContent({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; updated?: string; feedback?: string }> }) {
   await connection();
   const session = await getSession();
   if (!session) redirect('/signin?next=/parent');
@@ -101,4 +102,8 @@ export default async function ParentRequestDetail({ params, searchParams }: { pa
       </CardContent></Card>
     </main>
   );
+}
+
+export default function ParentRequestDetail(props: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; updated?: string; feedback?: string }> }) {
+  return <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}><ParentRequestDetailContent {...props} /></Suspense>;
 }

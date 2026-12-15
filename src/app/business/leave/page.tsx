@@ -1,4 +1,5 @@
 import { connection } from 'next/server';
+import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Clock3, LogOut } from 'lucide-react';
@@ -19,7 +20,7 @@ const REASONS: Record<string,string> = {
 };
 const STATUS: Record<string,string> = { PENDING: 'Awaiting admin review', REJECTED: 'Not approved', APPROVED: 'Approved' };
 
-export default async function BusinessLeavePage({ searchParams }: { searchParams: Promise<{ error?: string; submitted?: string }> }) {
+async function BusinessLeaveContent({ searchParams }: { searchParams: Promise<{ error?: string; submitted?: string }> }) {
   await connection();
   const session = await getSession();
   if (!session) redirect('/signin?next=/business/leave');
@@ -46,4 +47,8 @@ export default async function BusinessLeavePage({ searchParams }: { searchParams
       {!pending ? <Card><CardHeader><CardTitle className="flex items-center gap-2"><LogOut className="h-5 w-5" /> Submit a leave request</CardTitle><p className="text-sm text-muted-foreground">Your offers stay open while the request is reviewed. Approval requires the administrator to confirm that the account is settled.</p></CardHeader><CardContent><form action={submitBusinessLeaveRequest} className="space-y-4"><div className="space-y-2"><label htmlFor="reasonCode" className="text-sm font-medium">Reason</label><select id="reasonCode" name="reasonCode" required defaultValue="" className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"><option value="" disabled>Select a reason</option>{Object.entries(REASONS).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></div><div className="space-y-2"><label htmlFor="reasonText" className="text-sm font-medium">Additional note (optional)</label><textarea id="reasonText" name="reasonText" maxLength={500} rows={4} className="w-full rounded-xl border border-input bg-background px-3 py-3 text-sm" placeholder="Tell us more…"/></div><Button type="submit">Submit leave request</Button></form></CardContent></Card> : <p className="rounded-xl border p-4 text-sm text-muted-foreground">A request is already awaiting review. No second request can be submitted.</p>}
     </main>
   );
+}
+
+export default function BusinessLeavePage(props: { searchParams: Promise<{ error?: string; submitted?: string }> }) {
+  return <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}><BusinessLeaveContent {...props} /></Suspense>;
 }

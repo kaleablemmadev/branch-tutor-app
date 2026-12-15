@@ -1,4 +1,5 @@
 import { connection } from 'next/server';
+import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, BriefcaseBusiness, CheckCircle2, Clock3, Users } from 'lucide-react';
@@ -14,7 +15,7 @@ type Metrics = {
   applications30d: number; placed: number;
 };
 
-export default async function BusinessAnalyticsPage() {
+async function BusinessAnalyticsContent() {
   await connection();
   const session = await getSession();
   if (!session) redirect('/signin?next=/business/analytics');
@@ -82,4 +83,8 @@ export default async function BusinessAnalyticsPage() {
       </CardContent></Card>
     </main>
   );
+}
+
+export default function BusinessAnalyticsPage() {
+  return <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}><BusinessAnalyticsContent /></Suspense>;
 }
