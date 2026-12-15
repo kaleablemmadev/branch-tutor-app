@@ -16,7 +16,7 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
   if (!ADMIN_ID || Number(session.telegramId) !== ADMIN_ID) notFound();
   const params = await searchParams;
   const term = String(params.q ?? '').trim().slice(0, 80);
-  const searchKinds = ['Business', 'Tutor', 'Parent', 'Parent request', 'Offer', 'Application', 'External application', 'Sefer', 'Specific location', 'Audit event'];
+  const searchKinds = ['Business', 'Tutor', 'Parent', 'Parent request', 'Offer', 'Application', 'External application', 'Sefer', 'Specific location', 'Parent feedback', 'Audit event'];
   const kindFilter = searchKinds.includes(params.kind ?? '') ? params.kind! : 'ALL';
 
   const { rows: [m] } = await pool.query<Record<string, number>>(`
@@ -170,6 +170,15 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
        UNION ALL
        SELECT 'Specific location', l.id, l.name, l.status || ' · ' || COALESCE(l."subCity", '')
        FROM "SpecificLocation" l WHERE l.name ILIKE $1 OR COALESCE(l."subCity",'') ILIKE $1 OR l.id ILIKE $1
+       UNION ALL
+       SELECT 'Parent feedback', f.id, o.name || ' · ' || r."gradeLevel" || ' · ' || r."subCity",
+              f.rating::text || '/5 · ' || f.category
+       FROM "ParentFeedback" f
+       JOIN "Assignment" a ON a.id = f."assignmentId"
+       JOIN "Organization" o ON o.id = a."organizationId"
+       JOIN "ParentRequest" r ON r.id = f."requestId"
+       WHERE COALESCE(f.comment,'') ILIKE $1 OR f.category ILIKE $1
+          OR o.name ILIKE $1 OR r."gradeLevel" ILIKE $1 OR r."subCity" ILIKE $1
        UNION ALL
        SELECT 'Audit event', e.id::text, e.action, e."actorType" || ' · ' || COALESCE(e."entityType",'event')
        FROM "AuditEvent" e
