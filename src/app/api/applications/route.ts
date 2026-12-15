@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 import { canSeeOfferSql } from '@/lib/early-access';
 import { getSession } from '@/lib/session';
+import { sendTelegramMessage } from '@/lib/telegram';
 
 // A tutor applies to an open offer. The bot then sends the business owner the structured card.
 export async function POST(request: Request) {
@@ -37,6 +38,26 @@ export async function POST(request: Request) {
     );
     if (prior.length > 0) return NextResponse.json({ ok: true, already: true });
     return NextResponse.json({ error: 'unavailable' }, { status: 409 });
+  }
+
+  const { rows: recipients } = await pool.query<{
+    ownerTelegramId: string; tutorName: string; offerTitle: string; organizationName: string;
+  }>(
+    `SELECT o."telegramUserId"::text AS "ownerTelegramId",
+            COALESCE(NULLIF(s."firstName", ''), 'A tutor') AS "tutorName",
+            t.title AS "offerTitle", o.name AS "organizationName"
+     FROM "OfferApplication" a
+     JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
+     JOIN "TutoringOffer" t ON t.id = a."offerId"
+     JOIN "Organization" o ON o.id = t."organizationId"
+     WHERE a."offerId" = $1 AND s."telegramId" = $2`,
+    [offerId, Number(session.telegramId)],
+  );
+  if (recipients[0]?.ownerTelegramId) {
+    await sendTelegramMessage(
+      Number(recipients[0].ownerTelegramId),
+      `New tutor application for "${recipients[0].offerTitle}" at ${recipients[0].organizationName}. ${recipients[0].tutorName} has applied. Open your Branch Tutor business workspace to review the applicant.`,
+    ).catch((error) => console.error('Could not notify business about web application:', error));
   }
   return NextResponse.json({ ok: true });
 }
