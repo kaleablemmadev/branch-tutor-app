@@ -49,27 +49,50 @@ export async function POST(request: Request, { params }: { params: Promise<{ ass
   );
   if (!tutors[0]) return NextResponse.json({ error: 'That tutor is not active or does not match this request’s grade and area.' }, { status: 400 });
 
-  await pool.query(
-    `UPDATE "ParentTutorShare" SET "revokedAt" = now()
-     WHERE "assignmentId" = $1 AND "revokedAt" IS NULL AND "expiresAt" <= now()`,
-    [assignmentId],
-  );
-  const { rows: existing } = await pool.query(
-    `SELECT id FROM "ParentTutorShare"
-     WHERE "assignmentId" = $1 AND "subscriberId" = $2 AND "revokedAt" IS NULL AND "expiresAt" > now()`,
-    [assignmentId, subscriberId],
-  );
-  if (existing[0]) return NextResponse.json({ error: 'An active link already exists for this tutor. Revoke it before generating another.' }, { status: 409 });
-
   const token = randomBytes(32).toString('base64url');
   const tokenHash = hashToken(token);
-  const { rows } = await pool.query<{ id: string; expiresAt: Date }>(
-    `INSERT INTO "ParentTutorShare"
-       ("requestId", "assignmentId", "subscriberId", "tokenHash", "createdByTelegramId", "expiresAt")
-     VALUES ($1, $2, $3, $4, $5, now() + interval '14 days')
-     RETURNING id, "expiresAt"`,
-    [assignment.requestId, assignmentId, subscriberId, tokenHash, telegramId],
-  );
+  const client = await pool.connect();
+  let created: { id: string; expiresAt: Date } | null = null;
+  try {
+    await client.query('BEGIN');
+    // Serialize link creation for this assignment/tutor pair. A plain
+    // existence check is vulnerable to two simultaneous requests both
+    // inserting an active link.
+    await client.query(
+      'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+      [`parent-tutor-share:${assignmentId}:${subscriberId}`],
+    );
+    await client.query(
+      `UPDATE "ParentTutorShare" SET "revokedAt" = now()
+       WHERE "assignmentId" = $1 AND "revokedAt" IS NULL AND "expiresAt" <= now()`,
+      [assignmentId],
+    );
+    const { rows: existing } = await client.query(
+      `SELECT id FROM "ParentTutorShare"
+       WHERE "assignmentId" = $1 AND "subscriberId" = $2 AND "revokedAt" IS NULL AND "expiresAt" > now()`,
+      [assignmentId, subscriberId],
+    );
+    if (existing[0]) {
+      await client.query('ROLLBACK');
+      return NextResponse.json({ error: 'An active link already exists for this tutor. Revoke it before generating another.' }, { status: 409 });
+    }
+    const { rows } = await client.query<{ id: string; expiresAt: Date }>(
+      `INSERT INTO "ParentTutorShare"
+         ("requestId", "assignmentId", "subscriberId", "tokenHash", "createdByTelegramId", "expiresAt")
+       VALUES ($1, $2, $3, $4, $5, now() + interval '14 days')
+       RETURNING id, "expiresAt"`,
+      [assignment.requestId, assignmentId, subscriberId, tokenHash, telegramId],
+    );
+    created = rows[0] ?? null;
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+  if (!created) return NextResponse.json({ error: 'Could not create the tutor introduction link.' }, { status: 500 });
+  const rows = [created];
   await createParentNotification({
     parentId: assignment.parentId,
     category: 'TUTOR_INTRODUCTIONS',
