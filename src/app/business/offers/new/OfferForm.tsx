@@ -67,7 +67,7 @@ export default function OfferForm({ sefers, error, similarOffers = [], t }: { se
         </CardHeader>
         <CardContent className="space-y-5">
           <fieldset className="space-y-3">
-            <legend className="text-sm font-medium">Grade levels <span className="text-rose-600">*</span></legend>
+            <legend className="text-sm font-medium">{t.offerGrades} <span className="text-rose-600">*</span></legend>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {GRADES.map((grade) => (
                 <label key={grade} className="group cursor-pointer">
@@ -97,21 +97,21 @@ export default function OfferForm({ sefers, error, similarOffers = [], t }: { se
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="subCity">Sub-city <span className="text-rose-600">*</span></Label>
+            <Label htmlFor="subCity">{t.offerSubCity} <span className="text-rose-600">*</span></Label>
             <select id="subCity" name="subCity" required value={subCity} onChange={(e) => setSubCity(e.target.value)} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20">
-              <option value="">Choose a sub-city</option>
+              <option value="">{t.offerChooseSubCity}</option>
               {SUB_CITIES.map((city) => <option key={city} value={city}>{city}</option>)}
             </select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="seferId">Sefer <span className="text-muted-foreground font-normal">(optional)</span></Label>
+            <Label htmlFor="seferId">{t.offerSefer} <span className="text-muted-foreground font-normal">{t.optional}</span></Label>
             <select id="seferId" name="seferId" disabled={!subCity} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20 disabled:opacity-50">
-              <option value="">No specific sefer</option>
+              <option value="">{t.offerNoSefer}</option>
               {citySefers.map((sefer) => <option key={sefer.id} value={sefer.id}>{sefer.name}</option>)}
             </select>
           </div>
           <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="locationDetail">Specific location <span className="text-rose-600">*</span></Label>
+            <Label htmlFor="locationDetail">{t.offerSpecificLocation} <span className="text-rose-600">*</span></Label>
             <Input id="locationDetail" name="locationDetail" required minLength={2} maxLength={40} value={locationInput} onChange={(event) => setLocationInput(event.target.value)} placeholder="e.g. Atlas, Megenagna, near Edna Mall" />
             <p className="text-xs text-muted-foreground">New locations are saved for admin review and can still be used on this offer.</p>
           </div>
@@ -127,7 +127,7 @@ export default function OfferForm({ sefers, error, similarOffers = [], t }: { se
         <CardContent className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="sessionsPerWeek">Sessions per week</Label>
+              <Label htmlFor="sessionsPerWeek">{t.offerSessions}</Label>
               <select id="sessionsPerWeek" name="sessionsPerWeek" defaultValue="3" className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-ring/20">
                 {[2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} days per week</option>)}
               </select>
@@ -140,7 +140,7 @@ export default function OfferForm({ sefers, error, similarOffers = [], t }: { se
           </div>
 
           <fieldset className="space-y-3">
-            <legend className="text-sm font-medium">Salary basis</legend>
+            <legend className="text-sm font-medium">{t.offerSalaryBasis}</legend>
             <div className="grid grid-cols-2 gap-2 rounded-xl bg-secondary p-1">
               <button type="button" onClick={() => setSalaryUnit('MONTH')} className={`rounded-lg px-3 py-2.5 text-sm font-medium transition ${salaryUnit === 'MONTH' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{t.monthly}</button>
               <button type="button" onClick={() => setSalaryUnit('HOUR')} className={`rounded-lg px-3 py-2.5 text-sm font-medium transition ${salaryUnit === 'HOUR' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{t.hourly}</button>
@@ -154,12 +154,12 @@ export default function OfferForm({ sefers, error, similarOffers = [], t }: { se
           </fieldset>
 
           <div className="space-y-2">
-            <Label htmlFor="preferredTutorGender">Preferred tutor gender <span className="text-rose-600">*</span></Label>
+            <Label htmlFor="preferredTutorGender">{t.offerGender} <span className="text-rose-600">*</span></Label>
             <select id="preferredTutorGender" name="preferredTutorGender" required defaultValue="" className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-ring/20">
-              <option value="" disabled>Choose a preference</option>
-              <option value="ANY">No preference</option>
-              <option value="MALE">Male</option>
-              <option value="FEMALE">Female</option>
+              <option value="" disabled>{t.offerChoosePref}</option>
+              <option value="ANY">{t.offerNoPref}</option>
+              <option value="MALE">{t.offerMale}</option>
+              <option value="FEMALE">{t.offerFemale}</option>
             </select>
           </div>
         </CardContent>
