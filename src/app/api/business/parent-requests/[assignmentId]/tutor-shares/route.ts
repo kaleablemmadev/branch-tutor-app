@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { createParentNotification } from '@/lib/parent-notifications';
+import { sendTelegramMessage } from '@/lib/telegram';
 
 function hashToken(token: string) {
   return createHash('sha256').update(token).digest('hex');
@@ -77,6 +78,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ ass
     href: '/parent/' + assignment.requestId,
     sourceKey: 'tutor-share:' + rows[0].id,
   });
+  const { rows: tutorRows } = await pool.query<{ telegramId: string; firstName: string | null }>(
+    `SELECT "telegramId"::text AS "telegramId", "firstName"
+     FROM "TelegramSubscriber" WHERE id = $1`,
+    [subscriberId],
+  );
+  if (tutorRows[0]?.telegramId) {
+    await sendTelegramMessage(
+      Number(tutorRows[0].telegramId),
+      `An agency has shared your tutor profile with a parent for a ${assignment.gradeLevel} tutoring request in ${assignment.subCity}. The parent can review your introduction through Branch Tutor.`,
+    ).catch((error) => console.error('Could not notify tutor about profile sharing:', error));
+  }
   return NextResponse.json({ id: rows[0].id, token, expiresAt: rows[0].expiresAt });
 }
 
