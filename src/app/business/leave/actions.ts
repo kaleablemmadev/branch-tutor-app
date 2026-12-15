@@ -28,7 +28,7 @@ export async function submitBusinessLeaveRequest(formData: FormData) {
     [access.organizationId, reasonCode, reasonText],
   );
   if (rows[0]?.id) {
-    await notifyAdmin(`Business leave request submitted\\nOrganization: ${access.name}\\nReason: ${reasonCode}${reasonText ? `\\nNote: ${reasonText}` : ''}\\nReview it with /leaverequests in the Branch Tutor bot.`);
+    await notifyAdmin(`Business leave request submitted\nOrganization: ${access.name}\nReason: ${reasonCode}${reasonText ? `\nNote: ${reasonText}` : ''}\nReview it with /leaverequests in the Branch Tutor bot.`);
   }
   revalidatePath('/business/leave');
   revalidatePath('/business');
