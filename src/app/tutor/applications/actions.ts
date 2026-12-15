@@ -10,6 +10,7 @@ export async function withdrawApplication(formData: FormData) {
   if (!session) redirect('/signin?next=/tutor/applications');
   const offerId = String(formData.get('offerId') ?? '').trim();
   if (!offerId || offerId.length > 100) redirect('/tutor/applications');
+
   const client = await pool.connect();
   let rows: { offerTitle: string; ownerTelegramId: string | null; tutorName: string | null; auditRef: string | null }[] = [];
   try {
@@ -32,14 +33,30 @@ export async function withdrawApplication(formData: FormData) {
            ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
          VALUES (
            $1, 'TUTOR', 'TUTOR_APPLICATION_WITHDRAWN', 'OFFER',
-           CASE WHEN $2::text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+           CASE WHEN $2::text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN $2::uuid ELSE NULL END,
+           jsonb_build_object('offerId', $2, 'tutorTelegramId', $3::text, 'stage', 'WITHDRAWN')
+         )`,
+        [rows[0].auditRef, offerId, Number(session.telegramId)],
+      );
+      if (audit.rowCount !== 1) throw new Error('Could not record tutor withdrawal audit event');
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+
   if (rows[0]?.ownerTelegramId) {
-    await sendTelegramMessage(Number(rows[0].ownerTelegramId), `${rows[0].tutorName || 'A tutor'} withdrew their application for "${rows[0].offerTitle}".`)
+    const tutorName = rows[0].tutorName || 'A tutor';
+    const message = tutorName + ' withdrew their application for "' + rows[0].offerTitle + '".';
+    await sendTelegramMessage(Number(rows[0].ownerTelegramId), message)
       .catch((error) => console.error('Could not notify business about withdrawn application:', error));
   }
   revalidatePath('/tutor/applications');
   revalidatePath('/business');
-  revalidatePath(`/business/offers/${offerId}`);
+  revalidatePath('/business/offers/' + offerId);
   redirect('/tutor/applications?withdrawn=1');
 }
 
