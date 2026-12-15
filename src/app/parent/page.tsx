@@ -6,7 +6,7 @@ import { getSession } from '@/lib/session';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Plus, ChevronRight, UserRound } from 'lucide-react';
+import { Plus, ChevronRight, UserRound, Bell } from 'lucide-react';
 
 type RequestRow = { id: string; childName: string | null; gradeLevel: string; subCity: string; status: string; sessionsPerWeek: number; budgetEtb: number | null; createdAt: Date; agencyName: string | null; assignmentStatus: string | null };
 
@@ -37,7 +37,7 @@ async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: s
       </header>
       {params.closed === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your request has been closed.</p> : null}
       <Button asChild size="lg" className="w-full"><Link href="/register/parent"><Plus className="h-4 w-4" /> New request</Link></Button>
-      <div className="flex flex-wrap gap-4"><Link href="/parent/children" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><UserRound className="h-4 w-4"/> Manage children</Link><Link href="/parent/settings" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><UserRound className="h-4 w-4"/> Profile, contact details and help</Link></div>
+      <div className="flex flex-wrap gap-4"><Link href="/parent/children" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><UserRound className="h-4 w-4"/> Manage children</Link><Link href="/parent/notifications" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><Bell className="h-4 w-4"/> Updates</Link><Link href="/parent/settings" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><UserRound className="h-4 w-4"/> Profile, contact details and help</Link></div>
       <p className="text-xs text-muted-foreground">Each request belongs to a child profile. You can create separate profiles for siblings and keep their requests together.</p>
       {requests.length === 0 ? <p className="text-sm text-muted-foreground">No requests yet.</p> : null}
       <ul className="space-y-3">
