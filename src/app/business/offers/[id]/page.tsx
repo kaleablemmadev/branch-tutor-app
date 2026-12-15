@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import DownloadButtons from './DownloadButtons';
 import ExternalTutorInviteManager from './ExternalTutorInviteManager';
+import ApplicantComparison from './ApplicantComparison';
 import { saveOwnerNote, confirmPlacementOwner, updateApplicantStage, updateExternalApplicantStage, setOfferStatus } from './actions';
 
 async function Applicants({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string }> }) {
@@ -97,6 +98,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
       </section>
 
       {canManageInvites ? <ExternalTutorInviteManager offerId={id} offerOpen={rows[0].status === 'OPEN'} /> : null}
+      {canViewApplicants ? <ApplicantComparison applicants={applicants.map((a) => ({ ...a, appliedAt: new Date(a.appliedAt).toISOString(), tutorConfirmedAt: a.tutorConfirmedAt ? new Date(a.tutorConfirmedAt).toISOString() : null, ownerConfirmedAt: a.ownerConfirmedAt ? new Date(a.ownerConfirmedAt).toISOString() : null }))} /> : null}
 
       {externalApplicants.length ? (
         <section className="space-y-3">
