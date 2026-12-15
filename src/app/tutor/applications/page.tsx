@@ -33,9 +33,9 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
   const statusHref = (status: string) => `/tutor/applications?status=${status}&q=${encodeURIComponent(searchTerm)}&minPay=${minPay || ''}`;
 
   const { rows } = await pool.query<{
-    offerId: string; title: string; subCity: string; monthlySalaryEtb: number; status: string; appliedAt: Date; decidedAt: Date | null; ownerNote: string | null; tutorReply: string | null; tutorConfirmedAt: Date | null; ownerConfirmedAt: Date | null; lastReminderAt: Date | null;
+    offerId: string; title: string; subCity: string; salaryUnit: string; salaryAmountEtb: number; monthlySalaryEtb: number; status: string; appliedAt: Date; decidedAt: Date | null; ownerNote: string | null; tutorReply: string | null; tutorConfirmedAt: Date | null; ownerConfirmedAt: Date | null; lastReminderAt: Date | null;
   }>(
-    `SELECT t.id AS "offerId", t.title, t."subCity", t."monthlySalaryEtb", a.status, a."appliedAt", a."decidedAt", a."ownerNote",
+    `SELECT t.id AS "offerId", t.title, t."subCity", t."salaryUnit", t."salaryAmountEtb", t."monthlySalaryEtb", a.status, a."appliedAt", a."decidedAt", a."ownerNote",
             (SELECT e.metadata->>'reply' FROM "AuditEvent" e
              WHERE e.action = 'APPLICANT_NOTE_REPLIED_BY_TUTOR'
                AND e.metadata->>'offerId' = t.id
@@ -95,7 +95,7 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <Link href={`/tutor/offers/${r.offerId}`} className="font-semibold underline-offset-4 hover:underline">{r.title}</Link>
-                      <p className="text-xs text-muted-foreground">{r.subCity} · {Number(r.monthlySalaryEtb).toLocaleString('en-ET')} ETB/month · submitted {new Date(r.appliedAt).toLocaleDateString('en-GB')}{r.decidedAt ? ` · ${r.status.toLowerCase()} ${new Date(r.decidedAt).toLocaleDateString('en-GB')}` : ''}</p>
+                      <p className="text-xs text-muted-foreground">{r.subCity} · {Number(r.salaryAmountEtb).toLocaleString('en-ET')} ETB/{r.salaryUnit === 'HOUR' ? 'hour' : 'month'} · submitted {new Date(r.appliedAt).toLocaleDateString('en-GB')}{r.decidedAt ? ` · ${r.status.toLowerCase()} ${new Date(r.decidedAt).toLocaleDateString('en-GB')}` : ''}</p>
                     </div>
                     <Badge variant={r.status === 'ACCEPTED' ? 'success' : r.status === 'REJECTED' || r.status === 'WITHDRAWN' ? 'secondary' : 'warning'}>{r.status.toLowerCase()}</Badge>
                   </div>
