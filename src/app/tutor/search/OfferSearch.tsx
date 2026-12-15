@@ -147,6 +147,17 @@ function toggle<T>(list: T[], value: T): T[] {
 export default function OfferSearch({ t, offers, grades, areas, appliedIds, savedIds, hasPhone }: Props) {
   // Offers posted since this device last opened the list. Stored per device, so it only drives a hint.
   const [newCount, setNewCount] = useState(0);
+  const [query, setQuery] = useState('');
+  const [grade, setGrade] = useState<string[]>([]);
+  const [area, setArea] = useState<string[]>([]);
+  const [gender, setGender] = useState<string>('');
+  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
+  const [searchName, setSearchName] = useState('');
+  const [searchError, setSearchError] = useState('');
+  const [savingSearch, setSavingSearch] = useState(false);
+  const [recentIds, setRecentIds] = useState<string[]>([]);
+  const deferredQuery = useDeferredValue(query);
+
   useEffect(() => {
     try {
       const last = Number(window.localStorage.getItem('bt_last_seen') ?? 0);
@@ -165,17 +176,6 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
     // Run once per visit, not on every change of the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const [query, setQuery] = useState('');
-  const [grade, setGrade] = useState<string[]>([]);
-  const [area, setArea] = useState<string[]>([]);
-  const [gender, setGender] = useState<string>('');
-  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
-  const [searchName, setSearchName] = useState('');
-  const [searchError, setSearchError] = useState('');
-  const [savingSearch, setSavingSearch] = useState(false);
-  const [recentIds, setRecentIds] = useState<string[]>([]);
-  const deferredQuery = useDeferredValue(query);
 
   const visible = useMemo(() => {
     const q = deferredQuery.trim().toLowerCase();
