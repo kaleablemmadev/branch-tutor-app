@@ -115,3 +115,71 @@ export async function createRequestFromPrevious(formData: FormData) {
   revalidatePath('/parent');
   redirect(`/parent/${rows[0].id}`);
 }
+
+export async function createReplacementRequest(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/parent');
+  const parent = await getParent(Number(session.telegramId));
+  if (!parent) redirect('/register/parent');
+  const requestId = String(formData.get('requestId') ?? '').trim();
+  const { rows } = await pool.query<{ id: string }>(
+    `INSERT INTO "ParentRequest"
+      (id, "parentId", "createdBy", "gradeLevel", "subCity", "locationDetail",
+       "weakSubjects", "sessionsPerWeek", "budgetEtb", "preferredTutorGender", notes,
+       status, "createdAt", "replacementOfRequestId")
+     SELECT gen_random_uuid()::text, r."parentId", 'PARENT', r."gradeLevel", r."subCity",
+            r."locationDetail", r."weakSubjects", r."sessionsPerWeek", r."budgetEtb",
+            r."preferredTutorGender", r.notes, 'OPEN', now(), r.id
+     FROM "ParentRequest" r
+     WHERE r.id = $1 AND r."parentId" = $2
+       AND EXISTS (SELECT 1 FROM "Assignment" a WHERE a."requestId" = r.id AND a.status = 'PLACED')
+       AND NOT EXISTS (SELECT 1 FROM "ParentRequest" replacement WHERE replacement."replacementOfRequestId" = r.id AND replacement.status IN ('OPEN','ASSIGNED'))
+     RETURNING id`,
+    [requestId, parent.id],
+  );
+  if (!rows[0]) redirect(`/parent/${requestId}?error=replacement`);
+  await pool.query(
+    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
+     VALUES ($1, 'PARENT', 'REPLACEMENT_REQUEST_CREATED', 'PARENT_REQUEST', $2)`,
+    [parent.auditRef, rows[0].id],
+  );
+  revalidatePath('/parent');
+  redirect(`/parent/${rows[0].id}`);
+}
+
+export async function submitParentFeedback(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/parent');
+  const parent = await getParent(Number(session.telegramId));
+  if (!parent) redirect('/register/parent');
+  const requestId = String(formData.get('requestId') ?? '').trim();
+  const assignmentId = String(formData.get('assignmentId') ?? '').trim();
+  const rating = Number(formData.get('rating'));
+  const category = String(formData.get('category') ?? '');
+  const comment = String(formData.get('comment') ?? '').trim().slice(0, 1000) || null;
+  if (!requestId || !assignmentId || !Number.isInteger(rating) || rating < 1 || rating > 5 ||
+      !['TUTOR_QUALITY','AGENCY_COMMUNICATION','SCHEDULING','OTHER'].includes(category)) {
+    redirect(`/parent/${requestId}?error=feedback`);
+  }
+
+  const { rows } = await pool.query<{ id: string }>(
+    `INSERT INTO "ParentFeedback" ("parentId", "requestId", "assignmentId", rating, category, comment)
+     SELECT $1, $2, a.id, $4, $5, $6
+     FROM "Assignment" a
+     JOIN "ParentRequest" r ON r.id = a."requestId"
+     WHERE a.id = $3 AND a."requestId" = $2 AND a.status = 'PLACED' AND r."parentId" = $1
+     ON CONFLICT ("parentId", "assignmentId")
+     DO UPDATE SET rating = EXCLUDED.rating, category = EXCLUDED.category,
+                   comment = EXCLUDED.comment, "createdAt" = now()
+     RETURNING id`,
+    [parent.id, requestId, assignmentId, rating, category, comment],
+  );
+  if (!rows[0]) redirect(`/parent/${requestId}?error=feedback_locked`);
+  await pool.query(
+    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
+     VALUES ($1, 'PARENT', 'PLACEMENT_FEEDBACK_SUBMITTED', 'PARENT_REQUEST', $2)`,
+    [parent.auditRef, requestId],
+  );
+  revalidatePath(`/parent/${requestId}`);
+  redirect(`/parent/${requestId}?feedback=1`);
+}
