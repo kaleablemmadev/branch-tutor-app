@@ -1,4 +1,5 @@
 import 'server-only';
+import type { PoolClient } from 'pg';
 import { pool } from './db';
 import { canSeeOfferSql } from './early-access';
 import { areasNear } from './nearby-areas';
@@ -59,14 +60,16 @@ export async function nextNotification(telegramId: number): Promise<QueuedOffer 
        SELECT n.id FROM "AppNotification" n
        JOIN "TelegramSubscriber" s ON s.id = n."subscriberId"
        JOIN "TutoringOffer" t ON t.id = n.payload->>'offerId'
-       WHERE s."telegramId" = $1 AND n.status = 'QUEUED' AND n.type = 'OFFER'
+       WHERE s."telegramId" = $1 AND n.status IN ('QUEUED', 'SENT') AND n.type = 'OFFER'
          AND NOT EXISTS (
            SELECT 1 FROM "SeferExclusion" x
            WHERE x."subscriberId" = s.id AND x."seferId" = t."seferId" AND x.kind = 'TOO_FAR'
          )
-       ORDER BY n."createdAt" ASC LIMIT 1
+       ORDER BY CASE WHEN n.status = 'SENT' THEN 0 ELSE 1 END,
+                COALESCE(n."sentAt", n."createdAt") ASC
+       LIMIT 1
      ), shown AS (
-       UPDATE "AppNotification" n SET status = 'SENT', "sentAt" = now()
+       UPDATE "AppNotification" n SET status = 'SENT', "sentAt" = COALESCE(n."sentAt", now())
        FROM next WHERE n.id = next.id AND n.status = 'QUEUED'
        RETURNING n.id, n.payload
      )
@@ -96,8 +99,13 @@ export async function nextNotification(telegramId: number): Promise<QueuedOffer 
 }
 
 // Records the tutor's answer to a queued notification. "far" hides the sefer's offers, as the bot does.
-export async function answerNotification(telegramId: number, notificationId: string, action: 'apply' | 'far') {
-  const { rows } = await pool.query<{ offerId: string; seferId: string | null }>(
+export async function answerNotification(
+  telegramId: number,
+  notificationId: string,
+  action: 'apply' | 'far',
+  executor: Pick<PoolClient, 'query'> = pool,
+) {
+  const { rows } = await executor.query<{ offerId: string; seferId: string | null }>(
     `UPDATE "AppNotification" n SET status = 'ANSWERED', "answeredAt" = now()
      FROM "TelegramSubscriber" s, "TutoringOffer" t
      WHERE n.id = $1 AND s.id = n."subscriberId" AND s."telegramId" = $2
@@ -110,14 +118,14 @@ export async function answerNotification(telegramId: number, notificationId: str
   if (!row) return { ok: false as const };
 
   if (action === 'far') {
-    await pool.query(
+    await executor.query(
       `INSERT INTO "OfferResponse" ("subscriberId", "offerId", kind)
        SELECT s.id, $2, 'TOO_FAR' FROM "TelegramSubscriber" s WHERE s."telegramId" = $1
        ON CONFLICT DO NOTHING`,
       [telegramId, row.offerId],
     );
     if (row.seferId) {
-      await pool.query(
+      await executor.query(
         `INSERT INTO "SeferExclusion" ("subscriberId", "seferId", kind)
          SELECT s.id, $2, 'TOO_FAR' FROM "TelegramSubscriber" s WHERE s."telegramId" = $1
          ON CONFLICT DO NOTHING`,

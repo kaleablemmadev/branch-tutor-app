@@ -19,3 +19,6 @@ Static review on 2026-12-15; runtime failure rates are not measured.
 Characterize operations; add regression tests; make transitions atomic/concurrency-safe; make retries idempotent; standardize provider timeouts/errors; introduce durable notification delivery only after mapping current semantics and job capabilities; expose delayed/failed work.
 
 A notification outage must not undo a completed business decision. A notification must not be sent if the underlying operation did not commit.
+
+## Atomic notification answers
+The tutor offer-notification response now runs the notification answer and the resulting application (or TOO_FAR records) in one PostgreSQL transaction. A database error rolls both back, leaving the shown notification available for retry. The queue also returns the existing SENT item before newer QUEUED items, so refreshing the page does not silently discard an unanswered notification. The client retains the card on request/network failure and offers a retry message; unavailable applications receive an accurate explanation instead of a false success message.

@@ -50,6 +50,8 @@ const DICT = {
     appliedNote: 'Applied. The agency will review your profile.',
     tooFarNote: 'Got it. We will stop showing offers from that sefer.',
     offerNoLongerOpen: 'This offer is no longer open to you.',
+    applicationUnavailable: 'You could not apply to this offer. Check your profile and the offer status.',
+    notificationRetry: 'We could not process your response. Please try again.'
   },
   am: {
     tagline: 'ትምህርት በጋራ ያድጋል',
@@ -97,6 +99,8 @@ const DICT = {
     appliedNote: 'አመልክተዋል። ኤጀንሲው መገለጫዎን ይመረምራል።',
     tooFarNote: 'ተረድቻለሁ። ከዚያ ሴፈር የሚመጡ ስራዎችን ማሳየት እናቆማለን።',
     offerNoLongerOpen: 'ይህ ስራ ከአሁን በኋላ ክፍት አይደለም።',
+    applicationUnavailable: 'ለዚህ ስራ ማመልከት አልተቻለም። መገለጫዎንና የስራውን ሁኔታ ያረጋግጡ።',
+    notificationRetry: 'ምላሽዎን ማስኬድ አልተቻለም። እባክዎ እንደገና ይሞክሩ።'
   },
 } as const;
 

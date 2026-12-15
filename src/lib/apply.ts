@@ -1,11 +1,16 @@
 import 'server-only';
+import type { PoolClient } from 'pg';
 import { pool } from './db';
 import { canSeeOfferSql } from './early-access';
 
 // Records a tutor's application, using the same rules as the bot's "I applied" button.
 // Returns 'applied', 'already', or 'unavailable'.
-export async function applyToOffer(telegramId: number, offerId: string): Promise<'applied' | 'already' | 'unavailable'> {
-  const { rows } = await pool.query<{ offerId: string }>(
+export async function applyToOffer(
+  telegramId: number,
+  offerId: string,
+  executor: Pick<PoolClient, 'query'> = pool,
+): Promise<'applied' | 'already' | 'unavailable'> {
+  const { rows } = await executor.query<{ offerId: string }>(
     `INSERT INTO "OfferApplication" ("subscriberId", "offerId")
      SELECT s.id, t.id
      FROM "TelegramSubscriber" s
@@ -21,7 +26,7 @@ export async function applyToOffer(telegramId: number, offerId: string): Promise
     [telegramId, offerId],
   );
   if (rows.length) return 'applied';
-  const { rows: prior } = await pool.query(
+  const { rows: prior } = await executor.query(
     `SELECT 1 FROM "OfferApplication" a JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
      WHERE s."telegramId" = $1 AND a."offerId" = $2`,
     [telegramId, offerId],

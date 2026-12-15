@@ -7,3 +7,12 @@ Agency review: only authorized organization users access applicants; stage value
 Placement: only eligible accepted application can be confirmed; tutor and agency confirmations stored independently; repeated confirmation safe; failed notification does not erase confirmation; unauthorized users cannot confirm another organization's placement.
 
 Release: CI tests/lint/build pass; migrations have compatibility and rollback plans.
+
+
+## Tutor notification answers
+- Applying from an offer notification and marking that notification answered commit atomically.
+- If application persistence fails, the notification remains available and can be retried.
+- Marking an offer as too far and writing its response/exclusion records commit atomically.
+- Refreshing the tutor page does not silently discard the currently unanswered notification.
+- A failed request leaves the notification visible and allows retry.
+- An unavailable application is not reported as a successful application.
