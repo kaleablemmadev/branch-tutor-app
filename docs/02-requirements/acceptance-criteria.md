@@ -16,3 +16,10 @@ Release: CI tests/lint/build pass; migrations have compatibility and rollback pl
 - Refreshing the tutor page does not silently discard the currently unanswered notification.
 - A failed request leaves the notification visible and allows retry.
 - An unavailable application is not reported as a successful application.
+
+
+## Applicant review consistency
+- A registered applicant stage update and its audit event commit atomically.
+- An external applicant stage update and its audit event commit atomically.
+- Bulk registered/external stage updates and all corresponding audit events commit atomically.
+- Telegram delivery failure does not roll back a committed applicant decision.

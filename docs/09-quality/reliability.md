@@ -25,3 +25,6 @@ The tutor offer-notification response now runs the notification answer and the r
 
 ## Runtime error review
 Seven-day Vercel error aggregation contained historical Next.js rendering and React Slot errors on older deployments. Those groups were last observed before the current production deployment; the connected project returned no runtime error groups in the most recent one-hour check. Treat them as historical until reproduced on the current production commit.
+
+## Applicant stage and audit consistency
+Registered, external and bulk applicant-stage updates now write their audit history inside the same PostgreSQL transaction as the stage change. Bulk audit entries are inserted in one set-based statement. If the audit insert fails or does not create the expected rows, the stage update rolls back. Telegram notifications remain post-commit and best-effort.

@@ -11,3 +11,4 @@
 - Batched independent admin dashboard reads into four bounded query groups and removed a redundant health query; no schema change.
 - Parallelized independent parent dashboard reads and tutor application status/list reads to remove one sequential database round trip from each page.
 - Patched the vulnerable transitive Zod dependency through a scoped same-major npm override and added a high-severity npm audit CI gate.
+- Made registered, external and bulk applicant stage changes atomic with their audit records; bulk audit entries use one set-based insert.
