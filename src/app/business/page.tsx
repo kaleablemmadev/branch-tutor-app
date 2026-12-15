@@ -141,7 +141,7 @@ async function BusinessHome({ searchParams }: { searchParams: Promise<{ created?
             <div><h2 className="text-xl font-semibold tracking-tight">Your offers</h2><p className="mt-1 text-sm text-muted-foreground">The latest opportunities posted by your business.</p></div>
             <span className="text-xs text-muted-foreground">{offers.length} shown</span>
           </div>
-          <OffersList offers={offers.map((o) => ({ id: o.id, title: o.title, status: o.status, subCity: o.subCity, postedAt: new Date(o.postedAt).toISOString(), applicants: o.applicants }))} />
+          <OffersList offers={offers.map((o) => ({ id: o.id, title: o.title, status: o.status, subCity: o.subCity, postedAt: new Date(o.postedAt).toISOString(), applicants: o.applicants, monthlySalaryEtb: Number(o.monthlySalaryEtb), salaryUnit: o.salaryUnit }))} />
         </div>
         <aside className="space-y-3">
           <Card><CardContent className="space-y-3 p-5">

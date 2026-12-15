@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Search } from 'lucide-react';
 
-export type OfferItem = { id: string; title: string; status: string; subCity: string; postedAt: string; applicants: number };
+export type OfferItem = { id: string; title: string; status: string; subCity: string; postedAt: string; applicants: number; monthlySalaryEtb: number; salaryUnit: string };
 
 const FILTERS = [
   { key: 'ALL', label: 'All' },
@@ -21,6 +21,9 @@ const FILTERS = [
 export default function OffersList({ offers }: { offers: OfferItem[] }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('ALL');
+  const [minPay, setMinPay] = useState('');
+  const minimumPay = Number(minPay);
+  const hasMinimumPay = minPay.trim() !== '' && Number.isFinite(minimumPay) && minimumPay > 0;
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -28,10 +31,11 @@ export default function OffersList({ offers }: { offers: OfferItem[] }) {
       if (filter === 'OPEN' && o.status !== 'OPEN') return false;
       if (filter === 'CLOSED' && o.status === 'OPEN') return false;
       if (filter === 'NEEDS_APPLICANTS' && (o.status !== 'OPEN' || o.applicants > 0)) return false;
+      if (hasMinimumPay && o.monthlySalaryEtb < minimumPay) return false;
       if (!q) return true;
       return o.title.toLowerCase().includes(q) || o.subCity.toLowerCase().includes(q);
     });
-  }, [offers, query, filter]);
+  }, [offers, query, filter, hasMinimumPay, minimumPay]);
 
   return (
     <div className="space-y-4">
@@ -45,6 +49,11 @@ export default function OffersList({ offers }: { offers: OfferItem[] }) {
           className="pl-10"
           aria-label="Search offers"
         />
+      </div>
+
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Input type="number" min="0" max="1000000" step="100" value={minPay} onChange={(e) => setMinPay(e.target.value)} placeholder="Minimum monthly pay (ETB)" aria-label="Minimum monthly pay in ETB" className="sm:max-w-xs"/>
+        {minPay ? <button type="button" onClick={() => setMinPay('')} className="text-sm text-muted-foreground underline underline-offset-4">Clear salary filter</button> : null}
       </div>
 
       <div role="tablist" className="flex gap-2">
@@ -79,7 +88,7 @@ export default function OffersList({ offers }: { offers: OfferItem[] }) {
                   <div className="min-w-0">
                     <p className="truncate font-medium">{o.title}</p>
                     <p className="text-xs text-muted-foreground">
-                      {o.subCity} · {new Date(o.postedAt).toLocaleDateString('en-GB')} · {o.applicants} applicant{o.applicants === 1 ? '' : 's'}
+                      {o.subCity} · {Number(o.monthlySalaryEtb).toLocaleString('en-ET')} ETB/month · {new Date(o.postedAt).toLocaleDateString('en-GB')} · {o.applicants} applicant{o.applicants === 1 ? '' : 's'}
                     </p>
                   </div>
                   <Badge variant={o.status === 'OPEN' ? 'success' : 'secondary'}>{o.status.toLowerCase()}</Badge>
