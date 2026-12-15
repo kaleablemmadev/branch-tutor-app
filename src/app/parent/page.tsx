@@ -23,29 +23,33 @@ async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: s
   );
   if (!parent[0]) redirect('/register/parent');
 
-  const { rows: [requestCounts] } = await pool.query<{ total: number; open: number; closed: number }>(
-    `SELECT count(*)::int AS total,
-            count(*) FILTER (WHERE status = 'OPEN')::int AS open,
-            count(*) FILTER (WHERE status = 'CLOSED')::int AS closed
-     FROM "ParentRequest" WHERE "parentId" = $1`,
-    [parent[0].id],
-  );
-
-  const { rows: requests } = await pool.query<RequestRow>(
-    `SELECT r.id, COALESCE(c.name, r."childName") AS "childName", r."gradeLevel", r."subCity", r.status, r."sessionsPerWeek", r."budgetEtb", r."createdAt",
-            (SELECT o.name FROM "Assignment" a JOIN "Organization" o ON o.id = a."organizationId" WHERE a."requestId" = r.id ORDER BY a."sentAt" DESC LIMIT 1) AS "agencyName",
-            (SELECT a.status FROM "Assignment" a WHERE a."requestId" = r.id ORDER BY a."sentAt" DESC LIMIT 1) AS "assignmentStatus",
-            (SELECT count(*)::int FROM "Assignment" a WHERE a."requestId" = r.id) AS "agencyResponseCount"
-     FROM "ParentRequest" r LEFT JOIN "ParentChild" c ON c.id = r."childId" AND c."parentId" = r."parentId" WHERE r."parentId" = $1
-       AND ($2 = 'ALL' OR r.status = $2)
-       AND ($3 = '' OR COALESCE(c.name, r."childName", '') ILIKE '%' || $3 || '%'
-            OR r."gradeLevel" ILIKE '%' || $3 || '%'
-            OR r."subCity" ILIKE '%' || $3 || '%'
-            OR COALESCE(r."locationDetail", '') ILIKE '%' || $3 || '%'
-            OR COALESCE(r."weakSubjects", '') ILIKE '%' || $3 || '%')
-     ORDER BY r."createdAt" DESC LIMIT 100`,
-    [parent[0].id, statusFilter, searchTerm],
-  );
+  // Counts and request rows are independent once the parent account is resolved.
+  const [requestCountsResult, requestsResult] = await Promise.all([
+    pool.query<{ total: number; open: number; closed: number }>(
+      `SELECT count(*)::int AS total,
+              count(*) FILTER (WHERE status = 'OPEN')::int AS open,
+              count(*) FILTER (WHERE status = 'CLOSED')::int AS closed
+       FROM "ParentRequest" WHERE "parentId" = $1`,
+      [parent[0].id],
+    ),
+    pool.query<RequestRow>(
+      `SELECT r.id, COALESCE(c.name, r."childName") AS "childName", r."gradeLevel", r."subCity", r.status, r."sessionsPerWeek", r."budgetEtb", r."createdAt",
+              (SELECT o.name FROM "Assignment" a JOIN "Organization" o ON o.id = a."organizationId" WHERE a."requestId" = r.id ORDER BY a."sentAt" DESC LIMIT 1) AS "agencyName",
+              (SELECT a.status FROM "Assignment" a WHERE a."requestId" = r.id ORDER BY a."sentAt" DESC LIMIT 1) AS "assignmentStatus",
+              (SELECT count(*)::int FROM "Assignment" a WHERE a."requestId" = r.id) AS "agencyResponseCount"
+       FROM "ParentRequest" r LEFT JOIN "ParentChild" c ON c.id = r."childId" AND c."parentId" = r."parentId" WHERE r."parentId" = $1
+         AND ($2 = 'ALL' OR r.status = $2)
+         AND ($3 = '' OR COALESCE(c.name, r."childName", '') ILIKE '%' || $3 || '%'
+              OR r."gradeLevel" ILIKE '%' || $3 || '%'
+              OR r."subCity" ILIKE '%' || $3 || '%'
+              OR COALESCE(r."locationDetail", '') ILIKE '%' || $3 || '%'
+              OR COALESCE(r."weakSubjects", '') ILIKE '%' || $3 || '%')
+       ORDER BY r."createdAt" DESC LIMIT 100`,
+      [parent[0].id, statusFilter, searchTerm],
+    ),
+  ]);
+  const requestCounts = requestCountsResult.rows[0];
+  const requests = requestsResult.rows;
 
   return (
     <main className="space-y-6">

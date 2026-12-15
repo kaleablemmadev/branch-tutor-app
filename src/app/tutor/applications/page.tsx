@@ -40,44 +40,49 @@ async function MyApplications({ searchParams }: { searchParams: Promise<{ status
   const { t } = await getStrings();
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor/applications');
-  const { rows: statusRows } = await pool.query<{ status: string; count: number }>(
-    `SELECT a.status, count(*)::int AS count
-     FROM "OfferApplication" a
-     JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
-     WHERE s."telegramId" = $1
-     GROUP BY a.status`,
-    [Number(session.telegramId)],
-  );
-  const statusCounts = Object.fromEntries(statusRows.map((row) => [row.status, row.count]));
   const statusHref = (status: string) => `/tutor/applications?status=${status}&q=${encodeURIComponent(searchTerm)}&minPay=${minPay || ''}`;
 
-  const { rows } = await pool.query<{
-    offerId: string; title: string; subCity: string; salaryUnit: string; salaryAmountEtb: number; monthlySalaryEtb: number; status: string; appliedAt: Date; decidedAt: Date | null; ownerNote: string | null; tutorReply: string | null; tutorConfirmedAt: Date | null; ownerConfirmedAt: Date | null; lastReminderAt: Date | null;
-  }>(
-    `SELECT t.id AS "offerId", t.title, t."subCity", t."salaryUnit", t."salaryAmountEtb", t."monthlySalaryEtb", a.status, a."appliedAt", a."decidedAt", a."ownerNote",
-            (SELECT e.metadata->>'reply' FROM "AuditEvent" e
-             WHERE e.action = 'APPLICANT_NOTE_REPLIED_BY_TUTOR'
-               AND e.metadata->>'offerId' = t.id
-               AND e.metadata->>'tutorTelegramId' = s."telegramId"::text
-               AND e.metadata->>'noteAtReply' = a."ownerNote"
-             ORDER BY e."createdAt" DESC LIMIT 1) AS "tutorReply",
-            p."tutorConfirmedAt", p."ownerConfirmedAt",
-            (SELECT max(e."createdAt") FROM "AuditEvent" e
-             WHERE e.action = 'PLACEMENT_REMINDER_SENT_BY_TUTOR'
-               AND e.metadata->>'offerId' = t.id
-               AND e.metadata->>'tutorTelegramId' = s."telegramId"::text) AS "lastReminderAt"
-     FROM "OfferApplication" a
-     JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
-     JOIN "TutoringOffer" t ON t.id = a."offerId"
-     LEFT JOIN "PlacementOutcome" p ON p."subscriberId" = s.id AND p."offerId" = a."offerId"
-     WHERE s."telegramId" = $1
-       AND ($2 = 'ALL' OR a.status = $2)
-       AND ($3 = '' OR t.title ILIKE '%' || $3 || '%' OR t."subCity" ILIKE '%' || $3 || '%')
-       AND ($4 = 0 OR t."monthlySalaryEtb" >= $4)
-     ORDER BY a."appliedAt" DESC
-     LIMIT 100`,
-    [Number(session.telegramId), statusFilter, searchTerm, minPay],
-  );
+  // Status counts and the filtered application list do not depend on each other.
+  const [statusResult, applicationsResult] = await Promise.all([
+    pool.query<{ status: string; count: number }>(
+      `SELECT a.status, count(*)::int AS count
+       FROM "OfferApplication" a
+       JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
+       WHERE s."telegramId" = $1
+       GROUP BY a.status`,
+      [Number(session.telegramId)],
+    ),
+    pool.query<{
+      offerId: string; title: string; subCity: string; salaryUnit: string; salaryAmountEtb: number; monthlySalaryEtb: number; status: string; appliedAt: Date; decidedAt: Date | null; ownerNote: string | null; tutorReply: string | null; tutorConfirmedAt: Date | null; ownerConfirmedAt: Date | null; lastReminderAt: Date | null;
+    }>(
+      `SELECT t.id AS "offerId", t.title, t."subCity", t."salaryUnit", t."salaryAmountEtb", t."monthlySalaryEtb", a.status, a."appliedAt", a."decidedAt", a."ownerNote",
+              (SELECT e.metadata->>'reply' FROM "AuditEvent" e
+               WHERE e.action = 'APPLICANT_NOTE_REPLIED_BY_TUTOR'
+                 AND e.metadata->>'offerId' = t.id
+                 AND e.metadata->>'tutorTelegramId' = s."telegramId"::text
+                 AND e.metadata->>'noteAtReply' = a."ownerNote"
+               ORDER BY e."createdAt" DESC LIMIT 1) AS "tutorReply",
+              p."tutorConfirmedAt", p."ownerConfirmedAt",
+              (SELECT max(e."createdAt") FROM "AuditEvent" e
+               WHERE e.action = 'PLACEMENT_REMINDER_SENT_BY_TUTOR'
+                 AND e.metadata->>'offerId' = t.id
+                 AND e.metadata->>'tutorTelegramId' = s."telegramId"::text) AS "lastReminderAt"
+       FROM "OfferApplication" a
+       JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
+       JOIN "TutoringOffer" t ON t.id = a."offerId"
+       LEFT JOIN "PlacementOutcome" p ON p."subscriberId" = s.id AND p."offerId" = a."offerId"
+       WHERE s."telegramId" = $1
+         AND ($2 = 'ALL' OR a.status = $2)
+         AND ($3 = '' OR t.title ILIKE '%' || $3 || '%' OR t."subCity" ILIKE '%' || $3 || '%')
+         AND ($4 = 0 OR t."monthlySalaryEtb" >= $4)
+       ORDER BY a."appliedAt" DESC
+       LIMIT 100`,
+      [Number(session.telegramId), statusFilter, searchTerm, minPay],
+    ),
+  ]);
+  const statusRows = statusResult.rows;
+  const statusCounts = Object.fromEntries(statusRows.map((row) => [row.status, row.count]));
+  const rows = applicationsResult.rows;
   const offerIds = rows.map((row) => row.offerId);
   const { rows: historyRows } = offerIds.length ? await pool.query<{ offerId: string; stage: string; createdAt: Date }>(
     `SELECT metadata->>'offerId' AS "offerId", metadata->>'stage' AS stage, "createdAt"
