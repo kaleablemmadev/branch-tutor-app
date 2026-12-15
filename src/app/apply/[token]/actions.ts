@@ -9,8 +9,8 @@ import { parseSubjects } from '@/lib/tutor-rules';
 
 export async function submitExternalTutorApplication(formData: FormData) {
   const token = String(formData.get('token') ?? '').trim();
-  const fullName = String(formData.get('fullName') ?? '').replace(/\\s+/g, ' ').trim().slice(0, 80);
-  const phoneNumber = String(formData.get('phoneNumber') ?? '').replace(/[\\s()-]/g, '').trim();
+  const fullName = String(formData.get('fullName') ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const phoneNumber = String(formData.get('phoneNumber') ?? '').replace(/[\s()-]/g, '').trim();
   const subCity = String(formData.get('subCity') ?? '');
   const grades = [...new Set(formData.getAll('grades').map(String).filter((grade) => (GRADES as readonly string[]).includes(grade)))];
   const parsedSubjects = parseSubjects(String(formData.get('subjects') ?? ''));
@@ -21,7 +21,7 @@ export async function submitExternalTutorApplication(formData: FormData) {
   const consent = formData.get('consent') === 'on';
 
   if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) redirect('/apply/invalid');
-  if (fullName.length < 2 || !/^\\+?\\d{9,15}$/.test(phoneNumber) ||
+  if (fullName.length < 2 || !/^\+?\d{9,15}$/.test(phoneNumber) ||
       !(SUB_CITIES as readonly string[]).includes(subCity) ||
       grades.length === 0 || parsedSubjects.error || parsedSubjects.values.length === 0 ||
       ![null, 'MALE', 'FEMALE'].includes(gender) || !consent) {
