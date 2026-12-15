@@ -19,10 +19,10 @@ export default function PushOptIn() {
       setState('unsupported');
       return;
     }
-    navigator.serviceWorker.getRegistration('/sw.js').then(async (reg) => {
-      const sub = await reg?.pushManager.getSubscription();
+    navigator.serviceWorker.ready.then(async (reg) => {
+      const sub = await reg.pushManager.getSubscription();
       setState(sub ? 'on' : Notification.permission === 'denied' ? 'denied' : 'off');
-    });
+    }).catch(() => setState('off'));
   }, []);
 
   async function enable() {
