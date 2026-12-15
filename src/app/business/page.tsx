@@ -2,7 +2,7 @@ import { connection } from 'next/server';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowUpRight, BriefcaseBusiness, CheckCircle2, Clock3, Plus, Sparkles } from 'lucide-react';
+import { ArrowUpRight, BriefcaseBusiness, CheckCircle2, Clock3, Plus, Sparkles, Users } from 'lucide-react';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { getAccount } from '@/lib/account';
@@ -34,18 +34,15 @@ async function BusinessHome({ searchParams }: { searchParams: Promise<{ created?
   if (!account) redirect('/register/business');
 
   const { created, location, error } = await searchParams;
-  const { rows: org } = await pool.query<{ id: string }>(
-    `SELECT id FROM "Organization" WHERE "telegramUserId" = $1 AND status IN ('ACTIVE','TRIAL','PENDING_APPROVAL') LIMIT 1`,
-    [Number(session.telegramId)],
-  );
-  const offers = org[0]
+  const organizationId = account.organizationId;
+  const offers = organizationId
     ? (await pool.query<OfferRow>(
         `SELECT t.id, t.title, t.status, t."subCity", t."postedAt", t."monthlySalaryEtb", t."salaryUnit",
                 ((SELECT count(*)::int FROM "OfferApplication" a WHERE a."offerId" = t.id) +
                  (SELECT count(*)::int FROM "ExternalTutorApplication" a WHERE a."offerId" = t.id)) AS applicants
          FROM "TutoringOffer" t
          WHERE t."organizationId" = $1 ORDER BY t."postedAt" DESC LIMIT 50`,
-        [org[0].id],
+        [organizationId],
       )).rows
     : [];
 
@@ -88,9 +85,12 @@ async function BusinessHome({ searchParams }: { searchParams: Promise<{ created?
             <span className="text-xs text-muted-foreground">Your tutoring opportunities, all in one place</span>
           </div>
         </div>
-        {approved ? (
-          <Button asChild size="lg"><Link href="/business/offers/new"><Plus className="h-4 w-4" /> Create offer</Link></Button>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {account.isOwner ? <Button asChild variant="outline"><Link href="/business/team"><Users className="h-4 w-4" /> Team</Link></Button> : null}
+          {approved && account.permissions.includes('offers:create') ? (
+            <Button asChild size="lg"><Link href="/business/offers/new"><Plus className="h-4 w-4" /> Create offer</Link></Button>
+          ) : null}
+        </div>
       </header>
 
       {created === '1' ? (
