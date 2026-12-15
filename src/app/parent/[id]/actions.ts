@@ -96,6 +96,31 @@ export async function closeParentRequest(formData: FormData) {
   redirect('/parent?closed=1');
 }
 
+export async function reopenParentRequest(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/parent');
+  const parent = await getParent(Number(session.telegramId));
+  if (!parent) redirect('/register/parent');
+  const requestId = String(formData.get('requestId') ?? '').trim();
+  if (!requestId) redirect('/parent');
+  const { rowCount } = await pool.query(
+    `UPDATE "ParentRequest" r SET status = 'OPEN'
+     WHERE r.id = $1 AND r."parentId" = $2 AND r.status = 'CLOSED'
+       AND NOT EXISTS (SELECT 1 FROM "Assignment" a WHERE a."requestId" = r.id)
+     RETURNING r.id`,
+    [requestId, parent.id],
+  );
+  if (!rowCount) redirect(`/parent/${requestId}?error=reopen`);
+  await pool.query(
+    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
+     VALUES ($1, 'PARENT', 'REQUEST_REOPENED', 'PARENT_REQUEST', $2)`,
+    [parent.auditRef, requestId],
+  );
+  revalidatePath('/parent');
+  revalidatePath(`/parent/${requestId}`);
+  redirect(`/parent/${requestId}?reopened=1`);
+}
+
 export async function createRequestFromPrevious(formData: FormData) {
   const session = await getSession();
   if (!session) redirect('/signin?next=/parent');
