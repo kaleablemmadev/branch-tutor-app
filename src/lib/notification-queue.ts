@@ -1,6 +1,7 @@
 import 'server-only';
 import { pool } from './db';
 import { canSeeOfferSql } from './early-access';
+import { areasNear } from './nearby-areas';
 
 // The app's notification stack. New matching offers are queued per tutor and shown one at a time.
 // Queued items wait on the server, so they are there when the phone comes back online.
@@ -19,11 +20,20 @@ export type QueuedOffer = {
 
 // Adds matching open offers the tutor hasn't been queued for yet. Same core rules as the bot's alerts.
 export async function refreshQueue(telegramId: number): Promise<number> {
+  const { rows: subscribers } = await pool.query<{ subCity: string | null }>(
+    `SELECT "subCity" FROM "TelegramSubscriber" WHERE "telegramId" = $1 AND status = 'ACTIVE' LIMIT 1`,
+    [telegramId],
+  );
+  const subCity = subscribers[0]?.subCity;
+  if (!subCity) return 0;
+  const nearbyAreas = areasNear(subCity);
+  if (nearbyAreas.length === 0) return 0;
+
   const result = await pool.query(
     `INSERT INTO "AppNotification" ("subscriberId", type, payload)
      SELECT s.id, 'OFFER', jsonb_build_object('offerId', t.id)
      FROM "TelegramSubscriber" s
-     JOIN "TutoringOffer" t ON t."subCity" = s."subCity"
+     JOIN "TutoringOffer" t ON t."subCity" = ANY($2::text[])
      JOIN "Organization" o ON o.id = t."organizationId" AND o.status IN ('ACTIVE', 'TRIAL')
      WHERE s."telegramId" = $1
        AND s.status = 'ACTIVE'
@@ -37,7 +47,7 @@ export async function refreshQueue(telegramId: number): Promise<number> {
        AND t."postedAt" > now() - interval '14 days'
      ORDER BY t."postedAt" ASC
      LIMIT 20`,
-    [telegramId],
+    [telegramId, nearbyAreas],
   );
   return result.rowCount ?? 0;
 }
