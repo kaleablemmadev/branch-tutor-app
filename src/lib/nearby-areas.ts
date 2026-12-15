@@ -69,7 +69,7 @@ for (const [a, b] of NEIGHBOURS) {
 }
 
 export function normalizeSubCity(value: string): CanonicalSubCity | null {
-  const key = value.trim().toLowerCase().replace(/\\s+/g, ' ');
+  const key = value.trim().toLowerCase().replace(/\s+/g, ' ');
   return ALIASES[key] ?? null;
 }
 
