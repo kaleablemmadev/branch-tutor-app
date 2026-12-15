@@ -82,6 +82,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">{rows[0].title}</h1>
           {canViewApplicants ? <p className="text-sm text-muted-foreground">{applicants.length + externalApplicants.length} applicant{applicants.length + externalApplicants.length === 1 ? '' : 's'}</p> : <p className="text-sm text-muted-foreground">Applicant details are restricted for your role.</p>}
+          {canViewApplicants ? <Button asChild size="sm" variant="outline" className="mt-2"><a href={`/api/business/offers/${id}/applicants.csv`}>Export applicants CSV</a></Button> : null}
         </div>
         {canEditOffers ? <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline"><Link href={`/business/offers/${id}/edit`}><Edit3 className="h-4 w-4" /> Edit offer</Link></Button>

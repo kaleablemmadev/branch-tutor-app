@@ -7,6 +7,7 @@ import { getSession } from '@/lib/session';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import RemoveSavedOfferButton from './RemoveSavedOfferButton';
+import SavedOfferCompare from './SavedOfferCompare';
 
 type SavedOfferRow = {
   id: string;
@@ -57,6 +58,7 @@ async function SavedOffersContent({ searchParams }: { searchParams: Promise<{ st
         <button type="submit" className="h-10 rounded-lg border px-4 text-sm font-medium hover:bg-muted">Filter</button>
       </form>
       <p className="text-xs text-muted-foreground">{rows.length} matching saved offer{rows.length === 1 ? '' : 's'}{rows.length === 100 ? ' · latest 100' : ''}</p>
+      {rows.length > 1 ? <SavedOfferCompare offers={rows.map((offer) => ({ id: offer.id, title: offer.title, subCity: offer.subCity, salaryUnit: offer.salaryUnit, salaryAmountEtb: offer.salaryAmountEtb, gradeLevels: offer.gradeLevels, subjects: offer.subjects, status: offer.status }))} /> : null}
       {rows.length === 0 ? (
         <Card><CardContent className="p-8 text-center">
           <p className="font-medium">No saved offers yet</p>

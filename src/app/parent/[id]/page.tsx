@@ -8,7 +8,7 @@ import { getSession } from '@/lib/session';
 import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
 import { SESSION_OPTIONS, BUDGET_MIN, BUDGET_MAX } from '@/lib/parent-rules';
-import { updateParentRequest, closeParentRequest, createRequestFromPrevious, createReplacementRequest, submitParentFeedback } from './actions';
+import { updateParentRequest, closeParentRequest, createRequestFromPrevious, createReplacementRequest, submitParentFeedback, reopenParentRequest } from './actions';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,7 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { ParentProgressTimeline } from './ProgressTimeline';
 
-async function ParentRequestDetailContent({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; updated?: string; feedback?: string }> }) {
+async function ParentRequestDetailContent({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; updated?: string; feedback?: string; reopened?: string }> }) {
   await connection();
   const session = await getSession();
   if (!session) redirect('/signin?next=/parent');
@@ -76,11 +76,13 @@ async function ParentRequestDetailContent({ params, searchParams }: { params: Pr
     <main className="space-y-6">
       <Link href="/parent" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> All requests</Link>
       <header className="space-y-2"><p className="text-sm font-medium text-primary">Parent request</p><div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">{request.childName ? request.childName + " · " : ""}{request.gradeLevel} · {request.subCity}</h1><Badge variant={request.status === 'OPEN' ? 'success' : 'secondary'}>{request.status.toLowerCase()}</Badge></div><p className="text-sm text-muted-foreground">Created {new Date(request.createdAt).toLocaleDateString('en-GB')}{request.replacementOfRequestId ? ' · Replacement request' : ''}</p></header>
+      {query.reopened === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your request is open again and available for agency matching.</p> : null}
       {query.updated === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your request was updated.</p> : null}
       {query.feedback === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Thank you. Your feedback was saved.</p> : null}
       {query.error === 'feedback' || query.error === 'feedback_locked' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">Feedback could not be saved. Confirm that the placement is complete and try again.</p> : null}
       {query.error === 'replacement' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">A replacement request is available only after a tutor placement has been recorded.</p> : null}
       {query.error === 'locked' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">This request can no longer be edited because an agency has started processing it.</p> : null}
+      {query.error === 'reopen' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">This request could not be reopened. It may have an agency assignment.</p> : null}
       {query.error === 'close' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">This request cannot be closed in its current state.</p> : null}
       {query.error === 'invalid' ? <p role="alert" className="rounded-xl border border-rose-200 p-3 text-sm">Please check the information you entered.</p> : null}
       <Card><CardContent className="space-y-4 p-5">
@@ -117,6 +119,7 @@ async function ParentRequestDetailContent({ params, searchParams }: { params: Pr
           <div className="space-y-2"><Label htmlFor="notes">Additional notes</Label><textarea id="notes" name="notes" rows={3} maxLength={500} defaultValue={request.notes ?? ''} disabled={!editable} className="w-full rounded-xl border border-input bg-background px-3 py-3 text-sm"/></div>
           {editable ? <Button type="submit" className="w-full"><Save className="h-4 w-4"/> Save changes</Button> : null}
         </form>
+        {request.status === 'CLOSED' && request.assignmentCount === 0 ? <form action={reopenParentRequest}><input type="hidden" name="requestId" value={id}/><Button type="submit" variant="outline" className="w-full">Reopen this request</Button><p className="mt-2 text-xs text-muted-foreground">Reopening makes this request available for agency matching again.</p></form> : null}
         {request.status === 'OPEN' && request.assignmentCount === 0 ? <form action={closeParentRequest}><input type="hidden" name="requestId" value={id}/><Button type="submit" variant="outline" className="w-full"><XCircle className="h-4 w-4"/> Close this request</Button><p className="mt-2 text-xs text-muted-foreground">Closing stops further agency matching. You can submit a new request later.</p></form> : null}
       </CardContent></Card>
     </main>
