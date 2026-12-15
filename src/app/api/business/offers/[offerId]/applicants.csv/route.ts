@@ -9,7 +9,7 @@ function csvCell(value: unknown): string {
     : value === null || value === undefined ? ''
     : String(value);
   const safe = /^[=+@-]/.test(raw) ? `'${raw}` : raw;
-  return /[",\\r\\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  return /[",\r\n]/.test(safe) ? \`"\${safe.replace(/"/g, '""')}"\` : safe;
 }
 
 export async function GET(_request: Request, { params }: { params: Promise<{ offerId: string }> }) {
@@ -43,7 +43,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ off
     [offerId],
   );
   const headers = ['applicationType', 'fullName', 'phone', 'subCity', 'grades', 'subjects', 'gender', 'stage', 'appliedAt'];
-  const body = '\uFEFF' + [headers.join(','), ...rows.map((row) => headers.map((key) => csvCell(row[key])).join(','))].join('\\r\\n');
+  const body = '\uFEFF' + [headers.join(','), ...rows.map((row) => headers.map((key) => csvCell(row[key])).join(','))].join('\r\n');
   const filename = `branch-tutor-applicants-${offerId.replace(/[^a-zA-Z0-9_-]/g, '_')}.csv`;
   return new Response(body, {
     headers: {
