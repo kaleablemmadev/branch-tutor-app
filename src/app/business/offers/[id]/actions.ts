@@ -52,36 +52,57 @@ export async function confirmPlacementOwner(formData: FormData) {
   const tutorId = String(formData.get('tutorId') ?? '');
   if (!(await canManageOffer(offerId, Number(session.telegramId), 'applicants:manage'))) redirect('/business');
   if (!offerId || !/^[0-9]+$/.test(tutorId)) redirect('/business');
-  const { rows: confirmed } = await pool.query<{ subscriberId: string }>(
-    `INSERT INTO "PlacementOutcome" ("subscriberId", "offerId", "ownerConfirmedAt")
-     SELECT s.id, $1, now() FROM "TelegramSubscriber" s
-     JOIN "OfferApplication" a ON a."subscriberId" = s.id AND a."offerId" = $1 AND a.status = 'ACCEPTED'
-     WHERE s."telegramId" = $2
-     ON CONFLICT ("subscriberId", "offerId") DO UPDATE
-       SET "ownerConfirmedAt" = now()
-       WHERE "PlacementOutcome"."ownerConfirmedAt" IS NULL
-     RETURNING "subscriberId"`,
-    [offerId, Number(tutorId)],
-  );
-  if (confirmed.length) {
-    const { rows } = await pool.query<{ tutorName: string; title: string; tutorConfirmed: boolean }>(
-      `SELECT COALESCE(s."firstName", 'Tutor') AS "tutorName", t.title,
-              p."tutorConfirmedAt" IS NOT NULL AS "tutorConfirmed"
-       FROM "TelegramSubscriber" s
-       JOIN "PlacementOutcome" p ON p."subscriberId" = s.id AND p."offerId" = $1
-       JOIN "TutoringOffer" t ON t.id = p."offerId"
-       WHERE s.id = $2`,
-      [offerId, confirmed[0].subscriberId],
+
+  const client = await pool.connect();
+  let notification: { title: string; tutorConfirmed: boolean } | null = null;
+  try {
+    await client.query('BEGIN');
+    const { rows: confirmed } = await client.query<{ subscriberId: string }>(
+      `INSERT INTO "PlacementOutcome" ("subscriberId", "offerId", "ownerConfirmedAt")
+       SELECT s.id, $1, now() FROM "TelegramSubscriber" s
+       JOIN "OfferApplication" a ON a."subscriberId" = s.id AND a."offerId" = $1 AND a.status = 'ACCEPTED'
+       WHERE s."telegramId" = $2
+       ON CONFLICT ("subscriberId", "offerId") DO UPDATE
+         SET "ownerConfirmedAt" = now()
+         WHERE "PlacementOutcome"."ownerConfirmedAt" IS NULL
+       RETURNING "subscriberId"`,
+      [offerId, Number(tutorId)],
     );
-    if (rows[0]) {
-      await sendTelegramMessage(
-        Number(tutorId),
-        `The agency confirmed your placement for "${rows[0].title}". ${rows[0].tutorConfirmed ? 'Both sides have now confirmed the placement.' : 'Please confirm your side in Branch Tutor to complete the placement.'}`,
+    if (confirmed.length) {
+      const { rows } = await client.query<{ title: string; tutorConfirmed: boolean }>(
+        `SELECT t.title, p."tutorConfirmedAt" IS NOT NULL AS "tutorConfirmed"
+         FROM "PlacementOutcome" p
+         JOIN "TutoringOffer" t ON t.id = p."offerId"
+         WHERE p."subscriberId" = $1 AND p."offerId" = $2`,
+        [confirmed[0].subscriberId, offerId],
       );
+      if (rows[0]) {
+        const recorded = await recordOfferAuditEvent(
+          Number(session.telegramId),
+          offerId,
+          'PLACEMENT_CONFIRMED_BY_AGENCY',
+          { tutorTelegramId: Number(tutorId) },
+          client,
+        );
+        if (!recorded) throw new Error('Could not record agency placement confirmation audit event');
+        notification = { title: rows[0].title, tutorConfirmed: rows[0].tutorConfirmed };
+      }
     }
-    await recordOfferAuditEvent(Number(session.telegramId), offerId, 'PLACEMENT_CONFIRMED_BY_AGENCY', { tutorTelegramId: Number(tutorId) });
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
   }
-  revalidatePath(`/business/offers/${offerId}`);
+
+  if (notification) {
+    const message = 'The agency confirmed your placement for "' + notification.title + '". ' +
+      (notification.tutorConfirmed ? 'Both sides have now confirmed the placement.' : 'Please confirm your side in Branch Tutor to complete the placement.');
+    await sendTelegramMessage(Number(tutorId), message)
+      .catch((error) => console.error('Could not notify tutor about agency placement confirmation:', error));
+  }
+  revalidatePath('/business/offers/' + offerId);
   revalidatePath('/business');
   revalidatePath('/tutor/applications');
 }

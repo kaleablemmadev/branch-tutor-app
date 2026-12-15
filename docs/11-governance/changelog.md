@@ -13,3 +13,4 @@
 - Patched the vulnerable transitive Zod dependency through a scoped same-major npm override and added a high-severity npm audit CI gate.
 - Made registered, external and bulk applicant stage changes atomic with their audit records; bulk audit entries use one set-based insert.
 - Made tutor-initiated application withdrawal atomic with its audit event; Telegram notification remains post-commit.
+- Made tutor and agency placement confirmations atomic with their audit events; moved Telegram messages after commit.
