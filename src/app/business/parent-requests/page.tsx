@@ -17,7 +17,7 @@ type AssignmentRow = {
   budgetEtb: number | null; preferredTutorGender: string | null; status: string; sentAt: Date; replacementOfRequestId: string | null;
 };
 type TutorRow = { id: string; name: string; subCity: string | null; grades: string[]; subjects: string[]; gender: string | null; matchSummary: string; matchScore: number };
-type ShareRow = { id: string; assignmentId: string; tutorName: string; responseStatus: string; responseNote: string | null; respondedAt: Date | null; expiresAt: Date; revokedAt: Date | null };
+type ShareRow = { id: string; assignmentId: string; subscriberId: string; tutorName: string; responseStatus: string; responseNote: string | null; respondedAt: Date | null; expiresAt: Date; revokedAt: Date | null };
 type FeedbackRow = { assignmentId: string; rating: number; category: string; comment: string | null; createdAt: Date };
 
 async function BusinessParentRequestsContent({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; response?: string }> }) {
@@ -109,7 +109,7 @@ async function BusinessParentRequestsContent({ searchParams }: { searchParams: P
     [assignmentIds],
   ) : { rows: [] as FeedbackRow[] };
   const { rows: shares } = assignmentIds.length ? await pool.query<ShareRow>(
-    `SELECT ps.id, ps."assignmentId", COALESCE(s."firstName", 'Tutor') AS "tutorName",
+    `SELECT ps.id, ps."assignmentId", ps."subscriberId", COALESCE(s."firstName", 'Tutor') AS "tutorName",
             ps."responseStatus", ps."responseNote", ps."respondedAt", ps."expiresAt", ps."revokedAt"
      FROM "ParentTutorShare" ps
      JOIN "TelegramSubscriber" s ON s.id = ps."subscriberId"
