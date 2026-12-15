@@ -13,6 +13,7 @@ import OfferActions from './OfferActions';
 import { getStrings } from '@/lib/i18n';
 import { reportOffer } from '@/app/tutor/actions-features';
 import { Button } from '@/components/ui/button';
+import TranslateOffer from './TranslateOffer';
 
 async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
   await connection();
@@ -117,6 +118,7 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
           {o.seferName ? <Badge variant="secondary">{o.seferName}</Badge> : null}
         </div>
         <h1 className="text-2xl font-semibold tracking-tight">{o.title}</h1>
+        <TranslateOffer text={[o.title, o.subCity, o.locationDetail].filter(Boolean).join(' · ')} />
         <p className="flex items-center gap-2 text-sm text-muted-foreground"><MapPin className="h-4 w-4" /> {o.subCity}{o.locationDetail ? ` · ${o.locationDetail}` : ''}</p>
         <p className="flex items-center gap-2 text-lg font-semibold text-primary"><Wallet className="h-5 w-5" /> {pay}</p>
       </div>
