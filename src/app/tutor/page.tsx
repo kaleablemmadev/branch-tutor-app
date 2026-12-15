@@ -30,26 +30,34 @@ async function TutorHome() {
   const profile = await getTutorProfile(Number(session.telegramId));
   if (!profile) redirect('/register/tutor');
 
-  const { rows: appliedRows } = await pool.query<{ offerId: string }>(
-    `SELECT a."offerId" FROM "OfferApplication" a JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
-     WHERE s."telegramId" = $1`,
+  // Fetch the dashboard counters in one database round trip instead of three.
+  const { rows: statsRows } = await pool.query<{
+    appliedIds: string[];
+    availableDays: number;
+    savedIds: string[];
+  }>(
+    `WITH tutor AS MATERIALIZED (
+       SELECT id FROM "TelegramSubscriber" WHERE "telegramId" = $1 LIMIT 1
+     )
+     SELECT
+       COALESCE((
+         SELECT array_agg(a."offerId")
+         FROM "OfferApplication" a
+         JOIN tutor t ON t.id = a."subscriberId"
+       ), ARRAY[]::text[]) AS "appliedIds",
+       COALESCE((
+         SELECT count(*)::int
+         FROM "TutorAvailability" av
+         JOIN tutor t ON t.id = av."subscriberId"
+       ), 0) AS "availableDays",
+       COALESCE((
+         SELECT array_agg(f."offerId")
+         FROM "SavedOffer" f
+         JOIN tutor t ON t.id = f."subscriberId"
+       ), ARRAY[]::text[]) AS "savedIds"`,
     [Number(session.telegramId)],
   );
-  const appliedIds = appliedRows.map((r) => r.offerId);
-  const { rows: availabilityRows } = await pool.query<{ days: number }>(
-    `SELECT count(*)::int AS days FROM "TutorAvailability" av
-     JOIN "TelegramSubscriber" s ON s.id = av."subscriberId"
-     WHERE s."telegramId" = $1`,
-    [Number(session.telegramId)],
-  );
-  const availableDays = availabilityRows[0]?.days ?? 0;
-  const { rows: savedRows } = await pool.query<{ offerId: string }>(
-    `SELECT f."offerId" FROM "SavedOffer" f
-     JOIN "TelegramSubscriber" s ON s.id = f."subscriberId"
-     WHERE s."telegramId" = $1`,
-    [Number(session.telegramId)],
-  );
-  const savedIds = savedRows.map((r) => r.offerId);
+  const { appliedIds, availableDays, savedIds } = statsRows[0];
 
   // Newest open offers first. Search and filters run on the device.
   const rows = await searchOffers({ grades: [], areas: [], gender: null, tutorGender: profile.gender, tutorTelegramId: Number(session.telegramId) }, 100);

@@ -14,3 +14,6 @@ Capture p50/p95/p99 for tutor search, offer detail, applicant list, parent reque
 
 ## Candidates
 Tune indexes only after query-plan evidence; paginate unbounded lists; reduce repeated DB round trips; bound notification fan-out; review cache boundaries; tune pool strategy using actual concurrency and Neon limits. Every optimization must preserve behavior and demonstrate measurable improvement.
+
+## Applied optimization
+The tutor home dashboard previously made three sequential PostgreSQL round trips to load applied offer IDs, available-day count and saved offer IDs. These are now returned by one SQL statement using a single tutor lookup and three scalar aggregates. The displayed values and query result semantics are unchanged; this removes two request/response round trips from each tutor home load. Latency improvement still needs production measurement.
