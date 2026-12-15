@@ -11,8 +11,8 @@ export type Applicant = {
   grades: string[];
   gender: string | null;
   phone: string | null;
-  status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
-  pipelineStage: 'NEW' | 'REVIEWING' | 'SHORTLISTED' | 'ACCEPTED' | 'REJECTED';
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN';
+  pipelineStage: 'NEW' | 'REVIEWING' | 'SHORTLISTED' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN';
   appliedAt: Date;
   phoneRevealedAt: Date | null;
   documents: ApplicantDoc[];

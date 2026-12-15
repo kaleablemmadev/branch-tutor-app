@@ -83,13 +83,14 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
       {updated === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Offer updated successfully.</p> : null}
 
       {canViewApplicants ? (
-      <section className="grid gap-3 sm:grid-cols-5">
+      <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {([
           ['NEW', 'New', 'text-sky-700'],
           ['REVIEWING', 'Reviewing', 'text-amber-700'],
           ['SHORTLISTED', 'Shortlisted', 'text-violet-700'],
           ['ACCEPTED', 'Accepted', 'text-emerald-700'],
           ['REJECTED', 'Rejected', 'text-rose-700'],
+          ['WITHDRAWN', 'Withdrawn', 'text-muted-foreground'],
         ] as const).map(([stage, label, color]) => (
           <Card key={stage}><CardContent className="flex items-center justify-between p-4">
             <div><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-1 text-2xl font-semibold tabular-nums ${color}`}>{applicants.filter((a) => a.pipelineStage === stage).length + externalApplicants.filter((a) => a.pipelineStage === stage).length}</p></div>
@@ -151,7 +152,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
                       <p className="font-semibold">{a.name}</p>
                       <p className="text-xs text-muted-foreground">Applied {new Date(a.appliedAt).toLocaleDateString('en-GB')}</p>
                     </div>
-                    <Badge variant={a.pipelineStage === 'ACCEPTED' ? 'success' : a.pipelineStage === 'REJECTED' ? 'secondary' : a.pipelineStage === 'SHORTLISTED' ? 'default' : 'warning'}>{a.pipelineStage.toLowerCase()}</Badge>
+                    <Badge variant={a.pipelineStage === 'ACCEPTED' ? 'success' : a.pipelineStage === 'REJECTED' ? 'secondary' : a.pipelineStage === 'SHORTLISTED' ? 'default' : a.pipelineStage === 'WITHDRAWN' ? 'secondary' : 'warning'}>{a.pipelineStage.toLowerCase()}</Badge>
                     {a.status === 'PENDING' && Date.now() - new Date(a.appliedAt).getTime() > 3 * 86400000 ? <Badge variant="warning">Waiting 3+ days</Badge> : null}
                   </div>
                   <dl className="grid grid-cols-2 gap-2 text-sm">

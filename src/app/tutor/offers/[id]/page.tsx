@@ -48,6 +48,13 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
   const o = rows[0];
   if (!o) notFound();
 
+  await pool.query(
+    `INSERT INTO "TutorRecentOfferView" ("subscriberId", "offerId", "viewedAt")
+     SELECT id, $2, now() FROM "TelegramSubscriber" WHERE "telegramId" = $1
+     ON CONFLICT ("subscriberId", "offerId") DO UPDATE SET "viewedAt" = EXCLUDED."viewedAt"`,
+    [Number(session.telegramId), o.id],
+  );
+
   const { rows: similarOffers } = await pool.query<{
     id: string; title: string; subCity: string; gradeLevels: string[];
     subjects: string[]; salaryUnit: string; salaryAmountEtb: number; monthlySalaryEtb: number;
