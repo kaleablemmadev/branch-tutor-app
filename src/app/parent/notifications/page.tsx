@@ -30,7 +30,11 @@ async function ParentNotificationsContent({ searchParams }: { searchParams: Prom
        AND ($3 = 'ALL' OR ($3 = 'UNREAD' AND "readAt" IS NULL) OR ($3 = 'READ' AND "readAt" IS NOT NULL))
      ORDER BY "createdAt" DESC LIMIT 100`, [parents[0].id, categoryFilter, readFilter],
   );
-  const unread = rows.filter((item) => !item.readAt).length;
+  const { rows: unreadRows } = await pool.query<{ count: number }>(
+    `SELECT count(*)::int AS count FROM "ParentNotification" WHERE "parentId" = $1 AND "readAt" IS NULL`,
+    [parents[0].id],
+  );
+  const unread = unreadRows[0]?.count ?? 0;
   return <main className="space-y-5">
     <Link href="/parent" className="inline-flex items-center gap-2 text-sm text-muted-foreground"><ArrowLeft className="h-4 w-4"/> Parent workspace</Link>
     <header className="flex items-center justify-between gap-3"><div><p className="text-sm font-medium text-primary">Parent workspace</p><h1 className="text-3xl font-semibold tracking-tight">Updates</h1><p className="text-sm text-muted-foreground">{unread} unread updates</p></div><Bell className="h-7 w-7 text-primary"/></header>
