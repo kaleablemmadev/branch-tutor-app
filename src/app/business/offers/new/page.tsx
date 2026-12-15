@@ -14,7 +14,7 @@ export default async function NewOfferPage({ searchParams }: { searchParams: Pro
   if (!session) redirect('/signin?next=/business/offers/new');
 
   const business = (await getAccount(session.telegramId)).business;
-  if (!business || !['ACTIVE', 'TRIAL'].includes(business.status)) redirect('/business');
+  if (!business || !business.permissions.includes('offers:create') || !['ACTIVE', 'TRIAL'].includes(business.status)) redirect('/business');
 
   const [{ error }, sefers] = await Promise.all([searchParams, getApprovedSefers()]);
 
