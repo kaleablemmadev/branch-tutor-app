@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/session';
+import { pool } from '@/lib/db';
 import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
 import { SESSION_OPTIONS, BUDGET_MIN, BUDGET_MAX } from '@/lib/parent-rules';
@@ -36,6 +37,12 @@ const chip = 'block rounded-xl border border-border bg-card px-3 py-2.5 text-cen
 async function ParentForm({ error }: { error?: string }) {
   const session = await getSession();
   if (!session) redirect('/signin?next=/register/parent');
+  const { rows: children } = await pool.query<{ id: string; name: string }>(
+    `SELECT c.id, c.name FROM "ParentChild" c
+     JOIN "Parent" p ON p.id = c."parentId"
+     WHERE p."telegramId" = $1 ORDER BY c."createdAt" ASC`,
+    [Number(session.telegramId)],
+  );
 
   return (
     <main className="space-y-8">
@@ -54,9 +61,10 @@ async function ParentForm({ error }: { error?: string }) {
           </div>
         </Step>
 
-        <Step n={2} title="Child's name or nickname (optional)">
-          <div className="flex items-center gap-2"><Baby className="h-4 w-4 shrink-0 text-muted-foreground"/><Input name="childName" maxLength={60} placeholder="e.g. Sami (nickname is fine)"/></div>
-          <p className="text-xs text-muted-foreground">This label is private to your parent dashboard. Agencies and tutors will not see it.</p>
+        <Step n={2} title="Which child is this request for?">
+          {children.length ? <div className="space-y-2"><Label htmlFor="childId">Existing child profile</Label><select id="childId" name="childId" defaultValue="" className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"><option value="">Create a new child profile</option>{children.map((child) => <option key={child.id} value={child.id}>{child.name}</option>)}</select></div> : null}
+          <div className="flex items-center gap-2"><Baby className="h-4 w-4 shrink-0 text-muted-foreground"/><Input name="childName" maxLength={60} placeholder="Child's name or private nickname"/></div>
+          <p className="text-xs text-muted-foreground">{children.length ? 'Choose an existing profile or enter a name to create a new one.' : 'A private child profile will be created for these requests.'} Agencies and tutors will not see this label.</p>
         </Step>
 
         <Step n={3} title="Child's grade (one request per grade)">
