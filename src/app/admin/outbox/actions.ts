@@ -20,26 +20,26 @@ export async function retryOutboundMessage(formData: FormData) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const { rows } = await client.query<{ id: string; attempts: number }>(
+    const { rows: admins } = await client.query<{ auditRef: string }>(
+      `SELECT "auditRef"::text AS "auditRef"
+       FROM "TelegramSubscriber" WHERE "telegramId" = $1 LIMIT 1`,
+      [telegramId],
+    );
+    if (!admins[0]?.auditRef) throw new Error('Admin audit identity was not found.');
+
+    const { rows } = await client.query<{ id: string }>(
       `UPDATE "OutboundMessage"
        SET status = 'PENDING', attempts = 0, "nextAttemptAt" = now(), "lastError" = NULL
        WHERE id = $1::uuid AND status = 'FAILED'
-       RETURNING id::text, attempts`,
+       RETURNING id::text`,
       [messageId],
     );
     if (rows[0]) {
-      const { rows: admins } = await client.query<{ auditRef: string }>(
-        `SELECT "auditRef"::text AS "auditRef"
-         FROM "TelegramSubscriber" WHERE "telegramId" = $1 LIMIT 1`,
-        [telegramId],
+      await client.query(
+        `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
+         VALUES ($1::uuid, 'ADMIN', 'OUTBOUND_MESSAGE_REQUEUED', 'OUTBOUND_MESSAGE', $2::uuid, $3::jsonb)`,
+        [admins[0].auditRef, messageId, JSON.stringify({ retryRequested: true })],
       );
-      if (admins[0]?.auditRef) {
-        await client.query(
-          `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
-           VALUES ($1::uuid, 'ADMIN', 'OUTBOUND_MESSAGE_REQUEUED', 'OUTBOUND_MESSAGE', $2::uuid, $3::jsonb)`,
-          [admins[0].auditRef, messageId, JSON.stringify({ previousAttempts: rows[0].attempts })],
-        );
-      }
     }
     await client.query('COMMIT');
   } catch (error) {
