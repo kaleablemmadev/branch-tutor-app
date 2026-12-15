@@ -19,19 +19,24 @@ export default function UploadSlot({ kind, label, hint, docId, uploadedAt }: Pro
     const form = new FormData();
     form.set('kind', kind);
     form.set('file', file);
-    const res = await fetch('/api/documents', { method: 'POST', body: form });
-    setBusy(false);
-    if (!res.ok) {
-      const messages: Record<string, string> = {
-        type: 'Please upload a JPG, PNG or WebP image.',
-        size: 'The image must be 8 MB or smaller.',
-        signin: 'Please sign in again.',
-      };
-      const body = (await res.json().catch(() => ({ error: '' }))) as { error: string };
-      setError(messages[body.error] ?? 'Upload failed. Please try again.');
-      return;
+    try {
+      const res = await fetch('/api/documents', { method: 'POST', body: form });
+      if (!res.ok) {
+        const messages: Record<string, string> = {
+          type: 'Please upload a JPG, PNG or WebP image.',
+          size: 'The image must be 8 MB or smaller.',
+          signin: 'Please sign in again.',
+        };
+        const body = (await res.json().catch(() => ({ error: '' }))) as { error?: string };
+        setError(messages[body.error ?? ''] ?? 'Upload failed. Please try again.');
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError('Could not reach the server. Check your connection and try again.');
+    } finally {
+      setBusy(false);
     }
-    router.refresh();
   }
 
   return (
@@ -60,6 +65,7 @@ export default function UploadSlot({ kind, label, hint, docId, uploadedAt }: Pro
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
+                disabled={busy}
                 className="sr-only"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.currentTarget.value = ''; }}
               />
