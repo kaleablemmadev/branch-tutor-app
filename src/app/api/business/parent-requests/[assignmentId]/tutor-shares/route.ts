@@ -2,14 +2,15 @@ import { createHash, randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
+import { createParentNotification } from '@/lib/parent-notifications';
 
 function hashToken(token: string) {
   return createHash('sha256').update(token).digest('hex');
 }
 
 async function authorizedAssignment(assignmentId: string, telegramId: number) {
-  const { rows } = await pool.query<{ id: string; requestId: string; status: string; gradeLevel: string; subCity: string }>(
-    `SELECT a.id, a."requestId", a.status, r."gradeLevel", r."subCity"
+  const { rows } = await pool.query<{ id: string; requestId: string; parentId: string; status: string; gradeLevel: string; subCity: string }>(
+    `SELECT a.id, a."requestId", r."parentId", a.status, r."gradeLevel", r."subCity"
      FROM "Assignment" a
      JOIN "ParentRequest" r ON r.id = a."requestId"
      JOIN "Organization" o ON o.id = a."organizationId"
@@ -68,6 +69,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ ass
      RETURNING id, "expiresAt"`,
     [assignment.requestId, assignmentId, subscriberId, tokenHash, telegramId],
   );
+  await createParentNotification({
+    parentId: assignment.parentId,
+    category: 'TUTOR_INTRODUCTIONS',
+    title: 'A tutor was introduced',
+    message: 'An agency shared a tutor profile for your ' + assignment.gradeLevel + ' request in ' + assignment.subCity + '.',
+    href: '/parent/' + assignment.requestId,
+    sourceKey: 'tutor-share:' + rows[0].id,
+  });
   return NextResponse.json({ id: rows[0].id, token, expiresAt: rows[0].expiresAt });
 }
 

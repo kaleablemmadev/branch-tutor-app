@@ -31,3 +31,38 @@ export async function updateParentProfile(formData: FormData) {
   revalidatePath('/parent/settings');
   redirect('/parent/settings?saved=1');
 }
+
+const PARENT_NOTIFICATION_CATEGORIES = ['REQUEST_UPDATES', 'TUTOR_INTRODUCTIONS', 'PLACEMENT_UPDATES'] as const;
+
+export async function updateParentNotificationPreferences(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/parent/settings');
+  const { rows } = await pool.query<{ id: string }>(
+    `SELECT id FROM "Parent" WHERE "telegramId" = $1`,
+    [Number(session.telegramId)],
+  );
+  if (!rows[0]) redirect('/register/parent');
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const category of PARENT_NOTIFICATION_CATEGORIES) {
+      const enabled = formData.get(category) === 'on';
+      await client.query(
+        `INSERT INTO "ParentNotificationPreference" ("parentId", category, enabled)
+         VALUES ($1, $2, $3)
+         ON CONFLICT ("parentId", category)
+         DO UPDATE SET enabled = EXCLUDED.enabled, "updatedAt" = now()`,
+        [rows[0].id, category, enabled],
+      );
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+  revalidatePath('/parent/settings');
+  redirect('/parent/settings?notifications=1');
+}
