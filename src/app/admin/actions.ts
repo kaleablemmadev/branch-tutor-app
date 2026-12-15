@@ -311,3 +311,43 @@ export async function setTutorAccountStatus(formData: FormData) {
   if (!updated[0]) return;
   revalidatePath('/admin');
 }
+
+
+export async function bulkSetReportStatus(formData: FormData) {
+  await requireAdmin();
+  const ids = [...new Set(formData.getAll('reportIds').map((value) => String(value).trim()).filter(Boolean))].slice(0, 50);
+  const status = String(formData.get('status') ?? '').trim();
+  if (!ids.length || !['REVIEWED', 'DISMISSED'].includes(status)) return;
+
+  const session = await getSession();
+  if (!session) notFound();
+  const { rows } = await pool.query<{ changedCount: number }>(
+    `WITH actor AS (
+       SELECT "auditRef" FROM "TelegramSubscriber" WHERE "telegramId" = $3
+     ),
+     changed AS (
+       UPDATE "Report"
+       SET status = $2
+       WHERE id = ANY($1::text[]) AND status = 'OPEN'
+         AND EXISTS (SELECT 1 FROM actor)
+       RETURNING id
+     ),
+     logged AS (
+       INSERT INTO "AuditEvent"
+         ("actorRef", "actorType", action, "entityType", metadata)
+       SELECT actor."auditRef", 'SYSTEM',
+              CASE WHEN $2 = 'REVIEWED' THEN 'REPORTS_BULK_REVIEWED' ELSE 'REPORTS_BULK_DISMISSED' END,
+              'REPORT',
+              jsonb_build_object('count', (SELECT count(*) FROM changed),
+                                 'reportIds', COALESCE((SELECT jsonb_agg(id) FROM changed), '[]'::jsonb),
+                                 'adminTelegramId', $3::bigint)
+       FROM actor
+       WHERE EXISTS (SELECT 1 FROM changed)
+       RETURNING id
+     )
+     SELECT (SELECT count(*)::int FROM changed) AS "changedCount"
+     WHERE EXISTS (SELECT 1 FROM logged)`,
+    [ids, status, Number(session.telegramId)],
+  );
+  if (rows[0]?.changedCount) revalidatePath('/admin');
+}
