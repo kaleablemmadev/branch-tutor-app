@@ -51,7 +51,7 @@ export async function GET(request: Request) {
   } else if (type === 'applications') {
     filename = 'branch-tutor-applications.csv';
     ({ rows } = await pool.query(
-      `SELECT a.id, t.title AS "offerTitle", s."telegramId"::text AS "tutorTelegramId",
+      `SELECT a."offerId", a."subscriberId", t.title AS "offerTitle", s."telegramId"::text AS "tutorTelegramId",
               a.status, a."pipelineStage", a."appliedAt"
        FROM "OfferApplication" a
        JOIN "TutoringOffer" t ON t.id = a."offerId"
