@@ -22,10 +22,12 @@ type SavedOfferRow = {
   status: string;
 };
 
-async function SavedOffersContent({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
+async function SavedOffersContent({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; minPay?: string }> }) {
   const params = await searchParams;
   const statusFilter = ['OPEN', 'CLOSED'].includes(params.status ?? '') ? params.status! : 'ALL';
   const searchTerm = String(params.q ?? '').trim().slice(0, 80);
+  const minPayValue = Number(params.minPay);
+  const minPay = Number.isFinite(minPayValue) && minPayValue > 0 ? Math.min(Math.floor(minPayValue), 1000000) : 0;
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor/saved');
 
@@ -40,9 +42,10 @@ async function SavedOffersContent({ searchParams }: { searchParams: Promise<{ st
        AND ($3 = '' OR t.title ILIKE '%' || $3 || '%' OR t."subCity" ILIKE '%' || $3 || '%'
             OR array_to_string(t."gradeLevels", ' ') ILIKE '%' || $3 || '%'
             OR array_to_string(t.subjects, ' ') ILIKE '%' || $3 || '%')
+       AND ($4 = 0 OR t."monthlySalaryEtb" >= $4)
      ORDER BY f."createdAt" DESC
      LIMIT 100`,
-    [Number(session.telegramId), statusFilter, searchTerm],
+    [Number(session.telegramId), statusFilter, searchTerm, minPay],
   );
 
   return (
@@ -52,9 +55,10 @@ async function SavedOffersContent({ searchParams }: { searchParams: Promise<{ st
         <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight"><Bookmark className="h-7 w-7" /> Saved offers</h1>
         <p className="text-sm text-muted-foreground">Offers you bookmarked to review later.</p>
       </header>
-      <form method="get" className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_160px_auto]">
+      <form method="get" className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_160px_190px_auto]">
         <input type="search" name="q" defaultValue={searchTerm} maxLength={80} placeholder="Search title, area, grade or subject…" className="h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm"/>
         <select name="status" defaultValue={statusFilter} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="ALL">All offers</option><option value="OPEN">Open only</option><option value="CLOSED">Closed or filled</option></select>
+        <input type="number" name="minPay" min="0" max="1000000" step="100" defaultValue={minPay || ''} placeholder="Minimum ETB/month" aria-label="Minimum monthly pay in ETB" className="h-10 rounded-lg border border-input bg-background px-3 text-sm"/>
         <button type="submit" className="h-10 rounded-lg border px-4 text-sm font-medium hover:bg-muted">Filter</button>
       </form>
       <p className="text-xs text-muted-foreground">{rows.length} matching saved offer{rows.length === 1 ? '' : 's'}{rows.length === 100 ? ' · latest 100' : ''}</p>
