@@ -7,6 +7,7 @@ import { getAccount } from '@/lib/account';
 import { getApprovedSefers } from '@/lib/sefers';
 import OfferForm from './OfferForm';
 import { connection } from 'next/server';
+import OfferAssist from './OfferAssist';
 
 // This page reads session cookies and database data during the request.
 export const instant = false;
@@ -42,6 +43,7 @@ export default async function NewOfferPage({ searchParams }: { searchParams: Pro
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Create a tutoring offer</h1>
         <p className="text-base leading-7 text-muted-foreground">Give great tutors the details they need to picture the opportunity. Your offer will be saved to the same system used by the Telegram bot.</p>
       </header>
+      <OfferAssist />
       <OfferForm sefers={sefers} error={error} similarOffers={similarOffers.rows} />
     </main>
   );
