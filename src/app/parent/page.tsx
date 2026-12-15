@@ -23,6 +23,14 @@ async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: s
   );
   if (!parent[0]) redirect('/register/parent');
 
+  const { rows: [requestCounts] } = await pool.query<{ total: number; open: number; closed: number }>(
+    `SELECT count(*)::int AS total,
+            count(*) FILTER (WHERE status = 'OPEN')::int AS open,
+            count(*) FILTER (WHERE status = 'CLOSED')::int AS closed
+     FROM "ParentRequest" WHERE "parentId" = $1`,
+    [parent[0].id],
+  );
+
   const { rows: requests } = await pool.query<RequestRow>(
     `SELECT r.id, COALESCE(c.name, r."childName") AS "childName", r."gradeLevel", r."subCity", r.status, r."sessionsPerWeek", r."budgetEtb", r."createdAt",
             (SELECT o.name FROM "Assignment" a JOIN "Organization" o ON o.id = a."organizationId" WHERE a."requestId" = r.id ORDER BY a."sentAt" DESC LIMIT 1) AS "agencyName",
@@ -46,6 +54,11 @@ async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: s
         <h1 className="text-3xl font-semibold tracking-tight">Your requests</h1>
       </header>
       {params.closed === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your request has been closed.</p> : null}
+      <section className="grid grid-cols-3 gap-2">
+        <Link href="/parent" className="rounded-xl border p-3 transition hover:border-primary/50"><p className="text-xs text-muted-foreground">All requests</p><p className="mt-1 text-2xl font-semibold tabular-nums">{requestCounts.total}</p></Link>
+        <Link href="/parent?status=OPEN" className="rounded-xl border p-3 transition hover:border-primary/50"><p className="text-xs text-muted-foreground">Open</p><p className="mt-1 text-2xl font-semibold tabular-nums">{requestCounts.open}</p></Link>
+        <Link href="/parent?status=CLOSED" className="rounded-xl border p-3 transition hover:border-primary/50"><p className="text-xs text-muted-foreground">Closed</p><p className="mt-1 text-2xl font-semibold tabular-nums">{requestCounts.closed}</p></Link>
+      </section>
       <Button asChild size="lg" className="w-full"><Link href="/register/parent"><Plus className="h-4 w-4" /> New request</Link></Button>
       <div className="flex flex-wrap gap-4"><Link href="/parent/children" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><UserRound className="h-4 w-4"/> Manage children</Link><Link href="/parent/notifications" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><Bell className="h-4 w-4"/> Updates</Link><Link href="/parent/settings" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><UserRound className="h-4 w-4"/> Profile, contact details and help</Link></div>
       <p className="text-xs text-muted-foreground">Each request belongs to a child profile. You can create separate profiles for siblings and keep their requests together.</p>
