@@ -15,10 +15,10 @@ export default function SignInClient({ next }: { next: string }) {
   const router = useRouter();
   const [status, setStatus] = useState<Status>('idle');
   const [start, setStart] = useState<Start | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function stopPolling() {
-    if (timer.current) clearInterval(timer.current);
+    if (timer.current) clearTimeout(timer.current);
     timer.current = null;
   }
 
@@ -33,18 +33,27 @@ export default function SignInClient({ next }: { next: string }) {
       const data = (await res.json()) as Start;
       setStart(data);
       setStatus('waiting');
-      timer.current = setInterval(async () => {
-        const r = await fetch(`/api/auth/poll?token=${encodeURIComponent(data.token)}`, { cache: 'no-store' });
-        const body = (await r.json().catch(() => ({ status: 'error' }))) as { status: string };
-        if (body.status === 'signed_in') {
-          stopPolling();
-          setStatus('signed_in');
-          setTimeout(() => router.replace(next), 900);
-        } else if (body.status === 'expired' || body.status === 'invalid') {
-          stopPolling();
-          setStatus('expired');
+      const poll = async () => {
+        try {
+          const r = await fetch(`/api/auth/poll?token=${encodeURIComponent(data.token)}`, { cache: 'no-store' });
+          const body = (await r.json().catch(() => ({ status: 'error' }))) as { status: string };
+          if (body.status === 'signed_in') {
+            stopPolling();
+            setStatus('signed_in');
+            setTimeout(() => router.replace(next), 900);
+            return;
+          }
+          if (body.status === 'expired' || body.status === 'invalid') {
+            stopPolling();
+            setStatus('expired');
+            return;
+          }
+        } catch {
+          // Keep waiting through brief connection drops; the next poll will retry.
         }
-      }, POLL_MS);
+        timer.current = setTimeout(poll, POLL_MS);
+      };
+      timer.current = setTimeout(poll, POLL_MS);
     } catch {
       setStatus('error');
     }
