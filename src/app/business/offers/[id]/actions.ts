@@ -51,7 +51,7 @@ export async function confirmPlacementOwner(formData: FormData) {
   const offerId = String(formData.get('offerId') ?? '');
   const tutorId = String(formData.get('tutorId') ?? '');
   if (!(await canManageOffer(offerId, Number(session.telegramId), 'applicants:manage'))) redirect('/business');
-  if (!offerId || !/^\\d+$/.test(tutorId)) redirect('/business');
+  if (!offerId || !/^[0-9]+$/.test(tutorId)) redirect('/business');
   const { rows: confirmed } = await pool.query<{ subscriberId: string }>(
     `INSERT INTO "PlacementOutcome" ("subscriberId", "offerId", "ownerConfirmedAt")
      SELECT s.id, $1, now() FROM "TelegramSubscriber" s
