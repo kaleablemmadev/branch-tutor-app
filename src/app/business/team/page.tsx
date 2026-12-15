@@ -27,9 +27,10 @@ async function TeamContent({ searchParams }: { searchParams: Promise<{ error?: s
   if (!session) redirect('/signin?next=/business/team');
   const access = await getBusinessAccess(session.telegramId);
   if (!access?.isOwner) redirect('/business');
-  const { error, saved, revoked } = await searchParams;
-  const searchTerm = String((await Promise.resolve(searchParams)).q ?? '').trim().slice(0, 80);
-  const statusFilter = ['ACTIVE', 'REVOKED'].includes((await Promise.resolve(searchParams)).status ?? '') ? (await Promise.resolve(searchParams)).status! : 'ALL';
+  const params = await searchParams;
+  const { error, saved, revoked } = params;
+  const searchTerm = String(params.q ?? '').trim().slice(0, 80);
+  const statusFilter = ['ACTIVE', 'REVOKED'].includes(params.status ?? '') ? params.status! : 'ALL';
 
   const { rows: activity } = await pool.query<{
     id: string; action: string; entityType: string | null; createdAt: Date;
@@ -132,6 +133,6 @@ async function TeamContent({ searchParams }: { searchParams: Promise<{ error?: s
   );
 }
 
-export default function BusinessTeamPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; revoked?: string }> }) {
+export default function BusinessTeamPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; revoked?: string; q?: string; status?: string }> }) {
   return <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading team settings…</p>}><TeamContent searchParams={searchParams} /></Suspense>;
 }
