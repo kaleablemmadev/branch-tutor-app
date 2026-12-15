@@ -15,6 +15,27 @@ import ExternalTutorInviteManager from './ExternalTutorInviteManager';
 import ApplicantComparison from './ApplicantComparison';
 import ExternalApplicantComparison from './ExternalApplicantComparison';
 import BulkApplicantReview from './BulkApplicantReview';
+
+type StageHistoryEvent = { tutorTelegramId: string | null; externalApplicantId: string | null; stage: string | null; createdAt: Date };
+
+function ApplicantStageHistory({ events }: { events: StageHistoryEvent[] }) {
+  const recent = events.slice(0, 4);
+  if (!recent.length) return null;
+  return (
+    <div className="rounded-lg bg-muted/30 p-3 text-xs">
+      <p className="mb-2 font-medium">Recent stage history</p>
+      <ol className="space-y-1.5 text-muted-foreground">
+        {recent.map((event, index) => (
+          <li key={`${event.createdAt.toISOString()}-${index}`}>
+            <span className="font-medium text-foreground">{(event.stage ?? 'Updated').toLowerCase().replaceAll('_', ' ')}</span>
+            {' · '}{new Date(event.createdAt).toLocaleString('en-GB')}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 import { saveOwnerNote, saveExternalOwnerNote, confirmPlacementOwner, remindTutorPlacement, updateApplicantStage, updateExternalApplicantStage, setOfferStatus } from './actions';
 
 async function Applicants({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string; stage?: string; q?: string; source?: string }> }) {
@@ -64,6 +85,18 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
      ORDER BY a."createdAt" DESC`,
     [id, Number(session.telegramId)],
   )).rows : [];
+
+  const { rows: stageHistory } = canViewApplicants ? await pool.query<StageHistoryEvent>(
+    `SELECT metadata->>'tutorTelegramId' AS "tutorTelegramId",
+            metadata->>'externalApplicantId' AS "externalApplicantId",
+            metadata->>'stage' AS stage, "createdAt"
+     FROM "AuditEvent"
+     WHERE metadata->>'offerId' = $1
+       AND action IN ('APPLICANT_STAGE_UPDATED', 'EXTERNAL_APPLICANT_STAGE_UPDATED')
+       AND (metadata ? 'tutorTelegramId' OR metadata ? 'externalApplicantId')
+     ORDER BY "createdAt" DESC LIMIT 500`,
+    [id],
+  ) : { rows: [] as StageHistoryEvent[] };
 
   const matchesText = (values: unknown[]) => !searchTerm || values.some((value) => String(value ?? '').toLocaleLowerCase().includes(searchTerm));
   const filteredApplicants = applicants.filter((a) =>
@@ -144,6 +177,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
                   {a.experience ? <div className="rounded-lg bg-muted/40 p-3 text-sm"><p className="mb-1 text-xs font-medium text-muted-foreground">Experience</p>{a.experience}</div> : null}
                   {a.message ? <div className="rounded-lg bg-muted/40 p-3 text-sm"><p className="mb-1 text-xs font-medium text-muted-foreground">Message</p>{a.message}</div> : null}
                   {a.ownerNote ? <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm"><p className="mb-1 text-xs font-medium text-muted-foreground">Agency note · private</p><p className="whitespace-pre-wrap">{a.ownerNote}</p></div> : null}
+                  <ApplicantStageHistory events={stageHistory.filter((event) => event.externalApplicantId === a.id)} />
                   {canManageApplicants ? <form action={saveExternalOwnerNote} className="space-y-2 rounded-xl bg-muted/40 p-3">
                     <input type="hidden" name="offerId" value={id} /><input type="hidden" name="applicantId" value={a.id} />
                     <label className="block space-y-1 text-xs font-medium">Private agency note
@@ -213,6 +247,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
                       <Button type="submit" size="sm">Update stage</Button>
                     </form>
                   ) : null}
+                  <ApplicantStageHistory events={stageHistory.filter((event) => event.tutorTelegramId === a.tutorId)} />
                   {a.ownerNote ? <div className="space-y-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm"><div><p className="mb-1 text-xs font-medium text-muted-foreground">Note from your business</p><p className="whitespace-pre-wrap">{a.ownerNote}</p></div>{a.tutorReply ? <div className="border-t pt-2"><p className="mb-1 text-xs font-medium text-muted-foreground">Tutor&apos;s latest reply</p><p className="whitespace-pre-wrap">{a.tutorReply}</p></div> : <p className="border-t pt-2 text-xs text-muted-foreground">No reply from the tutor yet.</p>}</div> : null}
                   {canManageApplicants ? <form action={saveOwnerNote} className="space-y-2">
                     <input type="hidden" name="offerId" value={id} />
