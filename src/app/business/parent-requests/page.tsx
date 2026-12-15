@@ -85,7 +85,10 @@ async function BusinessParentRequestsContent({ searchParams }: { searchParams: P
     <main className="wide space-y-6">
       <Link href="/business" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4"/> Workspace</Link>
       <header className="space-y-2"><p className="text-sm font-medium text-primary">Business workspace</p><h1 className="text-3xl font-semibold tracking-tight">Parent requests</h1><p className="text-sm text-muted-foreground">Introduce suitable tutors to parents using separate, private links.</p></header>
-      <section className="grid grid-cols-3 gap-2">
+      <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Link href={statusHref('ALL')} aria-current={statusFilter === 'ALL' ? 'page' : undefined} className={`rounded-xl border p-3 transition hover:border-primary/50 ${statusFilter === 'ALL' ? 'border-primary bg-primary/5' : ''}`}>
+          <p className="text-xs text-muted-foreground">All active requests</p><p className="mt-1 text-2xl font-semibold tabular-nums">{Object.values(statusCounts).reduce((total, count) => total + Number(count), 0)}</p>
+        </Link>
         {([{ key: 'ACCEPTED', label: 'Accepted' }, { key: 'PAID', label: 'Paid' }, { key: 'PLACED', label: 'Placed' }] as const).map((item) => (
           <Link key={item.key} href={statusHref(item.key)} aria-current={statusFilter === item.key ? 'page' : undefined} className={`rounded-xl border p-3 transition hover:border-primary/50 ${statusFilter === item.key ? 'border-primary bg-primary/5' : ''}`}>
             <p className="text-xs text-muted-foreground">{item.label}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{statusCounts[item.key] ?? 0}</p>
@@ -97,7 +100,7 @@ async function BusinessParentRequestsContent({ searchParams }: { searchParams: P
 
         <input type="search" name="q" defaultValue={searchTerm} maxLength={80} placeholder="Search grade, area, location, or subject…" aria-label="Search parent requests" className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm"/>
         <Button type="submit" variant="outline">Search requests</Button>
-        {searchTerm ? <Button asChild type="button" variant="ghost"><Link href="/business/parent-requests">Clear</Link></Button> : null}
+        {(searchTerm || statusFilter !== 'ALL') ? <Button asChild type="button" variant="ghost"><Link href="/business/parent-requests">Clear filters</Link></Button> : null}
       </form>
       {!assignments.length ? <Card><CardContent className="p-8 text-center"><Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground"/><p className="font-medium">No parent requests match this view</p><p className="mt-1 text-sm text-muted-foreground">Try another status or search term, or check back when your agency accepts a request.</p></CardContent></Card> : null}
       <ul className="space-y-4">
