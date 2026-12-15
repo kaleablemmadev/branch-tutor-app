@@ -261,7 +261,7 @@ export async function bulkUpdateApplicantStages(formData: FormData) {
   const offerId = String(formData.get('offerId') ?? '').trim();
   const stage = String(formData.get('stage') ?? '');
   const allowed = ['NEW', 'REVIEWING', 'SHORTLISTED'];
-  const tutorIds = [...new Set(formData.getAll('tutorIds').map(String).filter((id) => /^\\d+$/.test(id)))].slice(0, 100);
+  const tutorIds = [...new Set(formData.getAll('tutorIds').map(String).filter((id) => /^\d+$/.test(id)))].slice(0, 100);
   const externalIds = [...new Set(formData.getAll('externalApplicantIds').map(String).filter((id) => /^[0-9a-f-]{20,40}$/i.test(id)))].slice(0, 100);
   if (!offerId || !allowed.includes(stage) || (!tutorIds.length && !externalIds.length)) redirect('/business');
   if (!(await canManageOffer(offerId, Number(session.telegramId), 'applicants:manage'))) redirect('/business');

@@ -41,7 +41,7 @@ export default function BulkApplicantReview({
       <div className="grid max-h-64 gap-2 overflow-y-auto rounded-xl border p-3 sm:grid-cols-2">
         {selectable.map((item) => (
           <label key={item.key} className="flex min-w-0 items-center gap-2 text-sm">
-            <input type="checkbox" checked={chosen.includes(item.key)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, item.key] : current.filter((key) => key !== item.key))} />
+            <input type="checkbox" checked={chosen.includes(item.key)} onChange={(event) => setSelected((current) => event.target.checked ? (current.length < 100 ? [...current, item.key] : current) : current.filter((key) => key !== item.key))} />
             <span className="min-w-0 flex-1 truncate">{item.name}</span>
             <span className="shrink-0 text-xs text-muted-foreground">{item.kind}</span>
           </label>
@@ -59,7 +59,7 @@ export default function BulkApplicantReview({
           <option value="REVIEWING">Move to Reviewing</option>
           <option value="SHORTLISTED">Move to Shortlisted</option>
         </select>
-        <button type="submit" disabled={!chosen.length} className="h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">Update {chosen.length} selected</button>
+        <button type="submit" disabled={!chosen.length || chosen.length > 100} className="h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">Update {chosen.length} selected</button>
       </form>
     </section>
   );
