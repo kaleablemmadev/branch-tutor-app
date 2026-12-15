@@ -292,6 +292,7 @@ export async function setTutorAccountStatus(formData: FormData) {
        UPDATE "TelegramSubscriber"
        SET status = $2::"SubscriberStatus"
        WHERE id = $1 AND status <> 'STOPPED' AND status <> $2::"SubscriberStatus"
+         AND EXISTS (SELECT 1 FROM actor)
        RETURNING id, "auditRef"
      ),
      logged AS (
