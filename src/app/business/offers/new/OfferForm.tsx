@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
+import type { Strings } from '@/lib/i18n';
 
 type Sefer = { id: string; name: string; subCity: string };
 type SimilarOffer = { id: string; title: string; subCity: string; gradeLevel: string; gradeLevels: string[] | null; locationDetail: string | null; monthlySalaryEtb: number | null };
@@ -27,7 +28,7 @@ const ERROR_TEXT: Record<string, string> = {
   similar: 'A very similar open offer already exists. Review it and confirm this is a separate opportunity before publishing.',
 };
 
-export default function OfferForm({ sefers, error, similarOffers = [] }: { sefers: Sefer[]; error?: string; similarOffers?: SimilarOffer[] }) {
+export default function OfferForm({ sefers, error, similarOffers = [], t }: { sefers: Sefer[]; error?: string; similarOffers?: SimilarOffer[]; t: Strings }) {
   const [subCity, setSubCity] = useState('');
   const [salaryUnit, setSalaryUnit] = useState<'MONTH' | 'HOUR'>('MONTH');
   const [selectedGrades, setSelectedGrades] = useState<string[]>([]);
@@ -61,7 +62,7 @@ export default function OfferForm({ sefers, error, similarOffers = [] }: { sefer
       <Card>
         <CardHeader className="pb-3">
           <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><GraduationCap className="h-5 w-5" /></div>
-          <CardTitle>Teaching requirements</CardTitle>
+          <CardTitle>{t.offerReqTitle}</CardTitle>
           <CardDescription>Tell tutors what subjects and grade levels you need covered.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -91,7 +92,7 @@ export default function OfferForm({ sefers, error, similarOffers = [] }: { sefer
       <Card>
         <CardHeader className="pb-3">
           <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><MapPin className="h-5 w-5" /></div>
-          <CardTitle>Teaching location</CardTitle>
+          <CardTitle>{t.offerLocTitle}</CardTitle>
           <CardDescription>Help tutors understand where the lessons will take place.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
@@ -120,7 +121,7 @@ export default function OfferForm({ sefers, error, similarOffers = [] }: { sefer
       <Card>
         <CardHeader className="pb-3">
           <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><Wallet className="h-5 w-5" /></div>
-          <CardTitle>Schedule and compensation</CardTitle>
+          <CardTitle>{t.offerPayTitle}</CardTitle>
           <CardDescription>Set a clear schedule and salary so tutors can decide confidently.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -141,8 +142,8 @@ export default function OfferForm({ sefers, error, similarOffers = [] }: { sefer
           <fieldset className="space-y-3">
             <legend className="text-sm font-medium">Salary basis</legend>
             <div className="grid grid-cols-2 gap-2 rounded-xl bg-secondary p-1">
-              <button type="button" onClick={() => setSalaryUnit('MONTH')} className={`rounded-lg px-3 py-2.5 text-sm font-medium transition ${salaryUnit === 'MONTH' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>Monthly</button>
-              <button type="button" onClick={() => setSalaryUnit('HOUR')} className={`rounded-lg px-3 py-2.5 text-sm font-medium transition ${salaryUnit === 'HOUR' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>Hourly</button>
+              <button type="button" onClick={() => setSalaryUnit('MONTH')} className={`rounded-lg px-3 py-2.5 text-sm font-medium transition ${salaryUnit === 'MONTH' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{t.monthly}</button>
+              <button type="button" onClick={() => setSalaryUnit('HOUR')} className={`rounded-lg px-3 py-2.5 text-sm font-medium transition ${salaryUnit === 'HOUR' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{t.hourly}</button>
             </div>
             <input type="hidden" name="salaryUnit" value={salaryUnit} />
             <div className="space-y-2">
@@ -166,7 +167,7 @@ export default function OfferForm({ sefers, error, similarOffers = [] }: { sefer
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle>Additional requirements</CardTitle>
+          <CardTitle>{t.offerAddTitle}</CardTitle>
           <CardDescription>Optional details about experience, teaching style or other expectations.</CardDescription>
         </CardHeader>
         <CardContent>

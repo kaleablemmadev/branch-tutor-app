@@ -8,12 +8,14 @@ import { getApprovedSefers } from '@/lib/sefers';
 import OfferForm from './OfferForm';
 import { connection } from 'next/server';
 import OfferAssist from './OfferAssist';
+import { getStrings } from '@/lib/i18n';
 
 // This page reads session cookies and database data during the request.
 export const instant = false;
 
 export default async function NewOfferPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   await connection();
+  const { t } = await getStrings();
   const session = await getSession();
   if (!session) redirect('/signin?next=/business/offers/new');
 
@@ -40,11 +42,11 @@ export default async function NewOfferPage({ searchParams }: { searchParams: Pro
         <div className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground">
           <Sparkles className="h-3.5 w-3.5" /> New opportunity
         </div>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Create a tutoring offer</h1>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t.offerCreateTitle}</h1>
         <p className="text-base leading-7 text-muted-foreground">Give great tutors the details they need to picture the opportunity. Your offer will be saved to the same system used by the Telegram bot.</p>
       </header>
       <OfferAssist />
-      <OfferForm sefers={sefers} error={error} similarOffers={similarOffers.rows} />
+      <OfferForm sefers={sefers} error={error} similarOffers={similarOffers.rows} t={t} />
     </main>
   );
 }
