@@ -21,13 +21,16 @@ const PERMISSION_LABELS: Record<string, string> = {
   'invites:manage': 'Create and revoke tutor invitation links',
 };
 
-async function TeamContent({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; revoked?: string }> }) {
+async function TeamContent({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; revoked?: string; q?: string; status?: string }> }) {
   await connection();
   const session = await getSession();
   if (!session) redirect('/signin?next=/business/team');
   const access = await getBusinessAccess(session.telegramId);
   if (!access?.isOwner) redirect('/business');
-  const { error, saved, revoked } = await searchParams;
+  const params = await searchParams;
+  const { error, saved, revoked } = params;
+  const searchTerm = String(params.q ?? '').trim().slice(0, 80);
+  const statusFilter = ['ACTIVE', 'REVOKED'].includes(params.status ?? '') ? params.status! : 'ALL';
 
   const { rows: activity } = await pool.query<{
     id: string; action: string; entityType: string | null; createdAt: Date;
@@ -53,7 +56,16 @@ async function TeamContent({ searchParams }: { searchParams: Promise<{ error?: s
      FROM "OrganizationMember" m
      LEFT JOIN "TelegramSubscriber" s ON s."telegramId" = m."telegramUserId"
      WHERE m."organizationId" = $1
+       AND ($2 = 'ALL' OR ($2 = 'ACTIVE' AND m."revokedAt" IS NULL) OR ($2 = 'REVOKED' AND m."revokedAt" IS NOT NULL))
+       AND ($3 = '' OR m."telegramUserId"::text ILIKE '%' || $3 || '%'
+            OR COALESCE(s."firstName", '') ILIKE '%' || $3 || '%'
+            OR COALESCE(s.username, '') ILIKE '%' || $3 || '%')
      ORDER BY m."createdAt" DESC LIMIT 100`,
+    [access.organizationId, statusFilter, searchTerm],
+  );
+  const { rows: activeCounts } = await pool.query<{ count: number }>(
+    `SELECT count(*)::int AS count FROM "OrganizationMember"
+     WHERE "organizationId" = $1 AND "revokedAt" IS NULL`,
     [access.organizationId],
   );
 
@@ -80,7 +92,13 @@ async function TeamContent({ searchParams }: { searchParams: Promise<{ error?: s
       </Card>
 
       <section className="space-y-3">
-        <div className="flex items-center justify-between"><h2 className="text-xl font-semibold">Team members</h2><Badge variant="secondary">{members.filter(m => !m.revokedAt).length} active</Badge></div>
+        <div className="flex items-center justify-between"><h2 className="text-xl font-semibold">Team members</h2><Badge variant="secondary">{activeCounts[0]?.count ?? 0} active</Badge></div>
+        <form method="get" className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_160px_auto]">
+          <input type="search" name="q" defaultValue={searchTerm} maxLength={80} placeholder="Search name, username or Telegram ID…" className="h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm"/>
+          <select name="status" defaultValue={statusFilter} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="ALL">All members</option><option value="ACTIVE">Active only</option><option value="REVOKED">Revoked only</option></select>
+          <Button type="submit" variant="outline">Filter members</Button>
+        </form>
+        <p className="text-xs text-muted-foreground">{members.length} matching team member{members.length === 1 ? '' : 's'}{members.length === 100 ? ' · latest 100' : ''}</p>
         {members.length ? <ul className="space-y-3">{members.map(member => (
           <li key={member.id}>
             <Card>
@@ -102,7 +120,7 @@ async function TeamContent({ searchParams }: { searchParams: Promise<{ error?: s
               </CardContent>
             </Card>
           </li>
-        ))}</ul> : <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No team members yet.</CardContent></Card>}
+        ))}</ul> : <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">{searchTerm || statusFilter !== 'ALL' ? 'No team members match these filters.' : 'No team members yet.'}</CardContent></Card>}
       </section>
 
       <section className="space-y-3">
@@ -115,6 +133,6 @@ async function TeamContent({ searchParams }: { searchParams: Promise<{ error?: s
   );
 }
 
-export default function BusinessTeamPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; revoked?: string }> }) {
+export default function BusinessTeamPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; revoked?: string; q?: string; status?: string }> }) {
   return <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading team settings…</p>}><TeamContent searchParams={searchParams} /></Suspense>;
 }
