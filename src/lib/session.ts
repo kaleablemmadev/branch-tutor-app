@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
 import { cookies } from 'next/headers';
+import { connection } from 'next/server';
 
 // Signed, httpOnly session cookie. The payload carries only the Telegram ID and an expiry time.
 export const SESSION_COOKIE = 'bt_session';
@@ -38,6 +39,8 @@ export function readSessionValue(value: string | undefined): { telegramId: strin
 }
 
 export async function getSession(): Promise<{ telegramId: string } | null> {
+  // The session check depends on the clock and the cookie, so it is always evaluated per request.
+  await connection();
   const store = await cookies();
   return readSessionValue(store.get(SESSION_COOKIE)?.value);
 }
