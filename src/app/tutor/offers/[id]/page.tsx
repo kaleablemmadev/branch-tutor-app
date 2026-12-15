@@ -28,14 +28,16 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
     subjects: string[]; sessionsPerWeek: number; sessionHours: number; salaryUnit: string;
     salaryAmountEtb: number; monthlySalaryEtb: number; preferredTutorGender: string | null;
     requirements: string | null; status: string; agencyName: string; seferName: string | null; postedAt: Date;
-    applied: boolean; verified: boolean;
+    applied: boolean; verified: boolean; saved: boolean;
   }>(
     `SELECT t.id, t.title, t."subCity", t."locationDetail", t."gradeLevels", t.subjects, t."sessionsPerWeek",
             t."sessionHours", t."salaryUnit", t."salaryAmountEtb", t."monthlySalaryEtb", t."preferredTutorGender",
             t.requirements, t.status, o.name AS "agencyName", sf.name AS "seferName", t."postedAt",
             (o."verifiedAt" IS NOT NULL) AS verified,
             EXISTS (SELECT 1 FROM "OfferApplication" a JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
-                    WHERE a."offerId" = t.id AND s."telegramId" = $2) AS applied
+                    WHERE a."offerId" = t.id AND s."telegramId" = $2) AS applied,
+            EXISTS (SELECT 1 FROM "SavedOffer" f JOIN "TelegramSubscriber" s ON s.id = f."subscriberId"
+                    WHERE f."offerId" = t.id AND s."telegramId" = $2) AS saved
      FROM "TutoringOffer" t
      JOIN "Organization" o ON o.id = t."organizationId"
      LEFT JOIN "Sefer" sf ON sf.id = t."seferId"
@@ -111,7 +113,7 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
         </CardContent>
       </Card>
 
-      <OfferActions t={t} offerId={o.id} title={o.title} initiallyApplied={o.applied} isOpen={o.status === 'OPEN'} hasPhone={Boolean(profile.phoneNumber)} />
+      <OfferActions t={t} offerId={o.id} title={o.title} initiallyApplied={o.applied} initiallySaved={o.saved} isOpen={o.status === 'OPEN'} hasPhone={Boolean(profile.phoneNumber)} />
     </main>
   );
 }
