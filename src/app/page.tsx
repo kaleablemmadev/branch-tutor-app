@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowRight, BookOpenCheck, BriefcaseBusiness, GraduationCap, UsersRound } from 'lucide-react';
 import { getStrings } from '@/lib/i18n';
 import LanguageToggle from '@/components/LanguageToggle';
+import InstallAppButton from '@/components/InstallAppButton';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 
@@ -22,7 +23,7 @@ async function HomeContent() {
           <span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm"><BookOpenCheck className="h-5 w-5" /></span>
           <span><span className="block text-base font-bold tracking-tight">Branch Tutor</span><span className="block text-[11px] font-medium text-muted-foreground">{t.tagline}</span></span>
         </Link>
-        <Button asChild variant="outline" size="sm"><Link href="/signin">Sign in</Link></Button>
+        <div className="flex items-center gap-2"><InstallAppButton /><Button asChild variant="outline" size="sm"><Link href="/signin">Sign in</Link></Button></div>
       </header>
 
       <section className="relative isolate overflow-hidden rounded-[2rem] bg-[#0b513b] px-6 py-10 text-white shadow-[0_22px_60px_-28px_rgba(6,78,59,0.7)] sm:px-10 sm:py-14 lg:px-14">
