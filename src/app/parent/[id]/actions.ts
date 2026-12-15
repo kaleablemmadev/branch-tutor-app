@@ -26,7 +26,7 @@ export async function updateParentRequest(formData: FormData) {
   const gradeLevel = String(formData.get('gradeLevel') ?? '');
   const subCity = String(formData.get('subCity') ?? '');
   const sessions = Number(formData.get('sessionsPerWeek'));
-  const budgetRaw = String(formData.get('budgetEtb') ?? '').replace(/[ ,\\s]/g, '');
+  const budgetRaw = String(formData.get('budgetEtb') ?? '').replace(/[,\s]/g, '');
   const budget = budgetRaw ? Number(budgetRaw) : null;
   const genderRaw = String(formData.get('preferredTutorGender') ?? 'ANY');
   const gender = genderRaw === 'MALE' || genderRaw === 'FEMALE' ? genderRaw : null;
