@@ -5,6 +5,7 @@ import { Edit3, Users } from 'lucide-react';
 import { redirect, notFound } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
+import { getBusinessAccess } from '@/lib/business-access';
 import { listApplicants, DOC_LABEL } from '@/lib/applicants';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -19,16 +20,26 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
   if (!session) redirect('/signin?next=/business');
   const { id } = await params;
   const { updated } = await searchParams;
+  const access = await getBusinessAccess(session.telegramId);
+  const canEditOffers = access?.permissions.includes('offers:edit') ?? false;
+  const canViewApplicants = access?.permissions.some((permission) => permission === 'applicants:view' || permission === 'applicants:manage') ?? false;
+  const canManageApplicants = access?.permissions.includes('applicants:manage') ?? false;
+  const canManageInvites = access?.permissions.includes('invites:manage') ?? false;
 
   const { rows } = await pool.query<{ title: string; subCity: string; status: string }>(
     `SELECT t.title, t."subCity", t.status FROM "TutoringOffer" t
      JOIN "Organization" o ON o.id = t."organizationId"
-     WHERE t.id = $1 AND o."telegramUserId" = $2`,
+     WHERE t.id = $1 AND (o."telegramUserId" = $2 OR EXISTS (
+       SELECT 1 FROM "OrganizationMember" m
+       WHERE m."organizationId" = o.id AND m."telegramUserId" = $2
+         AND m."revokedAt" IS NULL
+         AND m.permissions && ARRAY['offers:view','offers:create','applicants:view','applicants:manage','offers:edit','invites:manage']::text[]
+     ))`,
     [id, Number(session.telegramId)],
   );
   if (!rows[0]) notFound();
-  const applicants = await listApplicants(id, Number(session.telegramId));
-  const { rows: externalApplicants } = await pool.query<{
+  const applicants = canViewApplicants ? await listApplicants(id, Number(session.telegramId)) : [];
+  const externalApplicants = canViewApplicants ? (await pool.query<{
     id: string; fullName: string; phoneNumber: string; subCity: string; grades: string[];
     subjects: string[]; gender: string | null; experience: string | null; message: string | null;
     pipelineStage: 'NEW' | 'REVIEWING' | 'SHORTLISTED' | 'ACCEPTED' | 'REJECTED'; createdAt: Date;
@@ -38,10 +49,14 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
      FROM "ExternalTutorApplication" a
      JOIN "TutoringOffer" t ON t.id = a."offerId"
      JOIN "Organization" o ON o.id = t."organizationId"
-     WHERE a."offerId" = $1 AND o."telegramUserId" = $2
+     WHERE a."offerId" = $1 AND (o."telegramUserId" = $2 OR EXISTS (
+       SELECT 1 FROM "OrganizationMember" m
+       WHERE m."organizationId" = o.id AND m."telegramUserId" = $2
+         AND m."revokedAt" IS NULL AND m.permissions && ARRAY['applicants:view','applicants:manage']::text[]
+     ))
      ORDER BY a."createdAt" DESC`,
     [id, Number(session.telegramId)],
-  );
+  )).rows : [];
 
   return (
     <main className="wide space-y-6 pb-16">
@@ -55,14 +70,14 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
           <h1 className="text-2xl font-semibold tracking-tight">{rows[0].title}</h1>
           <p className="text-sm text-muted-foreground">{applicants.length + externalApplicants.length} applicant{applicants.length + externalApplicants.length === 1 ? '' : 's'}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        {canEditOffers ? <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline"><Link href={`/business/offers/${id}/edit`}><Edit3 className="h-4 w-4" /> Edit offer</Link></Button>
           <form action={setOfferStatus}>
             <input type="hidden" name="offerId" value={id} />
             <input type="hidden" name="status" value={rows[0].status === 'OPEN' ? 'CLOSED' : 'OPEN'} />
             <Button type="submit" variant="outline">{rows[0].status === 'OPEN' ? 'Close offer' : 'Reopen offer'}</Button>
           </form>
-        </div>
+        </div> : null}
       </div>
       {updated === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Offer updated successfully.</p> : null}
 
@@ -81,7 +96,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
         ))}
       </section>
 
-      <ExternalTutorInviteManager offerId={id} offerOpen={rows[0].status === 'OPEN'} />
+      {canManageInvites ? <ExternalTutorInviteManager offerId={id} offerOpen={rows[0].status === 'OPEN'} /> : null}
 
       {externalApplicants.length ? (
         <section className="space-y-3">
@@ -100,7 +115,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
                   </dl>
                   {a.experience ? <div className="rounded-lg bg-muted/40 p-3 text-sm"><p className="mb-1 text-xs font-medium text-muted-foreground">Experience</p>{a.experience}</div> : null}
                   {a.message ? <div className="rounded-lg bg-muted/40 p-3 text-sm"><p className="mb-1 text-xs font-medium text-muted-foreground">Message</p>{a.message}</div> : null}
-                  {a.pipelineStage !== 'ACCEPTED' && a.pipelineStage !== 'REJECTED' ? (
+                  {canManageApplicants && a.pipelineStage !== 'ACCEPTED' && a.pipelineStage !== 'REJECTED' ? (
                     <form action={updateExternalApplicantStage} className="flex items-end gap-2 rounded-xl bg-muted/40 p-3">
                       <input type="hidden" name="offerId" value={id} /><input type="hidden" name="applicantId" value={a.id} />
                       <label className="min-w-0 flex-1 space-y-1 text-xs font-medium">Applicant stage
@@ -142,7 +157,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
                     <dd>{a.documents.length ? a.documents.map((d) => DOC_LABEL[d.kind] ?? d.kind).join(', ') : 'None uploaded'}</dd>
                     {a.phone ? (<><dt className="text-muted-foreground">Phone</dt><dd>{a.phone}</dd></>) : null}
                   </dl>
-                  {a.status === 'PENDING' ? (
+                  {canManageApplicants && a.status === 'PENDING' ? (
                     <form action={updateApplicantStage} className="flex flex-wrap items-end gap-2 rounded-xl bg-muted/40 p-3">
                       <input type="hidden" name="offerId" value={id} />
                       <input type="hidden" name="tutorId" value={a.tutorId} />
@@ -159,19 +174,19 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
                       <Button type="submit" size="sm">Update stage</Button>
                     </form>
                   ) : null}
-                  <form action={saveOwnerNote} className="space-y-2">
+                  {canManageApplicants ? <form action={saveOwnerNote} className="space-y-2">
                     <input type="hidden" name="offerId" value={id} />
                     <input type="hidden" name="tutorId" value={a.tutorId} />
                     <label className="text-xs font-medium text-muted-foreground" htmlFor={`note-${a.tutorId}`}>Note to the tutor (shown in their applications)</label>
                     <textarea id={`note-${a.tutorId}`} name="note" maxLength={500} rows={2} defaultValue={a.ownerNote ?? ''} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-ring/20" />
                     <Button type="submit" variant="outline" size="sm">Save note</Button>
-                  </form>
+                  </form> : null}
                   {a.status === 'ACCEPTED' ? (
                     <p className="text-xs text-muted-foreground">
                       Placement: {a.ownerConfirmedAt ? 'you confirmed' : 'not confirmed by you'} · {a.tutorConfirmedAt ? 'tutor confirmed' : 'not yet confirmed by tutor'}
                     </p>
                   ) : null}
-                  {a.status === 'ACCEPTED' && !a.ownerConfirmedAt ? (
+                  {canManageApplicants && a.status === 'ACCEPTED' && !a.ownerConfirmedAt ? (
                     <form action={confirmPlacementOwner}>
                       <input type="hidden" name="offerId" value={id} />
                       <input type="hidden" name="tutorId" value={a.tutorId} />

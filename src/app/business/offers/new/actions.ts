@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
-import { getAccount } from '@/lib/account';
+import { getBusinessAccess } from '@/lib/business-access';
 import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
 import { getApprovedSefers } from '@/lib/sefers';
@@ -20,19 +20,11 @@ export async function createOffer(formData: FormData) {
   const session = await getSession();
   if (!session) redirect('/signin?next=/business/offers/new');
 
-  const account = (await getAccount(session.telegramId)).business;
-  if (!account || !['ACTIVE', 'TRIAL'].includes(account.status)) {
+  const access = await getBusinessAccess(session.telegramId);
+  if (!access || !access.permissions.includes('offers:create') || !['ACTIVE', 'TRIAL'].includes(access.status)) {
     redirect('/business?error=not_approved');
   }
-
-  const { rows: orgRows } = await pool.query<{ id: string; status: string }>(
-    `SELECT id, status FROM "Organization"
-     WHERE "telegramUserId" = $1 AND status IN ('ACTIVE', 'TRIAL')
-     ORDER BY CASE WHEN status = 'ACTIVE' THEN 0 ELSE 1 END LIMIT 1`,
-    [Number(session.telegramId)],
-  );
-  const org = orgRows[0];
-  if (!org) redirect('/business?error=not_approved');
+  const org = { id: access.organizationId, status: access.status };
 
   if (org.status === 'TRIAL') {
     const { rows } = await pool.query<{ count: number }>(

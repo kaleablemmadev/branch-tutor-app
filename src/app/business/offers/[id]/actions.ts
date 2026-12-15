@@ -7,15 +7,11 @@ import { getSession } from '@/lib/session';
 import { sendTelegramMessage } from '@/lib/telegram';
 import { GRADES } from '@/lib/curriculum';
 import { parseSubjects } from '@/lib/tutor-rules';
+import { hasBusinessPermissionForOffer, type BusinessPermission } from '@/lib/business-access';
 
 // Only the owner of the offer's business can change applicant notes or confirm placements.
-async function ownsOffer(offerId: string, telegramId: number): Promise<boolean> {
-  const { rows } = await pool.query(
-    `SELECT 1 FROM "TutoringOffer" t JOIN "Organization" o ON o.id = t."organizationId"
-     WHERE t.id = $1 AND o."telegramUserId" = $2`,
-    [offerId, telegramId],
-  );
-  return rows.length > 0;
+async function canManageOffer(offerId: string, telegramId: number, permission: BusinessPermission): Promise<boolean> {
+  return hasBusinessPermissionForOffer(offerId, telegramId, permission);
 }
 
 export async function saveOwnerNote(formData: FormData) {
@@ -24,7 +20,7 @@ export async function saveOwnerNote(formData: FormData) {
   const offerId = String(formData.get('offerId') ?? '');
   const tutorId = String(formData.get('tutorId') ?? '');
   const note = String(formData.get('note') ?? '').trim().slice(0, 500) || null;
-  if (!(await ownsOffer(offerId, Number(session.telegramId)))) redirect('/business');
+  if (!(await canManageOffer(offerId, Number(session.telegramId), 'applicants:manage'))) redirect('/business');
   await pool.query(
     `UPDATE "OfferApplication" a SET "ownerNote" = $3
      FROM "TelegramSubscriber" s
@@ -52,7 +48,7 @@ export async function confirmPlacementOwner(formData: FormData) {
   if (!session) redirect('/signin?next=/business');
   const offerId = String(formData.get('offerId') ?? '');
   const tutorId = String(formData.get('tutorId') ?? '');
-  if (!(await ownsOffer(offerId, Number(session.telegramId)))) redirect('/business');
+  if (!(await canManageOffer(offerId, Number(session.telegramId), 'applicants:manage'))) redirect('/business');
   await pool.query(
     `INSERT INTO "PlacementOutcome" ("subscriberId", "offerId", "ownerConfirmedAt")
      SELECT s.id, $1, now() FROM "TelegramSubscriber" s WHERE s."telegramId" = $2
@@ -70,7 +66,7 @@ export async function updateApplicantStage(formData: FormData) {
   const stage = String(formData.get('stage') ?? '');
   const allowed = ['NEW', 'REVIEWING', 'SHORTLISTED', 'ACCEPTED', 'REJECTED'] as const;
   if (!offerId || !/^\d+$/.test(tutorId) || !allowed.includes(stage as typeof allowed[number])) redirect('/business');
-  if (!(await ownsOffer(offerId, Number(session.telegramId)))) redirect('/business');
+  if (!(await canManageOffer(offerId, Number(session.telegramId), 'applicants:manage'))) redirect('/business');
 
   const status = stage === 'ACCEPTED' ? 'ACCEPTED' : stage === 'REJECTED' ? 'REJECTED' : 'PENDING';
   const { rowCount } = await pool.query(
@@ -94,7 +90,7 @@ export async function setOfferStatus(formData: FormData) {
   const offerId = String(formData.get('offerId') ?? '').trim();
   const nextStatus = String(formData.get('status') ?? '');
   if (!offerId || !['OPEN', 'CLOSED'].includes(nextStatus)) redirect('/business');
-  if (!(await ownsOffer(offerId, Number(session.telegramId)))) redirect('/business');
+  if (!(await canManageOffer(offerId, Number(session.telegramId), 'offers:edit'))) redirect('/business');
 
   await pool.query(
     `UPDATE "TutoringOffer"
@@ -111,7 +107,7 @@ export async function updateOffer(formData: FormData) {
   const session = await getSession();
   if (!session) redirect('/signin?next=/business');
   const offerId = String(formData.get('offerId') ?? '').trim();
-  if (!offerId || !(await ownsOffer(offerId, Number(session.telegramId)))) redirect('/business');
+  if (!offerId || !(await canManageOffer(offerId, Number(session.telegramId), 'offers:edit'))) redirect('/business');
 
   const title = String(formData.get('title') ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
   const grades = [...new Set(formData.getAll('grades').map(String).filter((g) => (GRADES as readonly string[]).includes(g)))];
@@ -167,7 +163,7 @@ export async function updateExternalApplicantStage(formData: FormData) {
   const stage = String(formData.get('stage') ?? '');
   if (!offerId || !applicantId ||
       !['NEW','REVIEWING','SHORTLISTED','ACCEPTED','REJECTED'].includes(stage)) redirect('/business');
-  if (!(await ownsOffer(offerId, Number(session.telegramId)))) redirect('/business');
+  if (!(await canManageOffer(offerId, Number(session.telegramId), 'applicants:manage'))) redirect('/business');
   await pool.query(
     `UPDATE "ExternalTutorApplication" SET "pipelineStage" = $3
      WHERE id = $1 AND "offerId" = $2`,

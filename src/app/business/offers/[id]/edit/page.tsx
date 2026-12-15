@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
+import { getBusinessAccess } from '@/lib/business-access';
 import EditOfferForm, { type EditableOffer } from './EditOfferForm';
 
 async function EditOfferContent({ params, searchParams }: {
@@ -15,6 +16,8 @@ async function EditOfferContent({ params, searchParams }: {
   if (!session) redirect('/signin?next=/business');
   const { id } = await params;
   const { error } = await searchParams;
+  const access = await getBusinessAccess(session.telegramId);
+  if (!access?.permissions.includes('offers:edit')) notFound();
   const { rows } = await pool.query<EditableOffer>(
     `SELECT t.id, t.title, t."gradeLevels", t.subjects,
             COALESCE(t."locationDetail", '') AS "locationDetail",
@@ -23,9 +26,9 @@ async function EditOfferContent({ params, searchParams }: {
             t."preferredTutorGender", t.requirements
      FROM "TutoringOffer" t
      JOIN "Organization" o ON o.id = t."organizationId"
-     WHERE t.id = $1 AND o."telegramUserId" = $2
+     WHERE t.id = $1 AND o.id = $2
      LIMIT 1`,
-    [id, Number(session.telegramId)],
+    [id, access.organizationId],
   );
   if (!rows[0]) notFound();
 
