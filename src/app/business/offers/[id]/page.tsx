@@ -1,7 +1,7 @@
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, Clock3, Edit3, Users } from 'lucide-react';
+import { Edit3, Users } from 'lucide-react';
 import { redirect, notFound } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
