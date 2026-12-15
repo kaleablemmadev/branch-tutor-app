@@ -46,6 +46,7 @@ async function Applicants({ params }: { params: Promise<{ id: string }> }) {
                       <p className="text-xs text-muted-foreground">Applied {new Date(a.appliedAt).toLocaleDateString('en-GB')}</p>
                     </div>
                     <Badge variant={a.status === 'ACCEPTED' ? 'success' : a.status === 'REJECTED' ? 'secondary' : 'warning'}>{a.status.toLowerCase()}</Badge>
+                    {a.status === 'PENDING' && Date.now() - new Date(a.appliedAt).getTime() > 3 * 86400000 ? <Badge variant="warning">Waiting 3+ days</Badge> : null}
                   </div>
                   <dl className="grid grid-cols-2 gap-2 text-sm">
                     <dt className="text-muted-foreground">Sub-city</dt><dd>{a.subCity ?? 'Not set'}</dd>

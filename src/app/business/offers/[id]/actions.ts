@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
+import { sendTelegramMessage } from '@/lib/telegram';
 
 // Only the owner of the offer's business can change applicant notes or confirm placements.
 async function ownsOffer(offerId: string, telegramId: number): Promise<boolean> {
@@ -28,6 +29,19 @@ export async function saveOwnerNote(formData: FormData) {
      WHERE s.id = a."subscriberId" AND s."telegramId" = $2 AND a."offerId" = $1`,
     [offerId, Number(tutorId), note],
   );
+  // Let the tutor know about a new note, through their private bot chat.
+  if (note) {
+    const { rows } = await pool.query<{ name: string; title: string }>(
+      `SELECT o.name, t.title FROM "TutoringOffer" t JOIN "Organization" o ON o.id = t."organizationId" WHERE t.id = $1`,
+      [offerId],
+    );
+    if (rows[0]) {
+      await sendTelegramMessage(
+        Number(tutorId),
+        `${rows[0].name} left a note on your application for "${rows[0].title}":\n\n${note}\n\nOpen My applications in the Branch Tutor app to reply or follow up.`,
+      );
+    }
+  }
   revalidatePath(`/business/offers/${offerId}`);
 }
 

@@ -62,6 +62,7 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={o.status === 'OPEN' ? 'success' : 'secondary'}>{o.status.toLowerCase()}</Badge>
           {o.verified ? <Badge variant="success">Verified business</Badge> : null}
+          {new Date(o.postedAt).getTime() + 6 * 3600 * 1000 > Date.now() ? <Badge variant="warning">Early access · referrers first</Badge> : null}
           {o.seferName ? <Badge variant="secondary">{o.seferName}</Badge> : null}
         </div>
         <h1 className="text-2xl font-semibold tracking-tight">{o.title}</h1>
