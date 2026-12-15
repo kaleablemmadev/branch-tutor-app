@@ -79,3 +79,25 @@ export async function recordOfferAuditEvents(
     throw new Error('Could not record all applicant audit events');
   }
 }
+
+export async function recordTutorOfferAuditEvent(
+  tutorTelegramId: number,
+  offerId: string,
+  action: string,
+  metadata: Record<string, unknown> = {},
+  executor: QueryExecutor = pool,
+): Promise<boolean> {
+  const result = await executor.query(
+    `INSERT INTO "AuditEvent"
+       ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
+     SELECT s."auditRef", 'TUTOR', $3, 'OFFER',
+            CASE WHEN t.id::text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                 THEN t.id::uuid ELSE NULL END,
+            jsonb_build_object('offerId', t.id) || $4::jsonb
+     FROM "TutoringOffer" t
+     JOIN "TelegramSubscriber" s ON s."telegramId" = $1
+     WHERE t.id = $2 AND s."auditRef" IS NOT NULL`,
+    [tutorTelegramId, offerId, action, safeMetadata(metadata)],
+  );
+  return result.rowCount === 1;
+}

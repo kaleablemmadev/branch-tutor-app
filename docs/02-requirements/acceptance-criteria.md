@@ -25,3 +25,9 @@ Release: CI tests/lint/build pass; migrations have compatibility and rollback pl
 - Telegram delivery failure does not roll back a committed applicant decision.
 
 - Tutor withdrawal and its audit event commit atomically; a failed audit write must not leave an unaudited withdrawal.
+
+- Tutor placement confirmation and its audit event commit atomically.
+- Agency placement confirmation and its audit event commit atomically.
+- A notification provider failure does not roll back a confirmed placement.
+
+- Tutor and agency placement confirmations each create one corresponding audit event in the same transaction as the confirmation timestamp.
