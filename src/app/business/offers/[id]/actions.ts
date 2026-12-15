@@ -69,6 +69,14 @@ export async function confirmPlacementOwner(formData: FormData) {
       [offerId, Number(tutorId)],
     );
     if (confirmed.length) {
+      const recorded = await recordOfferAuditEvent(
+        Number(session.telegramId),
+        offerId,
+        'PLACEMENT_CONFIRMED_BY_AGENCY',
+        { tutorTelegramId: Number(tutorId) },
+        client,
+      );
+      if (!recorded) throw new Error('Could not record agency placement confirmation audit event');
       const { rows } = await client.query<{ title: string; tutorConfirmed: boolean }>(
         `SELECT t.title, p."tutorConfirmedAt" IS NOT NULL AS "tutorConfirmed"
          FROM "PlacementOutcome" p
@@ -76,17 +84,7 @@ export async function confirmPlacementOwner(formData: FormData) {
          WHERE p."subscriberId" = $1 AND p."offerId" = $2`,
         [confirmed[0].subscriberId, offerId],
       );
-      if (rows[0]) {
-        const recorded = await recordOfferAuditEvent(
-          Number(session.telegramId),
-          offerId,
-          'PLACEMENT_CONFIRMED_BY_AGENCY',
-          { tutorTelegramId: Number(tutorId) },
-          client,
-        );
-        if (!recorded) throw new Error('Could not record agency placement confirmation audit event');
-        notification = { title: rows[0].title, tutorConfirmed: rows[0].tutorConfirmed };
-      }
+      if (rows[0]) notification = { title: rows[0].title, tutorConfirmed: rows[0].tutorConfirmed };
     }
     await client.query('COMMIT');
   } catch (error) {
