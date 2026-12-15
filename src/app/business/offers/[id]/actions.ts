@@ -251,3 +251,58 @@ export async function updateExternalApplicantStage(formData: FormData) {
   await recordOfferAuditEvent(Number(session.telegramId), offerId, 'EXTERNAL_APPLICANT_STAGE_UPDATED', { externalApplicantId: applicantId, stage });
   revalidatePath(`/business/offers/${offerId}`);
 }
+
+
+// Move several applicants through the non-final review stages in one operation.
+// Final decisions remain individual so a bulk action cannot accidentally accept or reject candidates.
+export async function bulkUpdateApplicantStages(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/business');
+  const offerId = String(formData.get('offerId') ?? '').trim();
+  const stage = String(formData.get('stage') ?? '');
+  const allowed = ['NEW', 'REVIEWING', 'SHORTLISTED'];
+  const tutorIds = [...new Set(formData.getAll('tutorIds').map(String).filter((id) => /^\d+$/.test(id)))].slice(0, 100);
+  const externalIds = [...new Set(formData.getAll('externalApplicantIds').map(String).filter((id) => /^[0-9a-f-]{20,40}$/i.test(id)))].slice(0, 100);
+  if (!offerId || !allowed.includes(stage) || (!tutorIds.length && !externalIds.length)) redirect('/business');
+  if (!(await canManageOffer(offerId, Number(session.telegramId), 'applicants:manage'))) redirect('/business');
+
+  const client = await pool.connect();
+  let registeredUpdated = 0;
+  let externalUpdated = 0;
+  try {
+    await client.query('BEGIN');
+    if (tutorIds.length) {
+      const result = await client.query(
+        `UPDATE "OfferApplication" a SET "pipelineStage" = $3
+         FROM "TelegramSubscriber" s
+         WHERE s.id = a."subscriberId" AND s."telegramId" = ANY($2::bigint[])
+           AND a."offerId" = $1 AND a.status = 'PENDING'`,
+        [offerId, tutorIds.map(Number), stage],
+      );
+      registeredUpdated = result.rowCount ?? 0;
+    }
+    if (externalIds.length) {
+      const result = await client.query(
+        `UPDATE "ExternalTutorApplication" SET "pipelineStage" = $3
+         WHERE "offerId" = $1 AND id::text = ANY($2::text[])
+           AND "pipelineStage" NOT IN ('ACCEPTED', 'REJECTED')`,
+        [offerId, externalIds, stage],
+      );
+      externalUpdated = result.rowCount ?? 0;
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  if (registeredUpdated || externalUpdated) {
+    await recordOfferAuditEvent(Number(session.telegramId), offerId, 'APPLICANTS_BULK_STAGE_UPDATED', {
+      stage, registeredUpdated, externalUpdated,
+    });
+  }
+  revalidatePath(`/business/offers/${offerId}`);
+  revalidatePath('/business');
+}

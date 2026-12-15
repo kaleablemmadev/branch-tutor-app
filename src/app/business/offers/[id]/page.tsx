@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import DownloadButtons from './DownloadButtons';
 import ExternalTutorInviteManager from './ExternalTutorInviteManager';
 import ApplicantComparison from './ApplicantComparison';
+import BulkApplicantReview from './BulkApplicantReview';
 import { saveOwnerNote, confirmPlacementOwner, remindTutorPlacement, updateApplicantStage, updateExternalApplicantStage, setOfferStatus } from './actions';
 
 async function Applicants({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string; stage?: string; q?: string }> }) {
@@ -118,6 +119,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
       {canViewApplicants ? <Card><CardContent className="space-y-3 p-4"><div><p className="font-semibold">Find applicants</p><p className="text-xs text-muted-foreground">Filter registered and external applicants by stage or search their name, location, grade, subject or revealed contact details.</p></div><form method="get" className="grid gap-2 sm:grid-cols-[1fr_180px_auto]"><input name="q" defaultValue={q ?? ''} maxLength={80} placeholder="Name, location, grade, subject…" className="h-10 min-w-0 rounded-lg border bg-background px-3 text-sm"/><select name="stage" defaultValue={stageFilter} className="h-10 rounded-lg border bg-background px-3 text-sm"><option value="ALL">All stages</option>{stageOptions.map((value) => <option key={value} value={value}>{value.replaceAll('_',' ').toLowerCase()}</option>)}</select><Button type="submit" size="sm">Filter</Button></form><p className="text-xs text-muted-foreground" aria-live="polite">Showing {filteredTotal} of {applicants.length + externalApplicants.length} applicants.</p></CardContent></Card> : null}
       {canManageInvites ? <ExternalTutorInviteManager offerId={id} offerOpen={rows[0].status === 'OPEN'} /> : null}
       {canViewApplicants ? <ApplicantComparison applicants={filteredApplicants} /> : null}
+      {canManageApplicants ? <BulkApplicantReview offerId={id} registered={filteredApplicants.filter((a) => a.status === 'PENDING').map((a) => ({ id: a.tutorId, name: a.name, stage: a.pipelineStage }))} external={filteredExternalApplicants.filter((a) => !['ACCEPTED', 'REJECTED'].includes(a.pipelineStage)).map((a) => ({ id: a.id, name: a.fullName, stage: a.pipelineStage }))} /> : null}
 
       {filteredExternalApplicants.length ? (
         <section className="space-y-3">
