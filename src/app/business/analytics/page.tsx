@@ -161,12 +161,12 @@ async function BusinessAnalyticsContent() {
         <div><h2 className="font-semibold">Parent tutor introductions</h2><p className="text-sm text-muted-foreground">How parents respond to tutor profiles your agency has shared.</p></div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {([
-            ['Shared', introductionMetrics.total],
-            ['Interested', introductionMetrics.interested],
-            ['More information', introductionMetrics.moreInfo],
-            ['Declined', introductionMetrics.declined],
-            ['Awaiting response', introductionMetrics.awaiting],
-          ] as const).map(([label, value]) => <div key={label} className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p></div>)}
+            ['Shared', introductionMetrics.total, 'ALL'],
+            ['Interested', introductionMetrics.interested, 'INTERESTED'],
+            ['More information', introductionMetrics.moreInfo, 'MORE_INFO'],
+            ['Declined', introductionMetrics.declined, 'NOT_INTERESTED'],
+            ['Awaiting response', introductionMetrics.awaiting, 'PENDING'],
+          ] as const).map(([label, value, response]) => <Link key={label} href={`/business/parent-requests?response=${response}`} className="rounded-lg bg-muted/50 p-3 transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p></Link>)}
         </div>
         <p className="text-xs text-muted-foreground">Counts include all introductions for your agency, including expired or revoked links in the total shared figure.</p>
       </CardContent></Card>
