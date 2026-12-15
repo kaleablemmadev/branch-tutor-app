@@ -4,4 +4,4 @@
 - Added initial BranchTutor documentation system.
 - Replaced generated Next.js starter README with BranchTutor overview.
 - Recorded current architecture, requirements, workflow boundaries, database observations and quality risks.
-- No runtime behavior or database schema changed in this batch.
+- Added bounded Telegram requests and API-level success validation in the reliability batch; no database schema change.
