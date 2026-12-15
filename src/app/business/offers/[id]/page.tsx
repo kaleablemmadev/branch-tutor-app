@@ -98,7 +98,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
       </section>
 
       {canManageInvites ? <ExternalTutorInviteManager offerId={id} offerOpen={rows[0].status === 'OPEN'} /> : null}
-      {canViewApplicants ? <ApplicantComparison applicants={applicants.map((a) => ({ ...a, appliedAt: new Date(a.appliedAt).toISOString(), tutorConfirmedAt: a.tutorConfirmedAt ? new Date(a.tutorConfirmedAt).toISOString() : null, ownerConfirmedAt: a.ownerConfirmedAt ? new Date(a.ownerConfirmedAt).toISOString() : null }))} /> : null}
+      {canViewApplicants ? <ApplicantComparison applicants={applicants} /> : null}
 
       {externalApplicants.length ? (
         <section className="space-y-3">
