@@ -351,3 +351,71 @@ export async function bulkSetReportStatus(formData: FormData) {
   );
   if (rows[0]?.changedCount) revalidatePath('/admin');
 }
+
+
+export async function activateBusinessSubscription(formData: FormData) {
+  await requireAdmin();
+  const session = await getSession();
+  if (!session) notFound();
+
+  const organizationId = String(formData.get('organizationId') ?? '').trim();
+  const plan = String(formData.get('plan') ?? '').trim();
+  const paymentReference = String(formData.get('paymentReference') ?? '').trim().slice(0, 100);
+  if (!organizationId || !['NORMAL', 'PREMIUM'].includes(plan) || formData.get('paymentConfirmed') !== 'yes') return;
+
+  const priceEtb = plan === 'PREMIUM' ? 4000 : 2500;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: actors } = await client.query<{ auditRef: string }>(
+      `SELECT "auditRef"::text AS "auditRef" FROM "TelegramSubscriber" WHERE "telegramId" = $1`,
+      [Number(session.telegramId)],
+    );
+    if (!actors[0]) throw new Error('Admin audit identity was not found.');
+
+    const { rows: organizations } = await client.query<{ id: string; auditRef: string }>(
+      `SELECT id, "auditRef"::text AS "auditRef" FROM "Organization"
+       WHERE id = $1 AND status IN ('ACTIVE', 'TRIAL') FOR UPDATE`,
+      [organizationId],
+    );
+    if (!organizations[0]) {
+      await client.query('ROLLBACK');
+      return;
+    }
+
+    await client.query(
+      `UPDATE "Subscription" SET status = 'EXPIRED'
+       WHERE "organizationId" = $1 AND status = 'ACTIVE'`,
+      [organizationId],
+    );
+    const { rows: subscriptions } = await client.query<{ id: string; endsAt: Date }>(
+      `INSERT INTO "Subscription"
+         (id, "organizationId", plan, "priceEtb", "paidAt", "startsAt", "endsAt", "premiumUsed", status)
+       VALUES (gen_random_uuid()::text, $1, $2, $3, now(), now(), now() + interval '30 days', 0, 'ACTIVE')
+       RETURNING id, "endsAt"`,
+      [organizationId, plan, priceEtb],
+    );
+    await client.query(
+      `INSERT INTO "AuditEvent"
+         ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
+       VALUES ($1::uuid, 'SYSTEM', 'BUSINESS_SUBSCRIPTION_ACTIVATED', 'ORGANIZATION', $2, $3::jsonb)`,
+      [actors[0].auditRef, organizationId, JSON.stringify({
+        subscriptionId: subscriptions[0].id,
+        plan,
+        priceEtb,
+        durationDays: 30,
+        paymentConfirmed: true,
+        paymentReference: paymentReference || null,
+      })],
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  revalidatePath('/admin');
+  revalidatePath('/business/subscription');
+}
