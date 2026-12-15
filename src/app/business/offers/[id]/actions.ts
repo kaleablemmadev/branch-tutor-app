@@ -158,3 +158,20 @@ export async function updateOffer(formData: FormData) {
   revalidatePath('/tutor');
   redirect(`/business/offers/${offerId}?updated=1`);
 }
+
+export async function updateExternalApplicantStage(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/business');
+  const offerId = String(formData.get('offerId') ?? '').trim();
+  const applicantId = String(formData.get('applicantId') ?? '').trim();
+  const stage = String(formData.get('stage') ?? '');
+  if (!offerId || !applicantId ||
+      !['NEW','REVIEWING','SHORTLISTED','ACCEPTED','REJECTED'].includes(stage)) redirect('/business');
+  if (!(await ownsOffer(offerId, Number(session.telegramId)))) redirect('/business');
+  await pool.query(
+    `UPDATE "ExternalTutorApplication" SET "pipelineStage" = $3
+     WHERE id = $1 AND "offerId" = $2`,
+    [applicantId, offerId, stage],
+  );
+  revalidatePath(`/business/offers/${offerId}`);
+}
