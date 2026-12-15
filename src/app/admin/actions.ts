@@ -284,31 +284,29 @@ export async function setTutorAccountStatus(formData: FormData) {
 
   const session = await getSession();
   if (!session) notFound();
-  const { rows: actors } = await pool.query<{ auditRef: string }>(
-    `SELECT "auditRef"::text AS "auditRef" FROM "TelegramSubscriber" WHERE "telegramId" = $1`,
-    [Number(session.telegramId)],
+  const { rows: updated } = await pool.query<{ id: string }>(
+    `WITH actor AS (
+       SELECT "auditRef" FROM "TelegramSubscriber" WHERE "telegramId" = $3
+     ),
+     changed AS (
+       UPDATE "TelegramSubscriber"
+       SET status = $2::"SubscriberStatus"
+       WHERE id = $1 AND status <> 'STOPPED' AND status <> $2::"SubscriberStatus"
+       RETURNING id, "auditRef"
+     ),
+     logged AS (
+       INSERT INTO "AuditEvent"
+         ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
+       SELECT actor."auditRef", 'SYSTEM',
+              CASE WHEN $2 = 'PAUSED' THEN 'TUTOR_ACCOUNT_PAUSED' ELSE 'TUTOR_ACCOUNT_REACTIVATED' END,
+              'TUTOR', changed."auditRef",
+              jsonb_build_object('adminTelegramId', $3::bigint, 'subscriberId', changed.id, 'reason', NULLIF($4, ''))
+       FROM actor CROSS JOIN changed
+       RETURNING id
+     )
+     SELECT changed.id FROM changed CROSS JOIN logged`,
+    [tutorId, status, Number(session.telegramId), reason],
   );
-  if (!actors[0]) throw new Error('Admin audit identity was not found.');
-
-  const { rows: tutors } = await pool.query<{ id: string; auditRef: string; previousStatus: string }>(
-    `UPDATE "TelegramSubscriber"
-     SET status = $2::"SubscriberStatus"
-     WHERE id = $1 AND status <> 'STOPPED'
-     RETURNING id, "auditRef"::text AS "auditRef", status::text AS "previousStatus"`,
-    [tutorId, status],
-  );
-  if (!tutors[0]) return;
-
-  await pool.query(
-    `INSERT INTO "AuditEvent"
-       ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
-     VALUES ($1::uuid, 'SYSTEM', $2, 'TUTOR', $3::uuid, $4::jsonb)`,
-    [
-      actors[0].auditRef,
-      status === 'PAUSED' ? 'TUTOR_ACCOUNT_PAUSED' : 'TUTOR_ACCOUNT_REACTIVATED',
-      tutors[0].auditRef,
-      JSON.stringify({ adminTelegramId: Number(session.telegramId), subscriberId: tutors[0].id, reason: reason || null }),
-    ],
-  );
+  if (!updated[0]) return;
   revalidatePath('/admin');
 }
