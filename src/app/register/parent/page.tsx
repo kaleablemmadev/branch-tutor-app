@@ -15,7 +15,7 @@ import { Phone, Users, MapPin, BookOpen, CalendarDays, Wallet, UserRound, Sticky
 const ERRORS: Record<string, string> = {
   contact: 'Please enter a phone number or Telegram @username.',
   grades: 'Please choose at least one grade.',
-  child: 'Please choose a child profile or enter a name for a new one.',
+  child: 'Choose an existing child profile or enter a name for the new profile.',
   area: 'Please choose a sub-city.',
   sessions: 'Please choose how many sessions per week.',
   budget: `Please enter a monthly budget between ${BUDGET_MIN} and ${BUDGET_MAX} ETB.`,
@@ -64,7 +64,7 @@ async function ParentForm({ error }: { error?: string }) {
 
         <Step n={2} title="Which child is this request for?">
           {children.length ? <div className="space-y-2"><Label htmlFor="childId">Existing child profile</Label><select id="childId" name="childId" defaultValue="" className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"><option value="">Create a new child profile</option>{children.map((child) => <option key={child.id} value={child.id}>{child.name}</option>)}</select></div> : null}
-          <div className="flex items-center gap-2"><Baby className="h-4 w-4 shrink-0 text-muted-foreground"/><Input name="childName" maxLength={60} placeholder="Child's name or private nickname"/></div>
+          <div className="flex items-center gap-2"><Baby className="h-4 w-4 shrink-0 text-muted-foreground"/><Input name="childName" required maxLength={60} placeholder="Child's name or private nickname"/></div>
           <p className="text-xs text-muted-foreground">{children.length ? 'Choose an existing profile or enter a name to create a new one.' : 'A private child profile will be created for these requests.'} Agencies and tutors will not see this label.</p>
         </Step>
 
