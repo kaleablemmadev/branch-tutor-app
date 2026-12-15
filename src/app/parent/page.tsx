@@ -6,11 +6,12 @@ import { getSession } from '@/lib/session';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Plus } from 'lucide-react';
+import { Plus, ChevronRight } from 'lucide-react';
 
-type RequestRow = { id: string; gradeLevel: string; subCity: string; status: string; sessionsPerWeek: number; budgetEtb: number; createdAt: Date };
+type RequestRow = { id: string; gradeLevel: string; subCity: string; status: string; sessionsPerWeek: number; budgetEtb: number | null; createdAt: Date; agencyName: string | null; assignmentStatus: string | null };
 
-async function ParentHome() {
+async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: string }> }) {
+  const params = await searchParams;
   const session = await getSession();
   if (!session) redirect('/signin?next=/parent');
 
@@ -21,8 +22,10 @@ async function ParentHome() {
   if (!parent[0]) redirect('/register/parent');
 
   const { rows: requests } = await pool.query<RequestRow>(
-    `SELECT id, "gradeLevel", "subCity", status, "sessionsPerWeek", "budgetEtb", "createdAt"
-     FROM "ParentRequest" WHERE "parentId" = $1 ORDER BY "createdAt" DESC LIMIT 50`,
+    `SELECT r.id, r."gradeLevel", r."subCity", r.status, r."sessionsPerWeek", r."budgetEtb", r."createdAt",
+            (SELECT o.name FROM "Assignment" a JOIN "Organization" o ON o.id = a."organizationId" WHERE a."requestId" = r.id ORDER BY a."sentAt" DESC LIMIT 1) AS "agencyName",
+            (SELECT a.status FROM "Assignment" a WHERE a."requestId" = r.id ORDER BY a."sentAt" DESC LIMIT 1) AS "assignmentStatus"
+     FROM "ParentRequest" r WHERE r."parentId" = $1 ORDER BY r."createdAt" DESC LIMIT 50`,
     [parent[0].id],
   );
 
@@ -32,18 +35,23 @@ async function ParentHome() {
         <p className="text-sm font-medium text-primary">Parent</p>
         <h1 className="text-3xl font-semibold tracking-tight">Your requests</h1>
       </header>
+      {params.closed === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your request has been closed.</p> : null}
       <Button asChild size="lg" className="w-full"><Link href="/register/parent"><Plus className="h-4 w-4" /> New request</Link></Button>
+      <p className="text-xs text-muted-foreground">Each request represents one child/grade. Open a request to edit it or follow agency progress.</p>
       {requests.length === 0 ? <p className="text-sm text-muted-foreground">No requests yet.</p> : null}
       <ul className="space-y-3">
         {requests.map((r) => (
           <li key={r.id}>
-            <Card className="flex items-center justify-between gap-3 p-4">
-              <div className="min-w-0">
-                <p className="font-medium">{r.gradeLevel} · {r.subCity}</p>
-                <p className="text-xs text-muted-foreground">{r.sessionsPerWeek}/week · {r.budgetEtb.toLocaleString()} ETB · {new Date(r.createdAt).toLocaleDateString('en-GB')}</p>
-              </div>
-              <Badge variant={r.status === 'OPEN' ? 'success' : 'secondary'}>{r.status.toLowerCase()}</Badge>
-            </Card>
+            <Link href={`/parent/${r.id}`} className="block">
+              <Card className="flex items-center justify-between gap-3 p-4 transition-colors hover:border-primary/50">
+                <div className="min-w-0 space-y-1">
+                  <p className="font-medium">{r.gradeLevel} · {r.subCity}</p>
+                  <p className="text-xs text-muted-foreground">{r.sessionsPerWeek}/week · {r.budgetEtb === null ? 'Budget not set' : `${r.budgetEtb.toLocaleString()} ETB`} · {new Date(r.createdAt).toLocaleDateString('en-GB')}</p>
+                  {r.agencyName ? <p className="text-xs text-muted-foreground">{r.agencyName}: {(r.assignmentStatus ?? 'SENT').toLowerCase()}</p> : <p className="text-xs text-muted-foreground">Waiting for an agency</p>}
+                </div>
+                <div className="flex shrink-0 items-center gap-2"><Badge variant={r.status === 'OPEN' ? 'success' : 'secondary'}>{r.status.toLowerCase()}</Badge><ChevronRight className="h-4 w-4 text-muted-foreground"/></div>
+              </Card>
+            </Link>
           </li>
         ))}
       </ul>
@@ -51,10 +59,10 @@ async function ParentHome() {
   );
 }
 
-export default function ParentPage() {
+export default function ParentPage({ searchParams }: { searchParams: Promise<{ closed?: string }> }) {
   return (
     <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}>
-      <ParentHome />
+      <ParentHome searchParams={searchParams} />
     </Suspense>
   );
 }

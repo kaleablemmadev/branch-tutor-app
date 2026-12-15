@@ -1,0 +1,81 @@
+import { connection } from 'next/server';
+import { notFound, redirect } from 'next/navigation';
+import Link from 'next/link';
+import { ArrowLeft, Save, XCircle } from 'lucide-react';
+import { pool } from '@/lib/db';
+import { getSession } from '@/lib/session';
+import { GRADES } from '@/lib/curriculum';
+import { SUB_CITIES } from '@/lib/areas';
+import { SESSION_OPTIONS, BUDGET_MIN, BUDGET_MAX } from '@/lib/parent-rules';
+import { updateParentRequest, closeParentRequest, createRequestFromPrevious } from './actions';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+
+export default async function ParentRequestDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; updated?: string }> }) {
+  await connection();
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/parent');
+  const { id } = await params;
+  const query = await searchParams;
+  const { rows: parentRows } = await pool.query<{ id: string }>(`SELECT id FROM "Parent" WHERE "telegramId" = $1`, [Number(session.telegramId)]);
+  if (!parentRows[0]) redirect('/register/parent');
+
+  const { rows } = await pool.query<{
+    id: string; gradeLevel: string; subCity: string; locationDetail: string | null;
+    weakSubjects: string | null; sessionsPerWeek: number; budgetEtb: number | null;
+    preferredTutorGender: string | null; notes: string | null; status: string;
+    createdAt: Date; assignmentCount: number;
+  }>(
+    `SELECT r.id, r."gradeLevel", r."subCity", r."locationDetail", r."weakSubjects",
+            r."sessionsPerWeek", r."budgetEtb", r."preferredTutorGender", r.notes,
+            r.status, r."createdAt",
+            (SELECT count(*)::int FROM "Assignment" a WHERE a."requestId" = r.id) AS "assignmentCount"
+     FROM "ParentRequest" r
+     WHERE r.id = $1 AND r."parentId" = $2`,
+    [id, parentRows[0].id],
+  );
+  const request = rows[0];
+  if (!request) notFound();
+  const editable = request.status === 'OPEN' && request.assignmentCount === 0;
+  const { rows: agencies } = await pool.query<{ id: string; name: string; status: string; sentAt: Date; acceptedAt: Date | null; paidAt: Date | null; placedAt: Date | null }>(
+    `SELECT a.id, o.name, a.status, a."sentAt", a."acceptedAt", a."paidAt", a."placedAt"
+     FROM "Assignment" a JOIN "Organization" o ON o.id = a."organizationId"
+     WHERE a."requestId" = $1 ORDER BY a."sentAt" DESC`,
+    [id],
+  );
+  const assignmentLabel = (a: typeof agencies[number]) => a.status === 'PLACED' ? 'Tutor placement recorded' : a.status === 'PAID' ? 'Payment confirmed; agency is arranging a tutor' : a.status === 'ACCEPTED' ? 'Agency accepted your request' : a.status === 'SENT' ? 'Request sent; awaiting agency response' : a.status.toLowerCase();
+
+  return (
+    <main className="space-y-6">
+      <Link href="/parent" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> All requests</Link>
+      <header className="space-y-2"><p className="text-sm font-medium text-primary">Parent request</p><div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">{request.gradeLevel} · {request.subCity}</h1><Badge variant={request.status === 'OPEN' ? 'success' : 'secondary'}>{request.status.toLowerCase()}</Badge></div><p className="text-sm text-muted-foreground">Created {new Date(request.createdAt).toLocaleDateString('en-GB')}</p></header>
+      {query.updated === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your request was updated.</p> : null}
+      {query.error === 'locked' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">This request can no longer be edited because an agency has started processing it.</p> : null}
+      {query.error === 'close' ? <p role="alert" className="rounded-xl border border-amber-200 p-3 text-sm">This request cannot be closed in its current state.</p> : null}
+      {query.error === 'invalid' ? <p role="alert" className="rounded-xl border border-rose-200 p-3 text-sm">Please check the information you entered.</p> : null}
+      <Card><CardContent className="space-y-4 p-5">
+        <div><h2 className="font-semibold">Agency responses</h2><p className="text-sm text-muted-foreground">See which agencies have received or accepted this request.</p></div>
+        {agencies.length ? <ul className="divide-y">{agencies.map((a) => <li key={a.id} className="space-y-1 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{a.name}</p><Badge variant={a.status === 'PLACED' ? 'success' : a.status === 'SENT' ? 'warning' : 'secondary'}>{a.status.toLowerCase()}</Badge></div><p className="text-sm text-muted-foreground">{assignmentLabel(a)}</p><p className="text-xs text-muted-foreground">Received {new Date(a.sentAt).toLocaleDateString('en-GB')}{a.acceptedAt ? ` · Accepted ${new Date(a.acceptedAt).toLocaleDateString('en-GB')}` : ''}{a.paidAt ? ` · Payment ${new Date(a.paidAt).toLocaleDateString('en-GB')}` : ''}{a.placedAt ? ` · Placed ${new Date(a.placedAt).toLocaleDateString('en-GB')}` : ''}</p></li>)}</ul> : <p className="py-3 text-sm text-muted-foreground">No agency has responded to this request yet.</p>}
+      </CardContent></Card>
+      <form action={createRequestFromPrevious}><input type="hidden" name="requestId" value={id}/><Button type="submit" variant="outline" className="w-full">Create a new request using these details</Button></form>
+      <Card><CardContent className="space-y-5 p-5">
+        <div><h2 className="font-semibold">Request details</h2><p className="text-sm text-muted-foreground">{editable ? 'You can update these details while agencies have not started processing the request.' : 'This request is locked because an agency has started processing it or it is no longer open.'}</p></div>
+        <form action={updateParentRequest} className="space-y-4">
+          <input type="hidden" name="requestId" value={id}/>
+          <div className="space-y-2"><Label htmlFor="gradeLevel">Child's grade</Label><select id="gradeLevel" name="gradeLevel" defaultValue={request.gradeLevel} disabled={!editable} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm">{GRADES.map(g => <option key={g} value={g}>{g}</option>)}</select></div>
+          <div className="space-y-2"><Label htmlFor="subCity">Sub-city</Label><select id="subCity" name="subCity" defaultValue={request.subCity} disabled={!editable} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm">{SUB_CITIES.map(c => <option key={c} value={c}>{c}</option>)}</select></div>
+          <div className="space-y-2"><Label htmlFor="locationDetail">Nearby landmark</Label><Input id="locationDetail" name="locationDetail" defaultValue={request.locationDetail ?? ''} maxLength={200} disabled={!editable}/></div>
+          <div className="space-y-2"><Label htmlFor="weakSubjects">Subjects needed</Label><Input id="weakSubjects" name="weakSubjects" defaultValue={request.weakSubjects ?? ''} maxLength={300} disabled={!editable}/></div>
+          <div className="grid grid-cols-2 gap-3"><div className="space-y-2"><Label htmlFor="sessionsPerWeek">Sessions per week</Label><select id="sessionsPerWeek" name="sessionsPerWeek" defaultValue={request.sessionsPerWeek} disabled={!editable} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm">{SESSION_OPTIONS.map(n => <option key={n} value={n}>{n}</option>)}</select></div><div className="space-y-2"><Label htmlFor="budgetEtb">Monthly budget (ETB)</Label><Input id="budgetEtb" name="budgetEtb" type="number" min={BUDGET_MIN} max={BUDGET_MAX} defaultValue={request.budgetEtb ?? ''} disabled={!editable}/></div></div>
+          <div className="space-y-2"><Label htmlFor="preferredTutorGender">Preferred tutor gender</Label><select id="preferredTutorGender" name="preferredTutorGender" defaultValue={request.preferredTutorGender ?? 'ANY'} disabled={!editable} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"><option value="ANY">Any</option><option value="MALE">Male</option><option value="FEMALE">Female</option></select></div>
+          <div className="space-y-2"><Label htmlFor="notes">Additional notes</Label><textarea id="notes" name="notes" rows={3} maxLength={500} defaultValue={request.notes ?? ''} disabled={!editable} className="w-full rounded-xl border border-input bg-background px-3 py-3 text-sm"/></div>
+          {editable ? <Button type="submit" className="w-full"><Save className="h-4 w-4"/> Save changes</Button> : null}
+        </form>
+        {request.status === 'OPEN' && request.assignmentCount === 0 ? <form action={closeParentRequest}><input type="hidden" name="requestId" value={id}/><Button type="submit" variant="outline" className="w-full"><XCircle className="h-4 w-4"/> Close this request</Button><p className="mt-2 text-xs text-muted-foreground">Closing stops further agency matching. You can submit a new request later.</p></form> : null}
+      </CardContent></Card>
+    </main>
+  );
+}
