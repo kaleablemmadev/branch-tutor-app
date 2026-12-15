@@ -15,7 +15,7 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
 
   const { rows } = await pool.query(
-    `SELECT f.id, f.name, f.query, f.grades, f.areas, f.gender, f."createdAt"
+    `SELECT f.id, f.name, f.query, f.grades, f.areas, f.gender, f."createdAt", f."notificationsEnabled"
      FROM "TutorSavedSearch" f
      JOIN "TelegramSubscriber" s ON s.id = f."subscriberId"
      WHERE s."telegramId" = $1 AND s.status = 'ACTIVE'
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
      ON CONFLICT ("subscriberId", name)
      DO UPDATE SET query = EXCLUDED.query, grades = EXCLUDED.grades,
                    areas = EXCLUDED.areas, gender = EXCLUDED.gender, "createdAt" = now()
-     RETURNING id, name, query, grades, areas, gender, "createdAt"`,
+     RETURNING id, name, query, grades, areas, gender, "createdAt", "notificationsEnabled"`,
     [randomUUID(), subscribers[0].id, name, query, grades, areas, gender],
   );
   return NextResponse.json({ search: rows[0] });
@@ -78,4 +78,23 @@ export async function DELETE(request: Request) {
     [Number(session.telegramId), id],
   );
   return NextResponse.json({ ok: true });
+}
+
+export async function PATCH(request: Request) {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
+  const body = (await request.json().catch(() => ({}))) as { id?: string; notificationsEnabled?: boolean };
+  const id = String(body.id ?? '').trim();
+  if (!id || id.length > 80 || typeof body.notificationsEnabled !== 'boolean') {
+    return NextResponse.json({ error: 'invalid_update' }, { status: 400 });
+  }
+  const { rows } = await pool.query(
+    `UPDATE "TutorSavedSearch" f SET "notificationsEnabled" = $3
+     FROM "TelegramSubscriber" s
+     WHERE f."subscriberId" = s.id AND s."telegramId" = $1 AND f.id = $2
+     RETURNING f.id, f."notificationsEnabled"`,
+    [Number(session.telegramId), id, body.notificationsEnabled],
+  );
+  if (!rows[0]) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  return NextResponse.json({ search: rows[0] });
 }

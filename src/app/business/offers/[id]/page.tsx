@@ -163,6 +163,7 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
                     <dt className="text-muted-foreground">Documents</dt>
                     <dd>{a.documents.length ? a.documents.map((d) => DOC_LABEL[d.kind] ?? d.kind).join(', ') : 'None uploaded'}</dd>
                     {a.phone ? (<><dt className="text-muted-foreground">Phone</dt><dd>{a.phone}</dd></>) : null}
+                    {a.availability.length ? <><dt className="text-muted-foreground">Availability</dt><dd className="space-y-1">{a.availability.map((slot) => <p key={slot.dayOfWeek}>{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][slot.dayOfWeek]} · {slot.startTime}–{slot.endTime}</p>)}</dd></> : null}
                   </dl>
                   {canManageApplicants && a.status === 'PENDING' ? (
                     <form action={updateApplicantStage} className="flex flex-wrap items-end gap-2 rounded-xl bg-muted/40 p-3">

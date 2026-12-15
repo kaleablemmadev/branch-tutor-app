@@ -5,7 +5,7 @@ import type { Strings } from '@/lib/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Search, X, Calendar, UserRound, Users, Building2, SlidersHorizontal, Bookmark, Clock3, Trash2 } from 'lucide-react';
+import { Search, X, Calendar, UserRound, Users, Building2, SlidersHorizontal, Bookmark, Clock3, Trash2, Bell, BellOff } from 'lucide-react';
 
 export type OfferCard = {
   id: string;
@@ -30,6 +30,7 @@ type SavedSearch = {
   grades: string[];
   areas: string[];
   gender: string | null;
+  notificationsEnabled: boolean;
 };
 
 type Props = {
@@ -254,6 +255,21 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
     if (response.ok) setSavedSearches((current) => current.filter((item) => item.id !== id));
   }
 
+  async function toggleSavedSearchAlerts(search: SavedSearch) {
+    const enabled = !search.notificationsEnabled;
+    try {
+      const response = await fetch('/api/saved-searches', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: search.id, notificationsEnabled: enabled }),
+      });
+      if (!response.ok) throw new Error('Could not update notifications');
+      setSavedSearches((current) => current.map((item) => item.id === search.id ? { ...item, notificationsEnabled: enabled } : item));
+    } catch {
+      setSearchError('Could not update saved-search notifications. Please try again.');
+    }
+  }
+
   function rememberOffer(id: string) {
     setRecentIds((current) => {
       const next = [id, ...current.filter((item) => item !== id)].slice(0, 8);
@@ -340,6 +356,7 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
             {savedSearches.map((search) => (
               <li key={search.id} className="inline-flex items-center gap-1 rounded-full border bg-background pl-3 pr-1 py-1">
                 <button type="button" onClick={() => applySearch(search)} className="text-xs font-medium hover:text-primary">{search.name}</button>
+                <button type="button" onClick={() => toggleSavedSearchAlerts(search)} aria-label={search.notificationsEnabled ? `Turn off alerts for ${search.name}` : `Turn on alerts for ${search.name}`} title={search.notificationsEnabled ? 'Alerts on' : 'Alerts off'} className="rounded-full p-1 text-muted-foreground hover:bg-muted">{search.notificationsEnabled ? <Bell className="h-3 w-3" /> : <BellOff className="h-3 w-3" />}</button>
                 <button type="button" onClick={() => deleteSearch(search.id)} aria-label={`Delete ${search.name}`} className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-3 w-3" /></button>
               </li>
             ))}
