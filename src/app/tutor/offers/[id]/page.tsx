@@ -8,6 +8,8 @@ import { getTutorProfile } from '@/lib/tutors';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import OfferActions from './OfferActions';
+import { reportOffer } from '@/app/tutor/actions-features';
+import { Button } from '@/components/ui/button';
 
 async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -21,11 +23,12 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
     subjects: string[]; sessionsPerWeek: number; sessionHours: number; salaryUnit: string;
     salaryAmountEtb: number; monthlySalaryEtb: number; preferredTutorGender: string | null;
     requirements: string | null; status: string; agencyName: string; seferName: string | null; postedAt: Date;
-    applied: boolean;
+    applied: boolean; verified: boolean;
   }>(
     `SELECT t.id, t.title, t."subCity", t."locationDetail", t."gradeLevels", t.subjects, t."sessionsPerWeek",
             t."sessionHours", t."salaryUnit", t."salaryAmountEtb", t."monthlySalaryEtb", t."preferredTutorGender",
             t.requirements, t.status, o.name AS "agencyName", sf.name AS "seferName", t."postedAt",
+            (o."verifiedAt" IS NOT NULL) AS verified,
             EXISTS (SELECT 1 FROM "OfferApplication" a JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
                     WHERE a."offerId" = t.id AND s."telegramId" = $2) AS applied
      FROM "TutoringOffer" t
@@ -56,6 +59,7 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
       <div className="rise space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={o.status === 'OPEN' ? 'success' : 'secondary'}>{o.status.toLowerCase()}</Badge>
+          {o.verified ? <Badge variant="success">Verified business</Badge> : null}
           {o.seferName ? <Badge variant="secondary">{o.seferName}</Badge> : null}
         </div>
         <h1 className="text-2xl font-semibold tracking-tight">{o.title}</h1>
@@ -86,6 +90,17 @@ async function OfferDetail({ params }: { params: Promise<{ id: string }> }) {
               <p className="text-sm">{o.requirements}</p>
             </div>
           ) : null}
+        </CardContent>
+      </Card>
+
+      <Card className="rise">
+        <CardContent className="space-y-3 p-5">
+          <p className="text-sm font-medium">Report this offer</p>
+          <form action={reportOffer} className="space-y-2">
+            <input type="hidden" name="offerId" value={o.id} />
+            <textarea name="reason" required minLength={5} maxLength={500} rows={2} placeholder="What is wrong with this offer?" className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-ring/20" />
+            <Button type="submit" variant="outline" size="sm">Send report</Button>
+          </form>
         </CardContent>
       </Card>
 

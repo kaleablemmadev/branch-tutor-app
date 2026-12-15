@@ -6,6 +6,7 @@ import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { getTutorProfile } from '@/lib/tutors';
 import { updateAlerts, undoTooFarSefer, deleteTutorAccount } from './actions';
+import { saveQuietHours, ensureReferralCode } from '../actions-features';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ async function SettingsContent() {
     [Number(session.telegramId)],
   );
   const alertsOn = rows[0]?.enabled ?? true;
+  const referralCode = await ensureReferralCode(Number(session.telegramId));
 
   let statusText = 'Active';
   if (profile.status === 'STOPPED') statusText = 'All messages are stopped';
@@ -85,6 +87,36 @@ async function SettingsContent() {
           <input type="hidden" name="action" value="stop" />
           <Button type="submit" variant="outline" className="w-full text-red-600 hover:text-red-700 dark:text-red-300"><Ban className="h-4 w-4" /> Stop all messages</Button>
         </form>
+        <Card className="lg:col-span-2">
+          <CardContent className="space-y-3 p-5">
+            <p className="font-semibold">Quiet hours</p>
+            <p className="text-sm text-muted-foreground">No phone alerts between these hours (Nairobi time). Offers still wait in the app.</p>
+            <form action={saveQuietHours} className="flex flex-wrap items-end gap-3">
+              <label className="text-sm">From
+                <select name="from" defaultValue={profile.quietFromHour ?? ''} className="ml-2 h-10 rounded-xl border border-input bg-background px-3 text-sm">
+                  <option value="">Off</option>
+                  {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+                </select>
+              </label>
+              <label className="text-sm">To
+                <select name="to" defaultValue={profile.quietToHour ?? ''} className="ml-2 h-10 rounded-xl border border-input bg-background px-3 text-sm">
+                  <option value="">Off</option>
+                  {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+                </select>
+              </label>
+              <Button type="submit" variant="outline" size="sm">Save quiet hours</Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardContent className="space-y-2 p-5">
+            <p className="font-semibold">Invite a tutor</p>
+            <p className="text-sm text-muted-foreground">Share this link. Your code: <span className="font-mono">{referralCode}</span></p>
+            <p className="break-all rounded-xl bg-muted px-3 py-2 font-mono text-xs">{`/register/tutor?ref=${referralCode}`}</p>
+          </CardContent>
+        </Card>
+
         <Card className="lg:col-span-2 border-red-200">
           <CardContent className="space-y-3 p-5">
             <p className="font-semibold text-red-700">Delete my tutor account</p>

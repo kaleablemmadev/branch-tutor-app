@@ -46,6 +46,7 @@ export default function DetailsCard({ profile }: { profile: TutorProfile }) {
           </Button>
           <Button asChild variant="ghost" className="w-full">
             <Link href="/tutor/documents"><FileText className="h-4 w-4" /> My documents</Link>
+            <Link href="/tutor/applications"><FileText className="h-4 w-4" /> My applications</Link>
           </Button>
         </div>
       </CardContent>

@@ -15,12 +15,16 @@ export type Applicant = {
   appliedAt: Date;
   phoneRevealedAt: Date | null;
   documents: ApplicantDoc[];
+  ownerNote: string | null;
+  tutorConfirmedAt: Date | null;
+  ownerConfirmedAt: Date | null;
 };
 
 const SELECT = `
   SELECT s."telegramId"::text AS "tutorId", COALESCE(s."firstName", 'Tutor') AS name,
          s."subCity", sf.name AS "seferName", s.grades, s.gender, s."phoneNumber" AS phone,
-         a.status, a."appliedAt", a."phoneRevealedAt",
+         a.status, a."appliedAt", a."phoneRevealedAt", a."ownerNote",
+         p."tutorConfirmedAt", p."ownerConfirmedAt",
          COALESCE((SELECT json_agg(json_build_object('kind', d.kind, 'blobPath', d."blobPath", 'mimeType', d."mimeType")
                    ORDER BY d.kind)
                    FROM "TutorDocument" d WHERE d."subscriberId" = s.id AND d."deletedAt" IS NULL), '[]') AS documents
@@ -28,7 +32,8 @@ const SELECT = `
   JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
   JOIN "TutoringOffer" t ON t.id = a."offerId"
   JOIN "Organization" o ON o.id = t."organizationId"
-  LEFT JOIN "Sefer" sf ON sf.id = s."seferId"`;
+  LEFT JOIN "Sefer" sf ON sf.id = s."seferId"
+  LEFT JOIN "PlacementOutcome" p ON p."subscriberId" = s.id AND p."offerId" = a."offerId"`;
 
 // Applicants for one offer, only if the signed-in owner owns the offer's business.
 export async function listApplicants(offerId: string, ownerTelegramId: number): Promise<Applicant[]> {
@@ -62,6 +67,9 @@ function toApplicant(r: Record<string, unknown>): Applicant {
     appliedAt: r.appliedAt as Date,
     phoneRevealedAt: (r.phoneRevealedAt as Date | null) ?? null,
     documents: (r.documents as ApplicantDoc[]) ?? [],
+    ownerNote: (r.ownerNote as string | null) ?? null,
+    tutorConfirmedAt: (r.tutorConfirmedAt as Date | null) ?? null,
+    ownerConfirmedAt: (r.ownerConfirmedAt as Date | null) ?? null,
   };
 }
 

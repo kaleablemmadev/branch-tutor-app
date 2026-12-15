@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
+import { setBusinessVerified, setReportStatus } from './actions';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 
 const ADMIN_ID = Number(process.env.ADMIN_TELEGRAM_ID ?? 0);
@@ -34,6 +36,18 @@ async function AdminContent() {
     FROM generate_series(current_date - 6, current_date, interval '1 day') AS d
     ORDER BY d
   `);
+  const { rows: businesses } = await pool.query<{ id: string; name: string; verified: boolean }>(
+    `SELECT id, name, "verifiedAt" IS NOT NULL AS verified FROM "Organization"
+     WHERE status IN ('ACTIVE','TRIAL') ORDER BY "createdAt" DESC LIMIT 50`,
+  );
+  const { rows: reports } = await pool.query<{ id: string; reason: string; createdAt: Date; orgName: string | null; offerTitle: string | null }>(
+    `SELECT r.id, r.reason, r."createdAt", o.name AS "orgName", t.title AS "offerTitle"
+     FROM "Report" r
+     LEFT JOIN "TutoringOffer" t ON t.id = r."offerId"
+     LEFT JOIN "Organization" o ON o.id = r."organizationId"
+     WHERE r.status = 'OPEN' ORDER BY r."createdAt" DESC LIMIT 50`,
+  );
+
   const maxDaily = Math.max(1, ...daily.map((d) => d.applications));
 
   // Review lists only. Nothing is deleted or changed from here.
@@ -97,6 +111,53 @@ async function AdminContent() {
             </div>
           ))}
         </div>
+      </CardContent></Card>
+      <Card><CardContent className="space-y-4 p-6">
+        <div>
+          <p className="font-semibold">Business verification</p>
+          <p className="text-sm text-muted-foreground">Verified businesses show a badge on their offers.</p>
+        </div>
+        <ul className="divide-y">
+          {businesses.length === 0 ? <li className="py-3 text-sm text-muted-foreground">No active businesses yet.</li> : null}
+          {businesses.map((b) => (
+            <li key={b.id} className="flex items-center justify-between gap-3 py-3">
+              <span className="text-sm font-medium">{b.name} {b.verified ? <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">Verified</span> : null}</span>
+              <form action={setBusinessVerified}>
+                <input type="hidden" name="orgId" value={b.id} />
+                <input type="hidden" name="verify" value={b.verified ? '0' : '1'} />
+                <Button type="submit" size="sm" variant={b.verified ? 'outline' : 'default'}>{b.verified ? 'Remove badge' : 'Verify'}</Button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      </CardContent></Card>
+
+      <Card><CardContent className="space-y-4 p-6">
+        <div>
+          <p className="font-semibold">Open reports</p>
+          <p className="text-sm text-muted-foreground">Reported offers, newest first.</p>
+        </div>
+        <ul className="divide-y">
+          {reports.length === 0 ? <li className="py-3 text-sm text-muted-foreground">No open reports.</li> : null}
+          {reports.map((r) => (
+            <li key={r.id} className="space-y-2 py-3">
+              <p className="text-sm"><span className="font-medium">{r.offerTitle ?? 'Offer'}</span>{r.orgName ? <span className="text-muted-foreground"> · {r.orgName}</span> : null}</p>
+              <p className="text-sm text-muted-foreground">{r.reason}</p>
+              <div className="flex gap-2">
+                <form action={setReportStatus}>
+                  <input type="hidden" name="id" value={r.id} />
+                  <input type="hidden" name="status" value="REVIEWED" />
+                  <Button type="submit" size="sm">Mark reviewed</Button>
+                </form>
+                <form action={setReportStatus}>
+                  <input type="hidden" name="id" value={r.id} />
+                  <input type="hidden" name="status" value="DISMISSED" />
+                  <Button type="submit" size="sm" variant="outline">Dismiss</Button>
+                </form>
+              </div>
+            </li>
+          ))}
+        </ul>
       </CardContent></Card>
     </main>
   );

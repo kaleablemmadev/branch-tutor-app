@@ -5,8 +5,10 @@ import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { listApplicants, DOC_LABEL } from '@/lib/applicants';
 import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import DownloadButtons from './DownloadButtons';
+import { saveOwnerNote, confirmPlacementOwner } from './actions';
 
 async function Applicants({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -54,6 +56,25 @@ async function Applicants({ params }: { params: Promise<{ id: string }> }) {
                     <dd>{a.documents.length ? a.documents.map((d) => DOC_LABEL[d.kind] ?? d.kind).join(', ') : 'None uploaded'}</dd>
                     {a.phone ? (<><dt className="text-muted-foreground">Phone</dt><dd>{a.phone}</dd></>) : null}
                   </dl>
+                  <form action={saveOwnerNote} className="space-y-2">
+                    <input type="hidden" name="offerId" value={id} />
+                    <input type="hidden" name="tutorId" value={a.tutorId} />
+                    <label className="text-xs font-medium text-muted-foreground" htmlFor={`note-${a.tutorId}`}>Note to the tutor (shown in their applications)</label>
+                    <textarea id={`note-${a.tutorId}`} name="note" maxLength={500} rows={2} defaultValue={a.ownerNote ?? ''} className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-ring/20" />
+                    <Button type="submit" variant="outline" size="sm">Save note</Button>
+                  </form>
+                  {a.status === 'ACCEPTED' ? (
+                    <p className="text-xs text-muted-foreground">
+                      Placement: {a.ownerConfirmedAt ? 'you confirmed' : 'not confirmed by you'} · {a.tutorConfirmedAt ? 'tutor confirmed' : 'not yet confirmed by tutor'}
+                    </p>
+                  ) : null}
+                  {a.status === 'ACCEPTED' && !a.ownerConfirmedAt ? (
+                    <form action={confirmPlacementOwner}>
+                      <input type="hidden" name="offerId" value={id} />
+                      <input type="hidden" name="tutorId" value={a.tutorId} />
+                      <Button type="submit" size="sm">Confirm placement</Button>
+                    </form>
+                  ) : null}
                   <DownloadButtons
                     offerId={id}
                     tutorId={a.tutorId}
