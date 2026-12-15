@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Plus, ChevronRight, UserRound, Bell } from 'lucide-react';
 
-type RequestRow = { id: string; childName: string | null; gradeLevel: string; subCity: string; status: string; sessionsPerWeek: number; budgetEtb: number | null; createdAt: Date; agencyName: string | null; assignmentStatus: string | null };
+type RequestRow = { id: string; childName: string | null; gradeLevel: string; subCity: string; status: string; sessionsPerWeek: number; budgetEtb: number | null; createdAt: Date; agencyName: string | null; assignmentStatus: string | null; agencyResponseCount: number };
 
 async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: string; q?: string; status?: string }> }) {
   const params = await searchParams;
@@ -26,7 +26,8 @@ async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: s
   const { rows: requests } = await pool.query<RequestRow>(
     `SELECT r.id, COALESCE(c.name, r."childName") AS "childName", r."gradeLevel", r."subCity", r.status, r."sessionsPerWeek", r."budgetEtb", r."createdAt",
             (SELECT o.name FROM "Assignment" a JOIN "Organization" o ON o.id = a."organizationId" WHERE a."requestId" = r.id ORDER BY a."sentAt" DESC LIMIT 1) AS "agencyName",
-            (SELECT a.status FROM "Assignment" a WHERE a."requestId" = r.id ORDER BY a."sentAt" DESC LIMIT 1) AS "assignmentStatus"
+            (SELECT a.status FROM "Assignment" a WHERE a."requestId" = r.id ORDER BY a."sentAt" DESC LIMIT 1) AS "assignmentStatus",
+            (SELECT count(*)::int FROM "Assignment" a WHERE a."requestId" = r.id) AS "agencyResponseCount"
      FROM "ParentRequest" r LEFT JOIN "ParentChild" c ON c.id = r."childId" AND c."parentId" = r."parentId" WHERE r."parentId" = $1
        AND ($2 = 'ALL' OR r.status = $2)
        AND ($3 = '' OR COALESCE(c.name, r."childName", '') ILIKE '%' || $3 || '%'
@@ -63,7 +64,7 @@ async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: s
                 <div className="min-w-0 space-y-1">
                   <p className="font-medium">{r.childName ? r.childName + " · " : ""}{r.gradeLevel} · {r.subCity}</p>
                   <p className="text-xs text-muted-foreground">{r.sessionsPerWeek}/week · {r.budgetEtb === null ? 'Budget not set' : `${r.budgetEtb.toLocaleString()} ETB`} · {new Date(r.createdAt).toLocaleDateString('en-GB')}</p>
-                  {r.agencyName ? <p className="text-xs text-muted-foreground">{r.agencyName}: {(r.assignmentStatus ?? 'SENT').toLowerCase()}</p> : <p className="text-xs text-muted-foreground">Waiting for an agency</p>}
+                  {r.agencyName ? <p className="text-xs text-muted-foreground">{r.agencyName}: {(r.assignmentStatus ?? 'SENT').toLowerCase()}{r.agencyResponseCount > 1 ? ` · ${r.agencyResponseCount} agencies contacted` : ''}</p> : <p className="text-xs text-muted-foreground">Waiting for an agency</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-2"><Badge variant={r.status === 'OPEN' ? 'success' : 'secondary'}>{r.status.toLowerCase()}</Badge><ChevronRight className="h-4 w-4 text-muted-foreground"/></div>
               </Card>
