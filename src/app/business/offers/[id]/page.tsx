@@ -14,7 +14,7 @@ import DownloadButtons from './DownloadButtons';
 import ExternalTutorInviteManager from './ExternalTutorInviteManager';
 import ApplicantComparison from './ApplicantComparison';
 import BulkApplicantReview from './BulkApplicantReview';
-import { saveOwnerNote, confirmPlacementOwner, remindTutorPlacement, updateApplicantStage, updateExternalApplicantStage, setOfferStatus } from './actions';
+import { saveOwnerNote, saveExternalOwnerNote, confirmPlacementOwner, remindTutorPlacement, updateApplicantStage, updateExternalApplicantStage, setOfferStatus } from './actions';
 
 async function Applicants({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string; stage?: string; q?: string }> }) {
   await connection();
@@ -46,11 +46,11 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
   const applicants = canViewApplicants ? await listApplicants(id, Number(session.telegramId)) : [];
   const externalApplicants = canViewApplicants ? (await pool.query<{
     id: string; fullName: string; phoneNumber: string; subCity: string; grades: string[];
-    subjects: string[]; gender: string | null; experience: string | null; message: string | null;
+    subjects: string[]; gender: string | null; experience: string | null; message: string | null; ownerNote: string | null;
     pipelineStage: 'NEW' | 'REVIEWING' | 'SHORTLISTED' | 'ACCEPTED' | 'REJECTED'; createdAt: Date;
   }>(
     `SELECT a.id, a."fullName", a."phoneNumber", a."subCity", a.grades, a.subjects,
-            a.gender, a.experience, a.message, a."pipelineStage", a."createdAt"
+            a.gender, a.experience, a.message, a."ownerNote", a."pipelineStage", a."createdAt"
      FROM "ExternalTutorApplication" a
      JOIN "TutoringOffer" t ON t.id = a."offerId"
      JOIN "Organization" o ON o.id = t."organizationId"
@@ -138,6 +138,14 @@ async function Applicants({ params, searchParams }: { params: Promise<{ id: stri
                   </dl>
                   {a.experience ? <div className="rounded-lg bg-muted/40 p-3 text-sm"><p className="mb-1 text-xs font-medium text-muted-foreground">Experience</p>{a.experience}</div> : null}
                   {a.message ? <div className="rounded-lg bg-muted/40 p-3 text-sm"><p className="mb-1 text-xs font-medium text-muted-foreground">Message</p>{a.message}</div> : null}
+                  {a.ownerNote ? <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm"><p className="mb-1 text-xs font-medium text-muted-foreground">Agency note · private</p><p className="whitespace-pre-wrap">{a.ownerNote}</p></div> : null}
+                  {canManageApplicants ? <form action={saveExternalOwnerNote} className="space-y-2 rounded-xl bg-muted/40 p-3">
+                    <input type="hidden" name="offerId" value={id} /><input type="hidden" name="applicantId" value={a.id} />
+                    <label className="block space-y-1 text-xs font-medium">Private agency note
+                      <textarea name="note" defaultValue={a.ownerNote ?? ''} maxLength={500} rows={3} placeholder="Record follow-up details for your team…" className="w-full rounded-lg border bg-background p-2 text-sm font-normal" />
+                    </label>
+                    <Button type="submit" size="sm" variant="outline">Save private note</Button>
+                  </form> : null}
                   {canManageApplicants && a.pipelineStage !== 'ACCEPTED' && a.pipelineStage !== 'REJECTED' ? (
                     <form action={updateExternalApplicantStage} className="flex items-end gap-2 rounded-xl bg-muted/40 p-3">
                       <input type="hidden" name="offerId" value={id} /><input type="hidden" name="applicantId" value={a.id} />

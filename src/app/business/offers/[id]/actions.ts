@@ -253,6 +253,25 @@ export async function updateExternalApplicantStage(formData: FormData) {
 }
 
 
+export async function saveExternalOwnerNote(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/business');
+  const offerId = String(formData.get('offerId') ?? '').trim();
+  const applicantId = String(formData.get('applicantId') ?? '').trim();
+  const note = String(formData.get('note') ?? '').trim().slice(0, 500) || null;
+  if (!offerId || !applicantId || !(await canManageOffer(offerId, Number(session.telegramId), 'applicants:manage'))) redirect('/business');
+
+  const { rowCount } = await pool.query(
+    `UPDATE "ExternalTutorApplication" SET "ownerNote" = $3 WHERE id = $1 AND "offerId" = $2`,
+    [applicantId, offerId, note],
+  );
+  if (!rowCount) redirect(`/business/offers/${offerId}?error=external_note`);
+  await recordOfferAuditEvent(Number(session.telegramId), offerId, 'EXTERNAL_APPLICANT_NOTE_SAVED', {
+    externalApplicantId: applicantId, notePresent: Boolean(note),
+  });
+  revalidatePath(`/business/offers/${offerId}`);
+}
+
 // Move several applicants through the non-final review stages in one operation.
 // Final decisions remain individual so a bulk action cannot accidentally accept or reject candidates.
 export async function bulkUpdateApplicantStages(formData: FormData) {
