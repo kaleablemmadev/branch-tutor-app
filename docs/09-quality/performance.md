@@ -23,3 +23,6 @@ The admin dashboard had 17 sequential database queries on initial render. Its in
 
 ## Applied optimization: parent and tutor application pages
 The parent dashboard now loads request counts and the filtered request list in parallel after resolving the parent identity. The tutor applications page similarly loads status counts and application rows in parallel after session resolution. Each page removes one sequential database round trip without changing filters, row limits or returned data. Production latency impact still needs measurement.
+
+## Measurement constraints
+The connected Neon branch is very small (estimated 46 TelegramSubscriber, 12 TutoringOffer, 3 Organization and 55 AuditEvent rows; several application tables have zero estimated rows). pg_stat_statements is not enabled. Vercel advanced Observability metrics are unavailable on the connected Hobby plan. Do not treat this sample as representative or claim a measured p95 improvement from query-count reductions alone.
