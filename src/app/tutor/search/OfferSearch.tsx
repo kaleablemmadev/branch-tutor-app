@@ -67,7 +67,6 @@ function ApplyButton({ t, offerId, initiallyApplied, hasPhone, online }: { t: St
   if (!hasPhone) {
     return <a href="/register/tutor" className="text-xs font-medium text-primary underline-offset-4 hover:underline">{t.addPhoneToApply}</a>;
   }
-  if (!online) return <span className="text-xs text-muted-foreground">Reconnect to save</span>;
   return (
     <div className="flex flex-col items-end gap-1">
       <button
@@ -106,6 +105,7 @@ function SaveButton({ offerId, initiallySaved, online }: { offerId: string; init
     }
   }
 
+  if (!online) return <span className="text-xs text-muted-foreground">Reconnect to save</span>;
   return (
     <div className="flex flex-col items-end gap-1">
       <button type="button" onClick={toggleSaved} disabled={busy}
