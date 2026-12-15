@@ -136,13 +136,36 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
        FROM "TelegramSubscriber" s WHERE COALESCE(s."firstName",'') ILIKE $1 OR COALESCE(s.username,'') ILIKE $1
        UNION ALL
        SELECT 'Parent', p.id, COALESCE(p."contactHandle", p."telegramUsername", 'Parent'), 'parent account'
-       FROM "Parent" p WHERE COALESCE(p."contactHandle",'') ILIKE $1 OR COALESCE(p."telegramUsername",'') ILIKE $1
+       FROM "Parent" p WHERE COALESCE(p."contactHandle",'') ILIKE $1 OR COALESCE(p."telegramUsername",'') ILIKE $1 OR COALESCE(p."contactName",'') ILIKE $1
        UNION ALL
        SELECT 'Parent request', r.id, r."gradeLevel" || ' · ' || r."subCity", r.status
-       FROM "ParentRequest" r WHERE r."gradeLevel" ILIKE $1 OR r."subCity" ILIKE $1 OR r.id ILIKE $1
+       FROM "ParentRequest" r WHERE r."gradeLevel" ILIKE $1 OR r."subCity" ILIKE $1 OR r.id ILIKE $1 OR COALESCE(r."childName",'') ILIKE $1 OR COALESCE(r."locationDetail",'') ILIKE $1
        UNION ALL
        SELECT 'Offer', t.id, t.title, t.status
-       FROM "TutoringOffer" t WHERE t.title ILIKE $1 OR t.id ILIKE $1
+       FROM "TutoringOffer" t WHERE t.title ILIKE $1 OR t.id ILIKE $1 OR t."subCity" ILIKE $1
+       UNION ALL
+       SELECT 'Application', a."offerId" || ':' || s.id, COALESCE(NULLIF(s."firstName", ''), 'Tutor') || ' · ' || t.title,
+              a.status || ' · ' || a."pipelineStage"
+       FROM "OfferApplication" a
+       JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
+       JOIN "TutoringOffer" t ON t.id = a."offerId"
+       WHERE COALESCE(s."firstName",'') ILIKE $1 OR COALESCE(s.username,'') ILIKE $1
+          OR t.title ILIKE $1 OR s."telegramId"::text ILIKE $1
+       UNION ALL
+       SELECT 'External application', a.id, a."fullName" || ' · ' || t.title, a."pipelineStage"
+       FROM "ExternalTutorApplication" a
+       JOIN "TutoringOffer" t ON t.id = a."offerId"
+       WHERE a."fullName" ILIKE $1 OR a."phoneNumber" ILIKE $1 OR t.title ILIKE $1
+       UNION ALL
+       SELECT 'Sefer', sf.id, sf.name, sf.status || ' · ' || sf."subCity"
+       FROM "Sefer" sf WHERE sf.name ILIKE $1 OR sf."subCity" ILIKE $1 OR sf.id ILIKE $1
+       UNION ALL
+       SELECT 'Specific location', l.id, l.name, l.status || ' · ' || COALESCE(l."subCity", '')
+       FROM "SpecificLocation" l WHERE l.name ILIKE $1 OR COALESCE(l."subCity",'') ILIKE $1 OR l.id ILIKE $1
+       UNION ALL
+       SELECT 'Audit event', e.id::text, e.action, e."actorType" || ' · ' || COALESCE(e."entityType",'event')
+       FROM "AuditEvent" e
+       WHERE e.action ILIKE $1 OR COALESCE(e."entityType",'') ILIKE $1 OR e.metadata::text ILIKE $1
      ) results ORDER BY kind, label LIMIT 60`,
     [`%${term}%`],
   ) : { rows: [] as { kind: string; id: string; label: string; detail: string }[] };
@@ -184,10 +207,14 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
           <a className="text-primary underline" href="/api/admin/export?type=parent-requests">Export parent requests</a>
           <a className="text-primary underline" href="/api/admin/export?type=offers">Export offers</a>
           <a className="text-primary underline" href="/api/admin/export?type=applications">Export applications</a>
+          <a className="text-primary underline" href="/api/admin/export?type=placements">Export placements</a>
+          <a className="text-primary underline" href="/api/admin/export?type=parent-feedback">Export parent feedback</a>
+          <a className="text-primary underline" href="/api/admin/export?type=locations">Export locations</a>
+          <a className="text-primary underline" href="/api/admin/export?type=audit-events">Export audit events</a>
         </div>
       </div>
       <Card><CardContent className="space-y-3 p-5">
-        <div><p className="font-semibold">Global search</p><p className="text-sm text-muted-foreground">Search businesses, tutors, parents, requests, and offers.</p></div>
+        <div><p className="font-semibold">Global search</p><p className="text-sm text-muted-foreground">Search businesses, tutors, parents, requests, offers, applications, locations and audit events.</p></div>
         <form method="get" className="flex gap-2"><input name="q" defaultValue={term} minLength={2} maxLength={80} placeholder="Name, username, grade, sub-city, or ID" className="h-10 min-w-0 flex-1 rounded-lg border bg-background px-3 text-sm"/><Button type="submit" size="sm">Search</Button></form>
         {term.length >= 2 ? <ul className="divide-y">{searchResults.length ? searchResults.map((r) => <li key={r.kind + r.id} className="flex items-center justify-between gap-3 py-2"><div className="min-w-0"><p className="truncate text-sm font-medium">{r.label}</p><p className="text-xs text-muted-foreground">{r.kind} · {r.detail}</p></div><span className="max-w-28 truncate text-[11px] text-muted-foreground">{r.id}</span></li>) : <li className="py-3 text-sm text-muted-foreground">No matches.</li>}</ul> : null}
       </CardContent></Card>
