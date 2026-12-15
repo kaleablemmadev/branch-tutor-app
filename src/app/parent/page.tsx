@@ -6,7 +6,7 @@ import { getSession } from '@/lib/session';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Plus, ChevronRight } from 'lucide-react';
+import { Plus, ChevronRight, UserRound } from 'lucide-react';
 
 type RequestRow = { id: string; childName: string | null; gradeLevel: string; subCity: string; status: string; sessionsPerWeek: number; budgetEtb: number | null; createdAt: Date; agencyName: string | null; assignmentStatus: string | null };
 
@@ -37,6 +37,7 @@ async function ParentHome({ searchParams }: { searchParams: Promise<{ closed?: s
       </header>
       {params.closed === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Your request has been closed.</p> : null}
       <Button asChild size="lg" className="w-full"><Link href="/register/parent"><Plus className="h-4 w-4" /> New request</Link></Button>
+      <Link href="/parent/settings" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><UserRound className="h-4 w-4"/> Profile, contact details and help</Link>
       <p className="text-xs text-muted-foreground">Each request represents one child and grade. Use a nickname to keep siblings' requests easy to distinguish.</p>
       {requests.length === 0 ? <p className="text-sm text-muted-foreground">No requests yet.</p> : null}
       <ul className="space-y-3">
