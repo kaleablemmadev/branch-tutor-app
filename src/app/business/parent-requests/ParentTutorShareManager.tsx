@@ -5,7 +5,7 @@ import { Check, Copy, Link2, Loader2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 
-type TutorOption = { id: string; name: string; grades: string[]; subjects: string[]; gender: string | null };
+type TutorOption = { id: string; name: string; subCity: string | null; grades: string[]; subjects: string[]; gender: string | null };
 type Share = { id: string; tutorName: string; responseStatus: string; expiresAt: string; revokedAt: string | null };
 
 export default function ParentTutorShareManager({ assignmentId, tutors, initialShares }: {
