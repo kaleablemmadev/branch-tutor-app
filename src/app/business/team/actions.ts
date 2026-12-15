@@ -7,6 +7,7 @@ import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { BUSINESS_PERMISSIONS, getBusinessAccess } from '@/lib/business-access';
 import { recordBusinessAuditEvent } from '@/lib/business-audit';
+import { sendTelegramMessage } from '@/lib/telegram';
 
 async function ownerOrganization() {
   const session = await getSession();
@@ -43,6 +44,10 @@ export async function addTeamMember(formData: FormData) {
     [randomUUID(), owner.organizationId, telegramUserId, permissions, owner.telegramId],
   );
   await recordBusinessAuditEvent(owner.telegramId, owner.organizationId, 'TEAM_MEMBER_ADDED_OR_UPDATED', 'TEAM_MEMBER', savedMembers[0]?.id ?? null, { targetTelegramId: telegramUserId, permissions });
+  await sendTelegramMessage(
+    telegramUserId,
+    `You have been granted access to a Branch Tutor business workspace. Your permissions: ${permissions.join(', ')}. If you were not expecting this access, contact the workspace owner.`,
+  );
   revalidatePath('/business/team');
   revalidatePath('/business');
   redirect('/business/team?saved=1');
@@ -58,7 +63,18 @@ export async function updateTeamMemberPermissions(formData: FormData) {
      WHERE id = $1 AND "organizationId" = $2 AND "revokedAt" IS NULL`,
     [memberId, owner.organizationId, permissions],
   );
-  if (rowCount) await recordBusinessAuditEvent(owner.telegramId, owner.organizationId, 'TEAM_MEMBER_PERMISSIONS_UPDATED', 'TEAM_MEMBER', memberId, { permissions });
+  if (rowCount) {
+    await recordBusinessAuditEvent(owner.telegramId, owner.organizationId, 'TEAM_MEMBER_PERMISSIONS_UPDATED', 'TEAM_MEMBER', memberId, { permissions });
+    const { rows } = await pool.query<{ telegramUserId: string }>(
+      `SELECT "telegramUserId"::text AS "telegramUserId" FROM "OrganizationMember"
+       WHERE id = $1 AND "organizationId" = $2`,
+      [memberId, owner.organizationId],
+    );
+    if (rows[0]) await sendTelegramMessage(
+      Number(rows[0].telegramUserId),
+      `Your Branch Tutor business workspace permissions were updated: ${permissions.join(', ')}.`,
+    );
+  }
   revalidatePath('/business/team');
   redirect('/business/team?saved=1');
 }
@@ -72,7 +88,18 @@ export async function revokeTeamMember(formData: FormData) {
      WHERE id = $1 AND "organizationId" = $2 AND "revokedAt" IS NULL`,
     [memberId, owner.organizationId],
   );
-  if (rowCount) await recordBusinessAuditEvent(owner.telegramId, owner.organizationId, 'TEAM_MEMBER_ACCESS_REVOKED', 'TEAM_MEMBER', memberId);
+  if (rowCount) {
+    await recordBusinessAuditEvent(owner.telegramId, owner.organizationId, 'TEAM_MEMBER_ACCESS_REVOKED', 'TEAM_MEMBER', memberId);
+    const { rows } = await pool.query<{ telegramUserId: string }>(
+      `SELECT "telegramUserId"::text AS "telegramUserId" FROM "OrganizationMember"
+       WHERE id = $1 AND "organizationId" = $2`,
+      [memberId, owner.organizationId],
+    );
+    if (rows[0]) await sendTelegramMessage(
+      Number(rows[0].telegramUserId),
+      'Your access to a Branch Tutor business workspace has been revoked.',
+    );
+  }
   revalidatePath('/business/team');
   revalidatePath('/business');
   redirect('/business/team?revoked=1');
