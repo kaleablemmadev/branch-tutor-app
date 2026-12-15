@@ -20,7 +20,7 @@ const ERRORS: Record<string, string> = {
   sefer_exists: 'A sefer with that name already exists. Choose it from the list above.',
 };
 
-async function TutorForm({ error }: { error?: string }) {
+async function TutorForm({ error, ref }: { error?: string; ref?: string }) {
   const session = await getSession();
   if (!session) redirect('/signin?next=/register/tutor');
   const current = (await getAccount(session.telegramId)).tutor;
@@ -38,6 +38,7 @@ async function TutorForm({ error }: { error?: string }) {
       </header>
 
       <form action={saveTutor} className="space-y-8">
+        {ref ? <input type="hidden" name="ref" value={ref} /> : null}
         <TutorFields
           subCities={SUB_CITIES}
           grades={GRADES}
@@ -54,7 +55,7 @@ async function TutorForm({ error }: { error?: string }) {
   );
 }
 
-export default function TutorRegistration({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default function TutorRegistration({ searchParams }: { searchParams: Promise<{ error?: string; ref?: string }> }) {
   return (
     <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}>
       <TutorFormWithParams searchParams={searchParams} />
@@ -62,7 +63,8 @@ export default function TutorRegistration({ searchParams }: { searchParams: Prom
   );
 }
 
-async function TutorFormWithParams({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
-  return <TutorForm error={error} />;
+async function TutorFormWithParams({ searchParams }: { searchParams: Promise<{ error?: string; ref?: string }> }) {
+  const { error, ref } = await searchParams;
+  const safeRef = ref && /^T[0-9A-Z]{4,12}$/.test(ref) ? ref : undefined;
+  return <TutorForm error={error} ref={safeRef} />;
 }

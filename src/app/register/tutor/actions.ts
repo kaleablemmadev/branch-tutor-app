@@ -56,6 +56,15 @@ export async function saveTutor(formData: FormData) {
        RETURNING "auditRef", (xmax = 0) AS created`,
       [telegramId, subCity, grades, seferId, subjects.values, gender, minSalary, phone],
     );
+    // Referral: credit the code only the first time this tutor registers, and never to themselves.
+    const ref = String(formData.get('ref') ?? '').trim().toUpperCase();
+    if (rows[0]?.created && /^T[0-9A-Z]{4,12}$/.test(ref)) {
+      await client.query(
+        `UPDATE "Referral" SET "usedByTelegramId" = $2
+         WHERE code = $1 AND "usedByTelegramId" IS NULL AND "referrerTelegramId" <> $2`,
+        [ref, telegramId],
+      );
+    }
     if (rows[0]?.created) {
       await client.query(
         `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType")
