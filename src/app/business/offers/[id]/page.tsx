@@ -1,6 +1,7 @@
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { CheckCircle2, Clock3, Edit3, Users } from 'lucide-react';
 import { redirect, notFound } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
@@ -9,16 +10,17 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import DownloadButtons from './DownloadButtons';
-import { saveOwnerNote, confirmPlacementOwner } from './actions';
+import { saveOwnerNote, confirmPlacementOwner, updateApplicantStage, setOfferStatus } from './actions';
 
-async function Applicants({ params }: { params: Promise<{ id: string }> }) {
+async function Applicants({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string }> }) {
   await connection();
   const session = await getSession();
   if (!session) redirect('/signin?next=/business');
   const { id } = await params;
+  const { updated } = await searchParams;
 
-  const { rows } = await pool.query<{ title: string; subCity: string }>(
-    `SELECT t.title, t."subCity" FROM "TutoringOffer" t
+  const { rows } = await pool.query<{ title: string; subCity: string; status: string }>(
+    `SELECT t.title, t."subCity", t.status FROM "TutoringOffer" t
      JOIN "Organization" o ON o.id = t."organizationId"
      WHERE t.id = $1 AND o."telegramUserId" = $2`,
     [id, Number(session.telegramId)],
@@ -29,10 +31,39 @@ async function Applicants({ params }: { params: Promise<{ id: string }> }) {
   return (
     <main className="wide space-y-6 pb-16">
       <Link href="/business" className="text-sm text-muted-foreground hover:text-foreground">← Back to offers</Link>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{rows[0].title}</h1>
-        <p className="text-sm text-muted-foreground">{rows[0].subCity} · {applicants.length} applicant{applicants.length === 1 ? '' : 's'}</p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <Badge variant={rows[0].status === 'OPEN' ? 'success' : 'secondary'}>{rows[0].status.toLowerCase()}</Badge>
+            <span className="text-xs text-muted-foreground">{rows[0].subCity}</span>
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight">{rows[0].title}</h1>
+          <p className="text-sm text-muted-foreground">{applicants.length} applicant{applicants.length === 1 ? '' : 's'}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline"><Link href={`/business/offers/${id}/edit`}><Edit3 className="h-4 w-4" /> Edit offer</Link></Button>
+          <form action={setOfferStatus}>
+            <input type="hidden" name="offerId" value={id} />
+            <input type="hidden" name="status" value={rows[0].status === 'OPEN' ? 'CLOSED' : 'OPEN'} />
+            <Button type="submit" variant={rows[0].status === 'OPEN' ? 'destructive' : 'default'}>{rows[0].status === 'OPEN' ? 'Close offer' : 'Reopen offer'}</Button>
+          </form>
+        </div>
       </div>
+      {updated === '1' ? <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Offer updated successfully.</p> : null}
+
+      <section className="grid gap-3 sm:grid-cols-4">
+        {([
+          ['NEW', 'New', 'text-sky-700'],
+          ['REVIEWING', 'Reviewing', 'text-amber-700'],
+          ['SHORTLISTED', 'Shortlisted', 'text-violet-700'],
+          ['ACCEPTED', 'Accepted', 'text-emerald-700'],
+        ] as const).map(([stage, label, color]) => (
+          <Card key={stage}><CardContent className="flex items-center justify-between p-4">
+            <div><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-1 text-2xl font-semibold tabular-nums ${color}`}>{applicants.filter((a) => a.pipelineStage === stage).length}</p></div>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardContent></Card>
+        ))}
+      </section>
 
       {applicants.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-muted-foreground">No applicants yet. Tutors who tap Apply will appear here.</CardContent></Card>
@@ -47,7 +78,7 @@ async function Applicants({ params }: { params: Promise<{ id: string }> }) {
                       <p className="font-semibold">{a.name}</p>
                       <p className="text-xs text-muted-foreground">Applied {new Date(a.appliedAt).toLocaleDateString('en-GB')}</p>
                     </div>
-                    <Badge variant={a.status === 'ACCEPTED' ? 'success' : a.status === 'REJECTED' ? 'secondary' : 'warning'}>{a.status.toLowerCase()}</Badge>
+                    <Badge variant={a.pipelineStage === 'ACCEPTED' ? 'success' : a.pipelineStage === 'REJECTED' ? 'secondary' : a.pipelineStage === 'SHORTLISTED' ? 'default' : 'warning'}>{a.pipelineStage.toLowerCase()}</Badge>
                     {a.status === 'PENDING' && Date.now() - new Date(a.appliedAt).getTime() > 3 * 86400000 ? <Badge variant="warning">Waiting 3+ days</Badge> : null}
                   </div>
                   <dl className="grid grid-cols-2 gap-2 text-sm">
@@ -59,6 +90,23 @@ async function Applicants({ params }: { params: Promise<{ id: string }> }) {
                     <dd>{a.documents.length ? a.documents.map((d) => DOC_LABEL[d.kind] ?? d.kind).join(', ') : 'None uploaded'}</dd>
                     {a.phone ? (<><dt className="text-muted-foreground">Phone</dt><dd>{a.phone}</dd></>) : null}
                   </dl>
+                  {a.status === 'PENDING' ? (
+                    <form action={updateApplicantStage} className="flex flex-wrap items-end gap-2 rounded-xl bg-muted/40 p-3">
+                      <input type="hidden" name="offerId" value={id} />
+                      <input type="hidden" name="tutorId" value={a.tutorId} />
+                      <label className="min-w-0 flex-1 space-y-1 text-xs font-medium">
+                        Applicant stage
+                        <select name="stage" defaultValue={a.pipelineStage} className="h-10 w-full rounded-lg border bg-background px-3 text-sm">
+                          <option value="NEW">New</option>
+                          <option value="REVIEWING">Reviewing</option>
+                          <option value="SHORTLISTED">Shortlisted</option>
+                          <option value="ACCEPTED">Accept</option>
+                          <option value="REJECTED">Reject</option>
+                        </select>
+                      </label>
+                      <Button type="submit" size="sm">Update stage</Button>
+                    </form>
+                  ) : null}
                   <form action={saveOwnerNote} className="space-y-2">
                     <input type="hidden" name="offerId" value={id} />
                     <input type="hidden" name="tutorId" value={a.tutorId} />
@@ -94,10 +142,10 @@ async function Applicants({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-export default function OfferApplicantsPage({ params }: { params: Promise<{ id: string }> }) {
+export default function OfferApplicantsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ updated?: string }> }) {
   return (
     <Suspense fallback={<p className="p-8 text-center text-muted-foreground">Loading applicants…</p>}>
-      <Applicants params={params} />
+      <Applicants params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
