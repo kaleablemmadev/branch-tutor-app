@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { getSession } from '@/lib/session';
 import { refreshQueue, nextNotification } from '@/lib/notification-queue';
 import { pushToTutor } from '@/lib/push';
@@ -10,7 +10,8 @@ export async function GET() {
   const telegramId = Number(session.telegramId);
   const added = await refreshQueue(telegramId);
   if (added > 0) {
-    await pushToTutor(telegramId, 'New tutoring offer', `${added} new offer${added === 1 ? '' : 's'} match your profile.`).catch((err) => console.error('Push skipped:', err));
+    // Push is sent after the response so a slow push service never delays the queue.
+    after(() => pushToTutor(telegramId, 'New tutoring offer', `${added} new offer${added === 1 ? '' : 's'} match your profile.`).catch((err) => console.error('Push skipped:', err)));
   }
   const next = await nextNotification(telegramId);
   return NextResponse.json({ notification: next });
