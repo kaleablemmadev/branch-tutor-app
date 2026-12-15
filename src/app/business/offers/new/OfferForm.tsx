@@ -39,7 +39,7 @@ export default function OfferForm({ sefers, error, similarOffers = [] }: { sefer
   const duplicates = similarOffers.filter((offer) => offer.subCity === subCity && selectedGrades.some((grade) => (offer.gradeLevels?.length ? offer.gradeLevels : [offer.gradeLevel]).includes(grade)));
   const qualityChecks = [
     { label: 'Grades selected', done: selectedGrades.length > 0 },
-    { label: 'Subjects clearly listed', done: subjectInput.split(/[,;\\n]/).filter((item) => item.trim()).length > 0 },
+    { label: 'Subjects clearly listed', done: subjectInput.split(/[,;\n]/).filter((item) => item.trim()).length > 0 },
     { label: 'Specific location provided', done: locationInput.trim().length >= 2 },
     { label: 'Salary specified', done: Number(salaryInput) > 0 },
     { label: 'Additional expectations explained', done: requirementsInput.trim().length >= 20 },
