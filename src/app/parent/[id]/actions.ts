@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
+import { sendTelegramMessage } from '@/lib/telegram';
 import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
 import { BUDGET_MAX, BUDGET_MIN, SESSION_OPTIONS } from '@/lib/parent-rules';
@@ -213,6 +214,26 @@ export async function submitParentFeedback(formData: FormData) {
      VALUES ($1, 'PARENT', 'PLACEMENT_FEEDBACK_SUBMITTED', 'PARENT_REQUEST', $2)`,
     [parent.auditRef, requestId],
   );
+  const { rows: recipients } = await pool.query<{
+    ownerTelegramId: string; organizationName: string; gradeLevel: string; subCity: string;
+  }>(
+    `SELECT o."telegramUserId"::text AS "ownerTelegramId", o.name AS "organizationName",
+            r."gradeLevel", r."subCity"
+     FROM "Assignment" a
+     JOIN "Organization" o ON o.id = a."organizationId"
+     JOIN "ParentRequest" r ON r.id = a."requestId"
+     WHERE a.id = $1 AND a."requestId" = $2`,
+    [assignmentId, requestId],
+  );
+  if (recipients[0]?.ownerTelegramId) {
+    const categoryLabel = category.toLowerCase().replaceAll('_', ' ');
+    const commentLine = comment ? `\nParent comment: ${comment}` : '';
+    await sendTelegramMessage(
+      Number(recipients[0].ownerTelegramId),
+      `New parent feedback for ${recipients[0].gradeLevel} tutoring in ${recipients[0].subCity}: ${rating}/5 for ${categoryLabel}.${commentLine}\nOpen your Branch Tutor workspace to review the feedback.`,
+    ).catch((error) => console.error('Could not notify business about parent feedback:', error));
+  }
   revalidatePath(`/parent/${requestId}`);
+  revalidatePath('/business/parent-requests');
   redirect(`/parent/${requestId}?feedback=1`);
 }
