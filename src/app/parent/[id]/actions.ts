@@ -97,9 +97,9 @@ export async function createRequestFromPrevious(formData: FormData) {
   const requestId = String(formData.get('requestId') ?? '').trim();
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO "ParentRequest"
-      (id, "parentId", "createdBy", "childName", "gradeLevel", "subCity", "locationDetail",
+      (id, "parentId", "childId", "createdBy", "childName", "gradeLevel", "subCity", "locationDetail",
        "weakSubjects", "sessionsPerWeek", "budgetEtb", "preferredTutorGender", notes, status, "createdAt")
-     SELECT gen_random_uuid()::text, r."parentId", 'PARENT', r."childName", r."gradeLevel", r."subCity",
+     SELECT gen_random_uuid()::text, r."parentId", r."childId", 'PARENT', r."childName", r."gradeLevel", r."subCity",
             r."locationDetail", r."weakSubjects", r."sessionsPerWeek", r."budgetEtb",
             r."preferredTutorGender", r.notes, 'OPEN', now()
      FROM "ParentRequest" r
@@ -125,10 +125,10 @@ export async function createReplacementRequest(formData: FormData) {
   const requestId = String(formData.get('requestId') ?? '').trim();
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO "ParentRequest"
-      (id, "parentId", "createdBy", "childName", "gradeLevel", "subCity", "locationDetail",
+      (id, "parentId", "childId", "createdBy", "childName", "gradeLevel", "subCity", "locationDetail",
        "weakSubjects", "sessionsPerWeek", "budgetEtb", "preferredTutorGender", notes,
        status, "createdAt", "replacementOfRequestId")
-     SELECT gen_random_uuid()::text, r."parentId", 'PARENT', r."childName", r."gradeLevel", r."subCity",
+     SELECT gen_random_uuid()::text, r."parentId", r."childId", 'PARENT', r."childName", r."gradeLevel", r."subCity",
             r."locationDetail", r."weakSubjects", r."sessionsPerWeek", r."budgetEtb",
             r."preferredTutorGender", r.notes, 'OPEN', now(), r.id
      FROM "ParentRequest" r
