@@ -6,6 +6,7 @@ import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import RemoveSavedOfferButton from './RemoveSavedOfferButton';
 
 type SavedOfferRow = {
   id: string;
@@ -20,7 +21,10 @@ type SavedOfferRow = {
   status: string;
 };
 
-async function SavedOffersContent() {
+async function SavedOffersContent({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
+  const params = await searchParams;
+  const statusFilter = ['OPEN', 'CLOSED'].includes(params.status ?? '') ? params.status! : 'ALL';
+  const searchTerm = String(params.q ?? '').trim().slice(0, 80);
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor/saved');
 
@@ -31,8 +35,13 @@ async function SavedOffersContent() {
      JOIN "TelegramSubscriber" s ON s.id = f."subscriberId"
      JOIN "TutoringOffer" t ON t.id = f."offerId"
      WHERE s."telegramId" = $1
-     ORDER BY f."createdAt" DESC`,
-    [Number(session.telegramId)],
+       AND ($2 = 'ALL' OR ($2 = 'OPEN' AND t.status = 'OPEN') OR ($2 = 'CLOSED' AND t.status <> 'OPEN'))
+       AND ($3 = '' OR t.title ILIKE '%' || $3 || '%' OR t."subCity" ILIKE '%' || $3 || '%'
+            OR array_to_string(t."gradeLevels", ' ') ILIKE '%' || $3 || '%'
+            OR array_to_string(t.subjects, ' ') ILIKE '%' || $3 || '%')
+     ORDER BY f."createdAt" DESC
+     LIMIT 100`,
+    [Number(session.telegramId), statusFilter, searchTerm],
   );
 
   return (
@@ -42,6 +51,12 @@ async function SavedOffersContent() {
         <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight"><Bookmark className="h-7 w-7" /> Saved offers</h1>
         <p className="text-sm text-muted-foreground">Offers you bookmarked to review later.</p>
       </header>
+      <form method="get" className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_160px_auto]">
+        <input type="search" name="q" defaultValue={searchTerm} maxLength={80} placeholder="Search title, area, grade or subject…" className="h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm"/>
+        <select name="status" defaultValue={statusFilter} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="ALL">All offers</option><option value="OPEN">Open only</option><option value="CLOSED">Closed or filled</option></select>
+        <button type="submit" className="h-10 rounded-lg border px-4 text-sm font-medium hover:bg-muted">Filter</button>
+      </form>
+      <p className="text-xs text-muted-foreground">{rows.length} matching saved offer{rows.length === 1 ? '' : 's'}{rows.length === 100 ? ' · latest 100' : ''}</p>
       {rows.length === 0 ? (
         <Card><CardContent className="p-8 text-center">
           <p className="font-medium">No saved offers yet</p>
@@ -62,7 +77,7 @@ async function SavedOffersContent() {
                   <p className="flex items-center gap-1.5 text-sm font-medium text-primary"><Wallet className="h-4 w-4" /> {offer.salaryAmountEtb.toLocaleString()} ETB / {offer.salaryUnit === 'HOUR' ? 'hour' : 'month'}</p>
                   <p className="text-xs text-muted-foreground">{offer.gradeLevels.join(', ')} · {offer.subjects.join(', ')}</p>
                   <p className="text-xs text-muted-foreground">Saved {new Date(offer.savedAt).toLocaleDateString('en-GB')}</p>
-                  <Link href={`/tutor/offers/${offer.id}`} className="inline-block text-sm font-medium text-primary underline-offset-4 hover:underline">View offer</Link>
+                  <div className="flex flex-wrap items-center gap-3"><Link href={`/tutor/offers/${offer.id}`} className="inline-block text-sm font-medium text-primary underline-offset-4 hover:underline">View offer</Link><RemoveSavedOfferButton offerId={offer.id}/></div>
                 </CardContent>
               </Card>
             </li>
@@ -74,10 +89,10 @@ async function SavedOffersContent() {
 }
 
 
-export default function SavedOffersPage() {
+export default function SavedOffersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   return (
     <Suspense fallback={<main className="wide p-6 text-sm text-muted-foreground">Loading…</main>}>
-      <SavedOffersContent />
+      <SavedOffersContent searchParams={searchParams} />
     </Suspense>
   );
 }
