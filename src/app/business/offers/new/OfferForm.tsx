@@ -12,7 +12,7 @@ import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
 
 type Sefer = { id: string; name: string; subCity: string };
-type SimilarOffer = { id: string; title: string; subCity: string; gradeLevels: string[]; locationDetail: string | null; monthlySalaryEtb: number };
+type SimilarOffer = { id: string; title: string; subCity: string; gradeLevel: string; gradeLevels: string[] | null; locationDetail: string | null; monthlySalaryEtb: number | null };
 
 const ERROR_TEXT: Record<string, string> = {
   grades: 'Choose at least one grade.',
@@ -30,7 +30,7 @@ export default function OfferForm({ sefers, error, similarOffers = [] }: { sefer
   const [subCity, setSubCity] = useState('');
   const [salaryUnit, setSalaryUnit] = useState<'MONTH' | 'HOUR'>('MONTH');
   const [selectedGrades, setSelectedGrades] = useState<string[]>([]);
-  const duplicates = similarOffers.filter((offer) => offer.subCity === subCity && selectedGrades.some((grade) => offer.gradeLevels.includes(grade)));
+  const duplicates = similarOffers.filter((offer) => offer.subCity === subCity && selectedGrades.some((grade) => (offer.gradeLevels?.length ? offer.gradeLevels : [offer.gradeLevel]).includes(grade)));
   const citySefers = useMemo(() => sefers.filter((s) => s.subCity === subCity), [sefers, subCity]);
 
   return (
@@ -41,7 +41,7 @@ export default function OfferForm({ sefers, error, similarOffers = [] }: { sefer
         </div>
       ) : null}
 
-      {duplicates.length ? <Card className="border-amber-300 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/20"><CardContent className="space-y-2 p-4"><div className="flex items-center gap-2 font-semibold text-amber-900 dark:text-amber-200"><AlertTriangle className="h-4 w-4"/> Similar open offers already exist</div><p className="text-xs text-amber-900/80 dark:text-amber-200/80">Check whether one of these offers is still active before publishing another. You can still publish if this is a separate opportunity.</p><ul className="space-y-1">{duplicates.slice(0,5).map((offer) => <li key={offer.id} className="text-sm text-amber-950 dark:text-amber-100">{offer.title} · {offer.locationDetail || offer.subCity} · {offer.monthlySalaryEtb.toLocaleString()} ETB/month</li>)}</ul></CardContent></Card> : null}
+      {duplicates.length ? <Card className="border-amber-300 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/20"><CardContent className="space-y-2 p-4"><div className="flex items-center gap-2 font-semibold text-amber-900 dark:text-amber-200"><AlertTriangle className="h-4 w-4"/> Similar open offers already exist</div><p className="text-xs text-amber-900/80 dark:text-amber-200/80">Check whether one of these offers is still active before publishing another. You can still publish if this is a separate opportunity.</p><ul className="space-y-1">{duplicates.slice(0,5).map((offer) => <li key={offer.id} className="text-sm text-amber-950 dark:text-amber-100">{offer.title} · {offer.locationDetail || offer.subCity} · {offer.monthlySalaryEtb ? `${offer.monthlySalaryEtb.toLocaleString()} ETB/month` : 'Salary not set'}</li>)}</ul></CardContent></Card> : null}
 
       <Card>
         <CardHeader className="pb-3">
