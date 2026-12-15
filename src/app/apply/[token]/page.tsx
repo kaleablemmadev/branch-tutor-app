@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { Suspense } from 'react';
 import { connection } from 'next/server';
 import { notFound } from 'next/navigation';
 import { pool } from '@/lib/db';
@@ -10,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { submitExternalTutorApplication } from './actions';
 
-async function ExternalApplicationForm({ params, searchParams }: {
+async function ExternalApplicationContent({ params, searchParams }: {
   params: Promise<{ token: string }>;
   searchParams: Promise<{ error?: string }>;
 }) {
@@ -85,5 +86,9 @@ export default function ExternalApplicationPage({ params, searchParams }: {
   params: Promise<{ token: string }>;
   searchParams: Promise<{ error?: string }>;
 }) {
-  return <ExternalApplicationForm params={params} searchParams={searchParams} />;
+  return (
+    <Suspense fallback={<main className="mx-auto max-w-2xl p-8 text-sm text-muted-foreground">Loading application…</main>}>
+      <ExternalApplicationContent params={params} searchParams={searchParams} />
+    </Suspense>
+  );
 }
