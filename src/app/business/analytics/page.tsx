@@ -81,20 +81,20 @@ async function BusinessAnalyticsContent() {
     [access.organizationId],
   );
 
-  const { rows: followUpOffers } = await pool.query<{ id: string; title: string; waiting: number }>(
-    `SELECT t.id, t.title, count(*)::int AS waiting
+  const { rows: followUpOffers } = await pool.query<{ id: string; title: string; waiting: number; oldestWaitingAt: Date }>(
+    `SELECT t.id, t.title, count(*)::int AS waiting, min(pending."createdAt") AS "oldestWaitingAt"
      FROM (
-       SELECT a."offerId" FROM "OfferApplication" a
+       SELECT a."offerId", a."appliedAt" AS "createdAt" FROM "OfferApplication" a
        WHERE a.status = 'PENDING' AND a."appliedAt" < now() - interval '3 days'
        UNION ALL
-       SELECT a."offerId" FROM "ExternalTutorApplication" a
+       SELECT a."offerId", a."createdAt" FROM "ExternalTutorApplication" a
        WHERE a."pipelineStage" IN ('NEW','REVIEWING','SHORTLISTED')
          AND a."createdAt" < now() - interval '3 days'
      ) pending
      JOIN "TutoringOffer" t ON t.id = pending."offerId"
      WHERE t."organizationId" = $1 AND t.status = 'OPEN'
      GROUP BY t.id, t.title
-     ORDER BY waiting DESC, t.title
+     ORDER BY "oldestWaitingAt" ASC, waiting DESC, t.title
      LIMIT 5`,
     [access.organizationId],
   );
@@ -162,7 +162,7 @@ async function BusinessAnalyticsContent() {
         </div>
       </CardContent></Card>
       <section className="grid gap-4 lg:grid-cols-2">
-        <Card><CardContent className="space-y-3 p-5"><div><h2 className="font-semibold">Applications waiting for review</h2><p className="text-sm text-muted-foreground">Open offers with applicants waiting more than 3 days.</p></div>{followUpOffers.length ? <ul className="divide-y">{followUpOffers.map((offer) => <li key={offer.id} className="flex items-center justify-between gap-3 py-3"><Link href={`/business/offers/${offer.id}`} className="min-w-0 truncate text-sm font-medium hover:underline">{offer.title}</Link><span className="shrink-0 text-xs font-semibold tabular-nums">{offer.waiting} waiting</span></li>)}</ul> : <p className="py-4 text-sm text-muted-foreground">No overdue applications. Great work.</p>}</CardContent></Card>
+        <Card><CardContent className="space-y-3 p-5"><div><h2 className="font-semibold">Applications waiting for review</h2><p className="text-sm text-muted-foreground">Open offers with applicants waiting more than 3 days.</p></div>{followUpOffers.length ? <ul className="divide-y">{followUpOffers.map((offer) => <li key={offer.id} className="flex items-center justify-between gap-3 py-3"><Link href={`/business/offers/${offer.id}`} className="min-w-0 truncate text-sm font-medium hover:underline">{offer.title}</Link><span className="shrink-0 text-right"><span className="block text-xs font-semibold tabular-nums">{offer.waiting} waiting</span><span className="block text-[11px] text-muted-foreground">Oldest: {new Date(offer.oldestWaitingAt).toLocaleDateString('en-GB')}</span></span></li>)}</ul> : <p className="py-4 text-sm text-muted-foreground">No overdue applications. Great work.</p>}</CardContent></Card>
         <Card><CardContent className="space-y-3 p-5"><div><h2 className="font-semibold">Open offers without applicants</h2><p className="text-sm text-muted-foreground">{operational.offersWithoutApplicants} open offers have not received an application yet.</p></div>{noApplicantOffers.length ? <ul className="divide-y">{noApplicantOffers.map((offer) => <li key={offer.id} className="flex items-center justify-between gap-3 py-3"><Link href={`/business/offers/${offer.id}`} className="min-w-0 truncate text-sm font-medium hover:underline">{offer.title}</Link><span className="shrink-0 text-xs text-muted-foreground">{new Date(offer.postedAt).toLocaleDateString('en-GB')}</span></li>)}</ul> : <p className="py-4 text-sm text-muted-foreground">Every open offer has received at least one application.</p>}</CardContent></Card>
       </section>
       <Card><CardContent className="space-y-4 p-5">
