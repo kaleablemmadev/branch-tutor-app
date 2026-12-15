@@ -1,6 +1,9 @@
 import 'server-only';
 
+import type { PoolClient } from 'pg';
 import { pool } from '@/lib/db';
+
+type QueryExecutor = Pick<PoolClient, 'query'>;
 
 function safeMetadata(value: Record<string, unknown>) {
   return JSON.stringify(value);
@@ -33,8 +36,9 @@ export async function recordOfferAuditEvent(
   offerId: string,
   action: string,
   metadata: Record<string, unknown> = {},
+  executor: QueryExecutor = pool,
 ) {
-  await pool.query(
+  await executor.query(
     `INSERT INTO "AuditEvent"
        ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
      SELECT s."auditRef", 'AGENCY', $3, 'OFFER',
@@ -47,4 +51,30 @@ export async function recordOfferAuditEvent(
        AND s."auditRef" IS NOT NULL`,
     [actorTelegramId, offerId, action, safeMetadata(metadata)],
   );
+}
+
+export async function recordOfferAuditEvents(
+  actorTelegramId: number,
+  offerId: string,
+  events: { action: string; metadata: Record<string, unknown> }[],
+  executor: QueryExecutor = pool,
+) {
+  if (!events.length) return;
+  const result = await executor.query(
+    `INSERT INTO "AuditEvent"
+       ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
+     SELECT s."auditRef", 'AGENCY', event.value->>'action', 'OFFER',
+            CASE WHEN t.id::text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                 THEN t.id::uuid ELSE NULL END,
+            jsonb_build_object('organizationId', t."organizationId", 'offerId', t.id)
+              || COALESCE(event.value->'metadata', '{}'::jsonb)
+     FROM "TutoringOffer" t
+     JOIN "TelegramSubscriber" s ON s."telegramId" = $1
+     CROSS JOIN LATERAL jsonb_array_elements($3::jsonb) AS event(value)
+     WHERE t.id = $2 AND s."auditRef" IS NOT NULL`,
+    [actorTelegramId, offerId, JSON.stringify(events)],
+  );
+  if (result.rowCount !== events.length) {
+    throw new Error('Could not record all applicant audit events');
+  }
 }
