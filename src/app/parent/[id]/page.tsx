@@ -41,9 +41,24 @@ async function ParentRequestDetailContent({ params, searchParams }: { params: Pr
   const request = rows[0];
   if (!request) notFound();
   const editable = request.status === 'OPEN' && request.assignmentCount === 0;
-  const { rows: agencies } = await pool.query<{ id: string; name: string; status: string; sentAt: Date; acceptedAt: Date | null; paidAt: Date | null; placedAt: Date | null }>(
-    `SELECT a.id, o.name, a.status, a."sentAt", a."acceptedAt", a."paidAt", a."placedAt"
-     FROM "Assignment" a JOIN "Organization" o ON o.id = a."organizationId"
+  const { rows: agencies } = await pool.query<{
+    id: string; name: string; status: string; sentAt: Date; acceptedAt: Date | null;
+    paidAt: Date | null; placedAt: Date | null; averageRating: number | null;
+    reviewCount: number; completedPlacements: number;
+  }>(
+    `SELECT a.id, o.name, a.status, a."sentAt", a."acceptedAt", a."paidAt", a."placedAt",
+            stats."averageRating", stats."reviewCount", stats."completedPlacements"
+     FROM "Assignment" a
+     JOIN "Organization" o ON o.id = a."organizationId"
+     LEFT JOIN LATERAL (
+       SELECT round(avg(f.rating)::numeric, 1)::float8 AS "averageRating",
+              count(f.id)::int AS "reviewCount",
+              (SELECT count(*)::int FROM "Assignment" completed
+               WHERE completed."organizationId" = a."organizationId" AND completed.status = 'PLACED') AS "completedPlacements"
+       FROM "ParentFeedback" f
+       JOIN "Assignment" reviewed ON reviewed.id = f."assignmentId"
+       WHERE reviewed."organizationId" = a."organizationId"
+     ) stats ON true
      WHERE a."requestId" = $1 ORDER BY a."sentAt" DESC`,
     [id],
   );
@@ -68,7 +83,7 @@ async function ParentRequestDetailContent({ params, searchParams }: { params: Pr
       {query.error === 'invalid' ? <p role="alert" className="rounded-xl border border-rose-200 p-3 text-sm">Please check the information you entered.</p> : null}
       <Card><CardContent className="space-y-4 p-5">
         <div><h2 className="font-semibold">Agency responses</h2><p className="text-sm text-muted-foreground">See which agencies have received or accepted this request.</p></div>
-        {agencies.length ? <ul className="divide-y">{agencies.map((a) => <li key={a.id} className="space-y-1 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{a.name}</p><Badge variant={a.status === 'PLACED' ? 'success' : a.status === 'SENT' ? 'warning' : 'secondary'}>{a.status.toLowerCase()}</Badge></div><p className="text-sm text-muted-foreground">{assignmentLabel(a)}</p><p className="text-xs text-muted-foreground">Received {new Date(a.sentAt).toLocaleDateString('en-GB')}{a.acceptedAt ? ` · Accepted ${new Date(a.acceptedAt).toLocaleDateString('en-GB')}` : ''}{a.paidAt ? ` · Payment ${new Date(a.paidAt).toLocaleDateString('en-GB')}` : ''}{a.placedAt ? ` · Placed ${new Date(a.placedAt).toLocaleDateString('en-GB')}` : ''}</p></li>)}</ul> : <p className="py-3 text-sm text-muted-foreground">No agency has responded to this request yet.</p>}
+        {agencies.length ? <ul className="divide-y">{agencies.map((a) => <li key={a.id} className="space-y-1 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{a.name}</p><Badge variant={a.status === 'PLACED' ? 'success' : a.status === 'SENT' ? 'warning' : 'secondary'}>{a.status.toLowerCase()}</Badge></div><p className="text-sm text-muted-foreground">{assignmentLabel(a)}</p><p className="text-xs text-muted-foreground">{a.reviewCount >= 3 && a.averageRating !== null ? `Parent rating: ${a.averageRating.toFixed(1)}/5 from ${a.reviewCount} reviews` : 'Building parent review history'} · {a.completedPlacements} confirmed placements</p><p className="text-xs text-muted-foreground">Received {new Date(a.sentAt).toLocaleDateString('en-GB')}{a.acceptedAt ? ` · Accepted ${new Date(a.acceptedAt).toLocaleDateString('en-GB')}` : ''}{a.paidAt ? ` · Payment ${new Date(a.paidAt).toLocaleDateString('en-GB')}` : ''}{a.placedAt ? ` · Placed ${new Date(a.placedAt).toLocaleDateString('en-GB')}` : ''}</p></li>)}</ul> : <p className="py-3 text-sm text-muted-foreground">No agency has responded to this request yet.</p>}
       </CardContent></Card>
       {agencies.some((a) => a.status === 'PLACED') ? <form action={createReplacementRequest}><input type="hidden" name="requestId" value={id}/><Button type="submit" variant="outline" className="w-full">Request a replacement tutor</Button></form> : null}
       <form action={createRequestFromPrevious}><input type="hidden" name="requestId" value={id}/><Button type="submit" variant="outline" className="w-full">Create a new request using these details</Button></form>
