@@ -53,6 +53,12 @@ export async function updateParentRequest(formData: FormData) {
   if (!rowCount) redirect(`/parent/${requestId}?error=locked`);
 
   await pool.query(
+    `UPDATE "ParentChild" c SET name = $3, "updatedAt" = now()
+     WHERE c.id = (SELECT r."childId" FROM "ParentRequest" r WHERE r.id = $1 AND r."parentId" = $2)`,
+    [requestId, parent.id, childName],
+  );
+
+  await pool.query(
     `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
      VALUES ($1, 'PARENT', 'REQUEST_UPDATED', 'PARENT_REQUEST', $2)`,
     [parent.auditRef, requestId],
