@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Sparkles, WandSparkles } from 'lucide-react';
 import { parseParentRequestDescription, type ParsedParentRequest } from '@/lib/parent-request-parser';
 
-function applyToForm(parsed: Parsed) {
+function applyToForm(parsed: ParsedParentRequest) {
   const form = document.querySelector<HTMLFormElement>('[data-parent-request-form]');
   if (!form) return;
   const setValue = (name: string, value: string) => {
