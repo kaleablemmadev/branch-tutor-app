@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { confirmPlacementTutor } from '../actions-features';
+import { withdrawApplication } from './actions';
 import { getStrings } from '@/lib/i18n';
 
 async function MyApplications() {
@@ -48,8 +49,9 @@ async function MyApplications() {
                       <Link href={`/tutor/offers/${r.offerId}`} className="font-semibold underline-offset-4 hover:underline">{r.title}</Link>
                       <p className="text-xs text-muted-foreground">{r.subCity} · applied {new Date(r.appliedAt).toLocaleDateString('en-GB')}</p>
                     </div>
-                    <Badge variant={r.status === 'ACCEPTED' ? 'success' : r.status === 'REJECTED' ? 'secondary' : 'warning'}>{r.status.toLowerCase()}</Badge>
+                    <Badge variant={r.status === 'ACCEPTED' ? 'success' : r.status === 'REJECTED' || r.status === 'WITHDRAWN' ? 'secondary' : 'warning'}>{r.status.toLowerCase()}</Badge>
                   </div>
+                  {r.status === 'PENDING' ? <form action={withdrawApplication} className="border-t pt-3"><input type="hidden" name="offerId" value={r.offerId} /><Button type="submit" size="sm" variant="outline">Withdraw application</Button></form> : null}
                   {r.ownerNote ? <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">Note from the business: {r.ownerNote}</p> : null}
                   {r.status === 'ACCEPTED' ? (
                     r.tutorConfirmedAt ? (

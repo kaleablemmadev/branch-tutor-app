@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { Bell, ClipboardList, Bookmark, CheckCircle2, Circle } from 'lucide-react';
+import { Bell, ClipboardList, Bookmark, CheckCircle2, Circle, CalendarClock, Clock3 } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/session';
 import { getTutorProfile, searchOffers } from '@/lib/tutors';
@@ -88,6 +88,8 @@ async function TutorHome() {
           <Link href="/tutor/notifications" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition hover:bg-muted"><Bell className="h-4 w-4" /> Notification centre</Link>
           <Link href="/tutor/applications" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition hover:bg-muted"><ClipboardList className="h-4 w-4" /> My applications</Link>
           <Link href="/tutor/saved" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition hover:bg-muted"><Bookmark className="h-4 w-4" /> Saved offers</Link>
+          <Link href="/tutor/availability" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition hover:bg-muted"><CalendarClock className="h-4 w-4" /> Availability</Link>
+          <Link href="/tutor/recent" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition hover:bg-muted"><Clock3 className="h-4 w-4" /> Recently viewed</Link>
           <TutorWelcomeTour />
           <InstallAppButton />
         </div>
