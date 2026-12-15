@@ -30,7 +30,7 @@ export default async function BusinessParentRequestsPage() {
             a.status, a."sentAt"
      FROM "Assignment" a
      JOIN "ParentRequest" r ON r.id = a."requestId"
-     WHERE a."organizationId" = $1 AND a.status IN ('ACCEPTED','PAID')
+     WHERE a."organizationId" = $1 AND a.status IN ('ACCEPTED','PAID','PLACED')
      ORDER BY a."sentAt" DESC LIMIT 50`,
     [access.organizationId],
   );
@@ -71,10 +71,10 @@ export default async function BusinessParentRequestsPage() {
           const matchingTutors = tutors.filter((t) => t.subCity === a.subCity && t.grades.includes(a.gradeLevel));
           const requestShares = shares.filter((s) => s.assignmentId === a.assignmentId).map((s) => ({ ...s, expiresAt: new Date(s.expiresAt).toISOString(), revokedAt: s.revokedAt ? new Date(s.revokedAt).toISOString() : null }));
           return <li key={a.assignmentId}><Card><CardContent className="space-y-4 p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold">{a.gradeLevel} · {a.subCity}</p><p className="text-xs text-muted-foreground">Received {new Date(a.sentAt).toLocaleDateString('en-GB')} · {a.sessionsPerWeek} sessions/week{a.budgetEtb ? ` · ${a.budgetEtb.toLocaleString()} ETB/month` : ''}</p>{a.replacementOfRequestId ? <p className="mt-1 text-xs font-medium text-primary">Replacement request</p> : null}</div><Badge variant={a.status === 'PAID' ? 'success' : 'warning'}>{a.status.toLowerCase()}</Badge></div>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold">{a.gradeLevel} · {a.subCity}</p><p className="text-xs text-muted-foreground">Received {new Date(a.sentAt).toLocaleDateString('en-GB')} · {a.sessionsPerWeek} sessions/week{a.budgetEtb ? ` · ${a.budgetEtb.toLocaleString()} ETB/month` : ''}</p>{a.replacementOfRequestId ? <p className="mt-1 text-xs font-medium text-primary">Replacement request</p> : null}</div><Badge variant={a.status === 'PAID' || a.status === 'PLACED' ? 'success' : 'warning'}>{a.status.toLowerCase()}</Badge></div>
             {a.locationDetail || a.weakSubjects ? <div className="rounded-lg bg-muted/40 p-3 text-sm">{a.locationDetail ? <p>Location: {a.locationDetail}</p> : null}{a.weakSubjects ? <p>Subjects: {a.weakSubjects}</p> : null}</div> : null}
             {feedback.filter((item) => item.assignmentId === a.assignmentId).map((item) => <div key={item.assignmentId} className="rounded-lg border p-3 text-sm"><div className="flex items-center justify-between gap-2"><p className="font-medium">Parent feedback · {item.rating}/5</p><span className="text-xs text-muted-foreground">{item.category.toLowerCase().replace('_',' ')}</span></div>{item.comment ? <p className="mt-2 text-muted-foreground">{item.comment}</p> : null}</div>)}
-            <ParentTutorShareManager assignmentId={a.assignmentId} tutors={matchingTutors} initialShares={requestShares} canManage={access.permissions.includes('applicants:manage')}/>
+            <ParentTutorShareManager assignmentId={a.assignmentId} tutors={matchingTutors} initialShares={requestShares} canManage={access.permissions.includes('applicants:manage') && a.status !== 'PLACED'}/>
           </CardContent></Card></li>;
         })}
       </ul>
