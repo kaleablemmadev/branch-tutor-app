@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { getSession } from '@/lib/session';
 import { getBusinessAccess } from '@/lib/business-access';
 import { pool } from '@/lib/db';
+import { notifyAdmin } from '@/lib/telegram';
 
 const REASONS = ['NO_TUTORS','NO_STUDENTS','PRICE','TECH','OTHER'] as const;
 
@@ -26,6 +27,9 @@ export async function submitBusinessLeaveRequest(formData: FormData) {
      RETURNING id`,
     [access.organizationId, reasonCode, reasonText],
   );
+  if (rows[0]?.id) {
+    await notifyAdmin(`Business leave request submitted\\nOrganization: ${access.name}\\nReason: ${reasonCode}${reasonText ? `\\nNote: ${reasonText}` : ''}\\nReview it with /leaverequests in the Branch Tutor bot.`);
+  }
   revalidatePath('/business/leave');
   revalidatePath('/business');
   if (!rows.length) redirect('/business/leave?error=pending');
