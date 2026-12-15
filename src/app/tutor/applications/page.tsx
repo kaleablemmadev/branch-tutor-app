@@ -11,7 +11,11 @@ import { confirmPlacementTutor } from '../actions-features';
 import { withdrawApplication } from './actions';
 import { getStrings } from '@/lib/i18n';
 
-async function MyApplications() {
+async function MyApplications({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
+  const params = await searchParams;
+  const allowedStatuses = ['PENDING', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'];
+  const statusFilter = allowedStatuses.includes(params.status ?? '') ? params.status! : 'ALL';
+  const searchTerm = String(params.q ?? '').trim().slice(0, 80);
   const { t } = await getStrings();
   const session = await getSession();
   if (!session) redirect('/signin?next=/tutor/applications');
@@ -25,8 +29,11 @@ async function MyApplications() {
      JOIN "TutoringOffer" t ON t.id = a."offerId"
      LEFT JOIN "PlacementOutcome" p ON p."subscriberId" = s.id AND p."offerId" = a."offerId"
      WHERE s."telegramId" = $1
-     ORDER BY a."appliedAt" DESC`,
-    [Number(session.telegramId)],
+       AND ($2 = 'ALL' OR a.status = $2)
+       AND ($3 = '' OR t.title ILIKE '%' || $3 || '%' OR t."subCity" ILIKE '%' || $3 || '%')
+     ORDER BY a."appliedAt" DESC
+     LIMIT 100`,
+    [Number(session.telegramId), statusFilter, searchTerm],
   );
 
   return (
@@ -36,8 +43,14 @@ async function MyApplications() {
         <h1 className="text-3xl font-semibold tracking-tight">{t.applicationsTitle}</h1>
         <p className="text-sm text-muted-foreground">{t.applicationsSub}</p>
       </div>
+      <form method="get" className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_180px_auto]">
+        <input name="q" defaultValue={searchTerm} maxLength={80} placeholder="Search offer title or area…" className="h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm"/>
+        <select name="status" defaultValue={statusFilter} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="ACCEPTED">Accepted</option><option value="REJECTED">Rejected</option><option value="WITHDRAWN">Withdrawn</option></select>
+        <Button type="submit" variant="outline">Filter</Button>
+      </form>
+      <p className="text-xs text-muted-foreground">Showing {rows.length} application{rows.length === 1 ? '' : 's'}{rows.length === 100 ? ' · latest 100' : ''}.</p>
       {rows.length === 0 ? (
-        <Card><CardContent className="p-8 text-center text-muted-foreground">{t.noApplications}</CardContent></Card>
+        <Card><CardContent className="p-8 text-center text-muted-foreground">{searchTerm || statusFilter !== 'ALL' ? 'No applications match these filters. Try another status or search.' : t.noApplications}</CardContent></Card>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
           {rows.map((r) => (
@@ -73,10 +86,10 @@ async function MyApplications() {
   );
 }
 
-export default function MyApplicationsPage() {
+export default function MyApplicationsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   return (
     <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}>
-      <MyApplications />
+      <MyApplications searchParams={searchParams} />
     </Suspense>
   );
 }
