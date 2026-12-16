@@ -101,7 +101,7 @@ export default function NotificationBar({ t }: { t: Strings }) {
     return (
       <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
         <WifiOff className="h-4 w-4 shrink-0" /> <span className="flex-1">{offline ? t.offlineNote : t.notificationRetry}</span>
-        <Button size="sm" variant="outline" onClick={() => load()}>{t.retry}</Button>
+        <Button size="sm" variant="outline" onClick={() => load()}>Retry</Button>
       </div>
     );
   }
