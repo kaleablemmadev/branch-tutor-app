@@ -70,23 +70,55 @@ function money(offer: Offer) {
   return amount == null ? 'Pay not specified' : `${Number(amount).toLocaleString()} ETB / ${offer.salaryUnit === 'HOUR' ? 'hour' : 'month'}`;
 }
 
+function friendlyApiError(status: number, code: unknown, serverMessage: unknown): string {
+  if (status === 401 || code === 'signin') return 'Your session has expired. Please sign in again.';
+  if (status === 429 || code === 'rate_limited') return 'Too many attempts. Please wait a little, then try again.';
+  if (status >= 500 || code === 'server_error') return 'Branch Tutor is temporarily unavailable. Please try again.';
+  if (code === 'unavailable' || code === 'gone') return 'This item is no longer available. Refresh to see the latest updates.';
+  if (typeof serverMessage === 'string' && serverMessage.length < 180 && !/error|exception|sql|database|stack/i.test(serverMessage)) return serverMessage;
+  return 'We couldn’t complete that request. Please try again.';
+}
+
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const sessionToken = await SecureStore.getItemAsync(SESSION_KEY);
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    credentials: 'omit',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
-      ...init.headers,
-    },
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const message = typeof data.message === 'string' ? data.message : typeof data.error === 'string' ? data.error : 'Something went wrong.';
-    throw new Error(message);
+  const method = (init.method || 'GET').toUpperCase();
+  const canRetry = method === 'GET';
+  let lastError: Error = new Error('We couldn’t connect. Check your internet and try again.');
+
+  for (let attempt = 0; attempt < (canRetry ? 3 : 1); attempt += 1) {
+    try {
+      const response = await fetch(`${API_URL}${path}`, {
+        ...init,
+        credentials: 'omit',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
+          ...init.headers,
+        },
+        signal: init.signal || AbortSignal.timeout(12000),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const code = typeof data.error === 'string' ? data.error : '';
+        const message = friendlyApiError(response.status, code, data.message);
+        if (canRetry && (response.status >= 500 || response.status === 408) && attempt < 2) {
+          await sleep(500 * (2 ** attempt));
+          continue;
+        }
+        throw new Error(message);
+      }
+      return data as T;
+    } catch (error) {
+      lastError = error instanceof Error && error.name !== 'AbortError'
+        ? error
+        : new Error('The connection timed out. Please try again.');
+      if (!canRetry || attempt >= 2 || (error instanceof Error && error.name !== 'AbortError' && !/network|connect|timed out|fetch failed/i.test(error.message))) {
+        throw lastError;
+      }
+      await sleep(500 * (2 ** attempt));
+    }
   }
-  return data as T;
+  throw lastError;
 }
 
 function sleep(ms: number) {
@@ -201,7 +233,7 @@ export default function App() {
         <Text style={styles.brand}>Branch Tutor</Text>
         <Text style={styles.loginTitle}>Your tutoring journey, in one place.</Text>
         <Text style={styles.loginDescription}>Sign in securely with the Telegram account connected to your Branch Tutor profile.</Text>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         <Pressable accessibilityRole="button" disabled={signingIn} onPress={signIn} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, signingIn && styles.disabled]}>
           {signingIn ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryButtonText}>Continue with Telegram</Text>}
         </Pressable>
