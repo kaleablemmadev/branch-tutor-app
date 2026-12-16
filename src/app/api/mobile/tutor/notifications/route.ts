@@ -1,0 +1,34 @@
+import { NextResponse } from 'next/server';
+import { withApiErrorHandling } from '@/lib/api-handler';
+import { getSession } from '@/lib/session';
+import { pool } from '@/lib/db';
+
+export const GET = withApiErrorHandling(async (request: Request) => {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
+  const params = new URL(request.url).searchParams;
+  const statusRaw = params.get('status') ?? 'ALL';
+  const status = ['ALL', 'QUEUED', 'SENT', 'ANSWERED'].includes(statusRaw) ? statusRaw : 'ALL';
+  const query = (params.get('q') ?? '').trim().slice(0, 80);
+  const minPayRaw = Number(params.get('minPay') ?? 0);
+  const minPay = Number.isFinite(minPayRaw) && minPayRaw > 0 ? Math.min(Math.floor(minPayRaw), 1000000) : 0;
+  const { rows } = await pool.query(
+    `SELECT n.id, n.type, n.payload->>'offerId' AS "offerId",
+            n.payload->>'gradeLevel' AS "gradeLevel",
+            CASE WHEN n.type = 'PARENT_INTRODUCTION' THEN 'Your tutor profile was shared with a parent' ELSE COALESCE(t.title, 'Tutoring offer') END AS title,
+            COALESCE(t."subCity", n.payload->>'subCity') AS "subCity",
+            t."salaryUnit", t."salaryAmountEtb", t."monthlySalaryEtb", n.status, n."createdAt"
+     FROM "AppNotification" n
+     JOIN "TelegramSubscriber" s ON s.id = n."subscriberId"
+     LEFT JOIN "TutoringOffer" t ON t.id = n.payload->>'offerId'
+     WHERE s."telegramId" = $1 AND n.type IN ('OFFER', 'PARENT_INTRODUCTION')
+       AND ($2 = 'ALL' OR n.status = $2)
+       AND ($3 = '' OR (CASE WHEN n.type = 'PARENT_INTRODUCTION' THEN 'Your tutor profile was shared with a parent' ELSE COALESCE(t.title, 'Tutoring offer') END) ILIKE '%' || $3 || '%'
+            OR COALESCE(t."subCity", n.payload->>'subCity', '') ILIKE '%' || $3 || '%'
+            OR COALESCE(n.payload->>'gradeLevel', '') ILIKE '%' || $3 || '%')
+       AND ($4 = 0 OR (n.type = 'OFFER' AND t."monthlySalaryEtb" >= $4))
+     ORDER BY n."createdAt" DESC LIMIT 100`,
+    [Number(session.telegramId), status, query, minPay],
+  );
+  return NextResponse.json({ notifications: rows }, { headers: { 'Cache-Control': 'no-store' } });
+}, 'mobile-tutor-notifications');
