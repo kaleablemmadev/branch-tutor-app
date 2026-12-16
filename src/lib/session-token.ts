@@ -15,7 +15,7 @@ function sign(payload: string): string {
 }
 
 export function createSessionValue(telegramId: string): string {
-  if (!/^[1-9]\\d{0,19}$/.test(telegramId) || !Number.isSafeInteger(Number(telegramId))) {
+  if (!/^[1-9]\d{0,19}$/.test(telegramId) || !Number.isSafeInteger(Number(telegramId))) {
     throw new Error('A valid Telegram user ID is required.');
   }
   const payload = Buffer.from(JSON.stringify({
@@ -45,7 +45,7 @@ export function readSessionValue(value: string | undefined): { telegramId: strin
     };
     if (
       typeof data.tg !== 'string' ||
-      !/^[1-9]\\d{0,19}$/.test(data.tg) ||
+      !/^[1-9]\d{0,19}$/.test(data.tg) ||
       !Number.isSafeInteger(Number(data.tg)) ||
       typeof data.exp !== 'number' ||
       !Number.isSafeInteger(data.exp) ||
