@@ -2,8 +2,21 @@ import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { put } from '@vercel/blob';
 import { pool } from '@/lib/db';
+import { activeDocuments } from '@/lib/documents';
 import { getSession } from '@/lib/session';
 import { ALLOWED_TYPES, DOCUMENT_KINDS, MAX_BYTES, type DocumentKind } from '@/lib/documents';
+
+export const GET = withApiErrorHandling(async () => {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
+  const { rows } = await pool.query<{ id: string }>(
+    'SELECT id FROM "TelegramSubscriber" WHERE "telegramId" = $1 AND "subCity" IS NOT NULL LIMIT 1',
+    [Number(session.telegramId)],
+  );
+  if (!rows[0]) return NextResponse.json({ error: 'not_registered' }, { status: 403 });
+  const documents = await activeDocuments(rows[0].id);
+  return NextResponse.json({ documents }, { headers: { 'Cache-Control': 'no-store' } });
+}, 'documents-list');
 
 // Uploads one document to private storage and records it. Replaces the previous file of the same kind.
 export const POST = withApiErrorHandling(async (request: Request) => {

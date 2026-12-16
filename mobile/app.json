@@ -22,7 +22,13 @@
       "apiUrl": "https://branch-tutor-app.vercel.app"
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Branch Tutor to select your private tutor documents."
+        }
+      ]
     ],
     "icon": "../public/icon-512.png"
   }
