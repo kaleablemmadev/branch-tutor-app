@@ -75,6 +75,13 @@ type TutorProfileOptions = { subCities: string[]; grades: string[]; salaries: nu
 type TutorMobileSettings = { status: string; pausedUntil: string | null; quietFromHour: number | null; quietToHour: number | null; offerAlerts: boolean; offerList: boolean };
 type TutorDocument = { id: string; kind: string; mimeType: string | null; sizeBytes: number | null; createdAt: string };
 type TutorCenterNotification = { id: string; type: string; offerId: string | null; gradeLevel: string | null; title: string; subCity: string | null; salaryUnit: string | null; salaryAmountEtb: number | null; monthlySalaryEtb: number | null; status: string; createdAt: string };
+type AdminOverview = {
+  metrics: { tutors: number; tutorsActive: number; businessesPending: number; businessesActive: number; offersOpen: number; applicationsPending: number; requestsThisWeek: number };
+  notifications: { queued: number; sentToday: number; answeredToday: number; staleQueued: number };
+  reports: { id: string; reason: string; createdAt: string; orgName: string | null; offerTitle: string | null }[];
+  pendingBusinesses: { id: string; name: string; createdAt: string; telegramUsername: string | null }[];
+  audit: { action: string; actorType: string; entityType: string | null; createdAt: string }[];
+};
 const DOCUMENT_OPTIONS = [
   { key: 'TRANSCRIPT_9_12', label: 'Transcript, grades 9–12', hint: 'One transcript covering the four years.' },
   { key: 'MATRIC_8', label: '8th grade matric result', hint: 'Result sheet or clear photo.' },
@@ -168,6 +175,8 @@ function sleep(ms: number) {
 
 export default function App() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [adminOverview, setAdminOverview] = useState<AdminOverview | null>(null);
+  const [adminOverviewLoading, setAdminOverviewLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
@@ -260,6 +269,13 @@ export default function App() {
     setDashboard(data);
     setActiveRole((current) => data.user.roles.includes(current) ? current : data.user.roles[0] || 'tutor');
   }, []);
+  const loadAdminOverview = useCallback(async () => {
+    setAdminOverviewLoading(true);
+    try { setAdminOverview(await api<AdminOverview>('/api/mobile/admin/overview')); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Could not load admin overview.'); }
+    finally { setAdminOverviewLoading(false); }
+  }, []);
+
 
   useEffect(() => {
     loadDashboard()
@@ -268,6 +284,10 @@ export default function App() {
       })
       .finally(() => setLoading(false));
   }, [loadDashboard]);
+  useEffect(() => {
+    if (dashboard?.admin && activeRole === 'admin') void loadAdminOverview();
+  }, [dashboard?.admin, activeRole, loadAdminOverview]);
+
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -964,6 +984,46 @@ export default function App() {
               <Text style={styles.heroTitle}>Platform operations.</Text>
               <Text style={styles.heroSub}>Monitor the service and open the correct moderation workspace.</Text>
             </View>
+            {adminOverviewLoading && !adminOverview ? <ActivityIndicator color={GREEN}/> : null}
+            {adminOverview ? <>
+              <SectionTitle title="Platform at a glance" detail="Live operational counts" />
+              <View style={styles.statsGrid}>
+                <Stat label="Tutors" value={adminOverview.metrics.tutors}/>
+                <Stat label="Active tutors" value={adminOverview.metrics.tutorsActive}/>
+                <Stat label="Pending agencies" value={adminOverview.metrics.businessesPending}/>
+              </View>
+              <View style={styles.statsGrid}>
+                <Stat label="Active agencies" value={adminOverview.metrics.businessesActive}/>
+                <Stat label="Open offers" value={adminOverview.metrics.offersOpen}/>
+                <Stat label="Pending applications" value={adminOverview.metrics.applicationsPending}/>
+              </View>
+              <View style={styles.statsGrid}>
+                <Stat label="Requests this week" value={adminOverview.metrics.requestsThisWeek}/>
+                <Stat label="Queued alerts" value={adminOverview.notifications.queued}/>
+                <Stat label="Stale alerts" value={adminOverview.notifications.staleQueued}/>
+              </View>
+              <View style={styles.applicantRow}>
+                <SectionTitle title="Notification health" detail="Today" />
+                <Text style={styles.offerMeta}>{adminOverview.notifications.sentToday} sent · {adminOverview.notifications.answeredToday} answered · {adminOverview.notifications.queued} queued</Text>
+                {adminOverview.notifications.staleQueued > 0 ? <Text style={styles.errorText}>{adminOverview.notifications.staleQueued} notifications have been queued for over 15 minutes.</Text> : <Text style={styles.offerMeta}>No stale queued notifications.</Text>}
+                <Pressable onPress={() => openWeb('/admin/outbox')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Open delivery outbox</Text></Pressable>
+              </View>
+              <View style={styles.applicantRow}>
+                <SectionTitle title="Pending agency approvals" detail={String(adminOverview.pendingBusinesses.length) + ' shown'} />
+                {adminOverview.pendingBusinesses.length ? adminOverview.pendingBusinesses.map((business) => <View key={business.id} style={styles.notificationRow}><View style={{flex:1}}><Text style={styles.offerTitle}>{business.name}</Text><Text style={styles.offerMeta}>{business.telegramUsername ? '@' + business.telegramUsername : 'No Telegram username'} · {new Date(business.createdAt).toLocaleDateString()}</Text></View></View>) : <EmptyState text="No agencies are waiting for approval."/>}
+                <Pressable onPress={() => openWeb('/admin')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Review approvals</Text></Pressable>
+              </View>
+              <View style={styles.applicantRow}>
+                <SectionTitle title="Open reports" detail={String(adminOverview.reports.length) + ' shown'} />
+                {adminOverview.reports.length ? adminOverview.reports.map((report) => <View key={report.id} style={styles.notificationRow}><View style={{flex:1}}><Text style={styles.offerTitle}>{report.offerTitle || report.orgName || 'Platform report'}</Text><Text style={styles.offerMeta}>{report.reason}</Text><Text style={styles.offerMeta}>{new Date(report.createdAt).toLocaleString()}</Text></View></View>) : <EmptyState text="No open reports."/>}
+                <Pressable onPress={() => openWeb('/admin?tab=reports')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Review reports</Text></Pressable>
+              </View>
+              <View style={styles.applicantRow}>
+                <SectionTitle title="Recent admin activity" detail="Latest 8 events" />
+                {adminOverview.audit.length ? adminOverview.audit.map((event, index) => <View key={event.action + event.createdAt + index} style={styles.notificationRow}><View style={{flex:1}}><Text style={styles.offerTitle}>{event.action.replaceAll('_',' ')}</Text><Text style={styles.offerMeta}>{event.actorType}{event.entityType ? ' · ' + event.entityType : ''} · {new Date(event.createdAt).toLocaleString()}</Text></View></View>) : <EmptyState text="No recent audit activity."/>}
+              </View>
+            </> : <Pressable onPress={() => void loadAdminOverview()} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Load admin overview</Text></Pressable>}
+            <View style={styles.actionRow}><Pressable onPress={() => void loadAdminOverview()} disabled={adminOverviewLoading} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>{adminOverviewLoading ? 'Refreshing…' : 'Refresh overview'}</Text></Pressable></View>
             <SectionTitle title="Administration" detail="Secure tools" />
             <View style={styles.actionGrid}>
               <WorkspaceAction title="Overview" detail="Platform status and activity" onPress={() => openWeb('/admin')} />
