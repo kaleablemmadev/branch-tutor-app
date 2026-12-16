@@ -85,14 +85,6 @@ export const POST = withApiErrorHandling(async (request: Request) => {
     : null;
   if (seferRaw && !seferId) return NextResponse.json({ error: 'sefer' }, { status: 400 });
 
-  if (auth.access.status === 'TRIAL') {
-    const { rows } = await pool.query<{ count: number }>(
-      'SELECT count(*)::int AS count FROM "TutoringOffer" WHERE "organizationId" = $1',
-      [auth.access.organizationId],
-    );
-    if (rows[0].count >= 5) return NextResponse.json({ error: 'trial_limit' }, { status: 403 });
-  }
-
   const { rows: similarOffers } = await pool.query<{ id: string; title: string; locationDetail: string | null; monthlySalaryEtb: number | null }>(
     `SELECT id, title, "locationDetail", "monthlySalaryEtb" FROM "TutoringOffer"
      WHERE "organizationId" = $1 AND status = 'OPEN' AND "subCity" = $2
@@ -116,6 +108,25 @@ export const POST = withApiErrorHandling(async (request: Request) => {
   let offerId = '';
   try {
     await client.query('BEGIN');
+    const { rows: organizations } = await client.query<{ status: string }>(
+      'SELECT status FROM "Organization" WHERE id = $1 FOR UPDATE',
+      [auth.access.organizationId],
+    );
+    const currentStatus = organizations[0]?.status;
+    if (currentStatus !== 'ACTIVE' && currentStatus !== 'TRIAL') {
+      await client.query('ROLLBACK');
+      return NextResponse.json({ error: 'not_allowed' }, { status: 403 });
+    }
+    if (currentStatus === 'TRIAL') {
+      const { rows: counts } = await client.query<{ count: number }>(
+        'SELECT count(*)::int AS count FROM "TutoringOffer" WHERE "organizationId" = $1',
+        [auth.access.organizationId],
+      );
+      if (counts[0].count >= 5) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ error: 'trial_limit' }, { status: 403 });
+      }
+    }
     const key = locationName.toLowerCase();
     const { rows: aliases } = await client.query<{ id: string; name: string }>(
       `SELECT l.id, l.name FROM "PlaceAlias" a JOIN "SpecificLocation" l ON l.id = a."targetId"
