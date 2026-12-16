@@ -1,0 +1,38 @@
+name: Mobile app validation
+
+on:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'src/app/api/mobile/**'
+      - 'src/app/api/auth/mobile/**'
+      - 'src/lib/session.ts'
+      - '.github/workflows/mobile.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'src/app/api/mobile/**'
+      - 'src/app/api/auth/mobile/**'
+      - 'src/lib/session.ts'
+      - '.github/workflows/mobile.yml'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install mobile dependencies
+        run: npm install
+      - name: Check Expo dependency compatibility
+        run: npx expo install --check
+      - name: Typecheck mobile app
+        run: npm run typecheck
+      - name: Validate Expo configuration
+        run: npx expo config --type public

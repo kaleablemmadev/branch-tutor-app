@@ -7,6 +7,12 @@
 - Requirements: bounded pool use, parameterized SQL, transaction boundaries for multi-step state changes, observable pool errors.
 - Compatibility: shared with Telegram bot; coordinate schema/migration changes.
 
+## Native mobile client
+- Purpose: native Android/iOS client built with React Native and Expo, sharing the existing Next.js API and PostgreSQL data.
+- Authentication: confirmed one-time Telegram login token exchanged for a signed bearer session; native client stores it with Expo SecureStore (Android Keystore / iOS Keychain).
+- Authorization: the API validates the same signed session format used by the web cookie. Role and resource checks remain server-side; the mobile app receives only account-scoped dashboard fields.
+- No bot token, database credential or session-signing secret is bundled in the mobile binary.
+
 ## Telegram Bot API
 - Purpose: login confirmation and outbound messages.
 - Authentication: bot token stored as secret configuration.

@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Branch Tutor",
+    "slug": "branch-tutor-mobile",
+    "scheme": "branchtutor",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.branchtutor.mobile",
+      "versionCode": 1,
+      "permissions": []
+    },
+    "ios": {
+      "bundleIdentifier": "com.branchtutor.mobile"
+    },
+    "extra": {
+      "apiUrl": "https://branch-tutor-app.vercel.app"
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
+  }
+}
