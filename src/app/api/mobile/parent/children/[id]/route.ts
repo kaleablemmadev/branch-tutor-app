@@ -8,7 +8,7 @@ export const PATCH = withApiErrorHandling(async (request: Request, { params }: {
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
   const { id } = await params;
   const body = await request.json().catch(() => null) as { name?: unknown } | null;
-  const name = typeof body?.name === 'string' ? body.name.trim().slice(0, 60) : '';
+  const name = typeof body?.name === 'string' ? body.name.trim().replace(/\s+/g, ' ').slice(0, 60) : '';
   if (!id || !name) return NextResponse.json({ error: 'name' }, { status: 400 });
   const { rows: parents } = await pool.query<{ id: string; auditRef: string }>('SELECT id, "auditRef" FROM "Parent" WHERE "telegramId" = $1 LIMIT 1', [Number(session.telegramId)]);
   if (!parents[0]) return NextResponse.json({ error: 'not_registered' }, { status: 403 });

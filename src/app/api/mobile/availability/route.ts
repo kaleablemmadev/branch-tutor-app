@@ -55,7 +55,7 @@ export const PUT = withApiErrorHandling(async (request: Request) => {
       [rows[0].id, day.day, day.start, day.end],
     );
     await client.query('COMMIT');
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
     throw error;

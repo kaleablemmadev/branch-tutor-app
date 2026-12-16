@@ -47,7 +47,8 @@ export const PATCH = withApiErrorHandling(async (request: Request, { params }: {
       const message = body.status === 'APPROVED'
         ? 'Your sefer suggestion “' + rows[0].name + '” in ' + rows[0].subCity + ' has been approved.'
         : 'Your sefer suggestion “' + rows[0].name + '” in ' + rows[0].subCity + ' was not approved.';
-      await sendTelegramMessage(Number(rows[0].proposedByTelegramId), message);
+      await sendTelegramMessage(Number(rows[0].proposedByTelegramId), message)
+        .catch((error) => console.error('Sefer decision was saved, but the proposer notification failed:', error));
     }
     return NextResponse.json({ ok: true, status: body.status });
   } catch (error) {
