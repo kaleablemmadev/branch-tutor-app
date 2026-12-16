@@ -31,7 +31,7 @@ The preview profile produces an installable APK. The production profile produces
 
 ## Authentication
 
-The mobile client starts the existing Telegram-confirmed sign-in flow and polls the existing one-time login endpoint. The API sets the same signed, HTTP-only session cookie used by the web app. Native requests include credentials; no Telegram bot token or database credentials are shipped in the app.
+The mobile client starts the existing Telegram-confirmed sign-in flow and polls the existing one-time login endpoint. The native flow exchanges the confirmed one-time Telegram login token for a signed session credential. The app stores it using Expo SecureStore (Android Keystore / iOS Keychain) and sends it as a bearer credential. The web app continues using its HTTP-only cookie. No Telegram bot token or database credentials are shipped in the app.
 
 ## API
 

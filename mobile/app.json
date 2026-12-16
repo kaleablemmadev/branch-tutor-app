@@ -16,6 +16,9 @@
     },
     "extra": {
       "apiUrl": "https://branch-tutor-app.vercel.app"
-    }
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
   }
-}
+}\n
