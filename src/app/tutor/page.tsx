@@ -148,7 +148,7 @@ async function TutorHome() {
           <OfferSearch t={t} offers={offers} grades={GRADES} areas={SUB_CITIES} appliedIds={appliedIds} savedIds={savedIds} hasPhone={Boolean(profile.phoneNumber)} />
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-6">
+        <aside className="space-y-4 lg:sticky lg:top-16">
           <div className="lg:hidden">
             <details className="group rounded-2xl border border-border bg-card p-4">
               <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium">
