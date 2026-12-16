@@ -51,6 +51,9 @@ type RequestItem = {
   createdAt: string;
 };
 type ParentChild = { id: string; name: string; requestCount: number };
+type ParentSettings = { profile: { contactName: string | null; contactHandle: string | null }; preferences: Record<string, boolean> };
+type ParentNotification = { id: string; category: string; title: string; message: string; href: string; createdAt: string; readAt: string | null };
+type ParentRequestDetail = { request: { id: string; childName: string | null; gradeLevel: string; subCity: string; locationDetail: string | null; weakSubjects: string | null; sessionsPerWeek: number; budgetEtb: number | null; preferredTutorGender: string | null; notes: string | null; editable: boolean }; assignments: { id: string; status: string; agencyName: string; rating: number | null; category: string | null; comment: string | null }[] };
 type BusinessApplicant = { id: string; name: string; subCity: string | null; stage: string; status: string; createdAt: string };
 type Dashboard = {
   user: { displayName: string; roles: string[] };
@@ -165,6 +168,16 @@ export default function App() {
   const [businessApplicants, setBusinessApplicants] = useState<BusinessApplicant[]>([]);
   const [applicantsLoading, setApplicantsLoading] = useState(false);
   const [applicantBusy, setApplicantBusy] = useState('');
+  const [parentSettings, setParentSettings] = useState<ParentSettings | null>(null);
+  const [settingsOpened, setSettingsOpened] = useState(false);
+  const [settingsBusy, setSettingsBusy] = useState(false);
+  const [parentNotifications, setParentNotifications] = useState<ParentNotification[]>([]);
+  const [notificationsOpened, setNotificationsOpened] = useState(false);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [activeParentRequest, setActiveParentRequest] = useState<ParentRequestDetail | null>(null);
+  const [requestDetailBusy, setRequestDetailBusy] = useState(false);
+  const [feedbackRating, setFeedbackRating] = useState(5);
+  const [feedbackComment, setFeedbackComment] = useState('');
 
   const loadDashboard = useCallback(async () => {
     const data = await api<Dashboard>('/api/mobile/bootstrap');
@@ -257,6 +270,67 @@ export default function App() {
     }
   }, [loadDashboard]);
 
+  const loadParentSettings = useCallback(async () => {
+    setSettingsBusy(true);
+    try { setParentSettings(await api<ParentSettings>('/api/mobile/parent/settings')); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Could not load settings.'); }
+    finally { setSettingsBusy(false); }
+  }, []);
+  const saveParentSettings = useCallback(async () => {
+    if (!parentSettings) return;
+    setSettingsBusy(true); setError('');
+    try {
+      await api('/api/mobile/parent/settings', { method: 'PATCH', body: JSON.stringify({
+        contactName: parentSettings.profile.contactName ?? '',
+        contactHandle: parentSettings.profile.contactHandle ?? '',
+        preferences: parentSettings.preferences,
+      }) });
+      setScreenNotice('Contact details and notification preferences saved.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not save settings.'); }
+    finally { setSettingsBusy(false); }
+  }, [parentSettings]);
+  const loadParentNotifications = useCallback(async () => {
+    setNotificationsLoading(true);
+    try { const result = await api<{ notifications: ParentNotification[] }>('/api/mobile/parent/notifications'); setParentNotifications(result.notifications); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Could not load updates.'); }
+    finally { setNotificationsLoading(false); }
+  }, []);
+  const markParentNotificationRead = useCallback(async (id?: string) => {
+    try {
+      await api('/api/mobile/parent/notifications', { method: 'PATCH', body: JSON.stringify(id ? { id } : { all: true }) });
+      await loadParentNotifications();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not update notifications.'); }
+  }, [loadParentNotifications]);
+  const loadParentRequestDetail = useCallback(async (requestId: string) => {
+    setRequestDetailBusy(true); setError('');
+    try { setActiveParentRequest(await api<ParentRequestDetail>('/api/mobile/parent/requests/' + encodeURIComponent(requestId))); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Could not load request details.'); }
+    finally { setRequestDetailBusy(false); }
+  }, []);
+  const saveParentRequestDetail = useCallback(async () => {
+    if (!activeParentRequest) return;
+    setRequestDetailBusy(true); setError('');
+    try {
+      const request = activeParentRequest.request;
+      await api('/api/mobile/parent/requests/' + encodeURIComponent(request.id), { method: 'PATCH', body: JSON.stringify(request) });
+      await loadParentRequestDetail(request.id);
+      await loadDashboard();
+      setScreenNotice('Request details updated.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not update request.'); }
+    finally { setRequestDetailBusy(false); }
+  }, [activeParentRequest, loadDashboard, loadParentRequestDetail]);
+  const submitParentFeedback = useCallback(async (requestId: string, assignmentId: string) => {
+    setRequestDetailBusy(true); setError('');
+    try {
+      await api('/api/mobile/parent/feedback', { method: 'POST', body: JSON.stringify({
+        requestId, assignmentId, rating: feedbackRating, category: 'TUTOR_QUALITY', comment: feedbackComment,
+      }) });
+      await loadParentRequestDetail(requestId);
+      setFeedbackComment('');
+      setScreenNotice('Placement feedback saved.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not submit feedback.'); }
+    finally { setRequestDetailBusy(false); }
+  }, [feedbackRating, feedbackComment, loadParentRequestDetail]);
   const loadParentChildren = useCallback(async () => {
     setChildrenLoading(true);
     try { const result = await api<{ children: ParentChild[] }>('/api/mobile/parent/children'); setParentChildren(result.children); }
@@ -506,9 +580,12 @@ export default function App() {
             <View style={styles.actionGrid}>
               <WorkspaceAction title="New request" detail="Find tutoring support" onPress={() => openWeb('/register/parent')} />
               <WorkspaceAction title="Children" detail="Manage family profiles" onPress={() => { setChildrenOpened(true); void loadParentChildren(); }} />
-              <WorkspaceAction title="Notifications" detail="Read agency and tutor updates" onPress={() => openWeb('/parent/notifications')} />
-              <WorkspaceAction title="Settings" detail="Contact details and help" onPress={() => openWeb('/parent/settings')} />
+              <WorkspaceAction title="Notifications" detail="Read agency and tutor updates" onPress={() => { setNotificationsOpened(true); void loadParentNotifications(); }} />
+              <WorkspaceAction title="Settings" detail="Contact details and help" onPress={() => { setSettingsOpened(true); void loadParentSettings(); }} />
             </View>
+            {settingsOpened ? <View style={styles.card}><View style={styles.actionRow}><Text style={styles.sectionTitle}>Parent settings</Text><Pressable onPress={() => setSettingsOpened(false)}><Text style={styles.retryButtonText}>Close</Text></Pressable></View>{settingsBusy && !parentSettings ? <ActivityIndicator color={GREEN}/> : parentSettings ? <><TextInput value={parentSettings.profile.contactName ?? ''} onChangeText={(value) => setParentSettings((current) => current ? {...current,profile:{...current.profile,contactName:value}} : current)} placeholder="Your name (optional)" style={styles.searchInput}/><TextInput value={parentSettings.profile.contactHandle ?? ''} onChangeText={(value) => setParentSettings((current) => current ? {...current,profile:{...current.profile,contactHandle:value}} : current)} placeholder="Phone number or Telegram username" style={styles.searchInput}/>{['REQUEST_UPDATES','TUTOR_INTRODUCTIONS','PLACEMENT_UPDATES'].map((key) => <Pressable key={key} onPress={() => setParentSettings((current) => current ? {...current,preferences:{...current.preferences,[key]:!current.preferences[key]}} : current)} style={styles.preferenceRow}><Text style={styles.offerMeta}>{key.replaceAll('_',' ').toLowerCase()}</Text><Text style={styles.preferenceValue}>{parentSettings.preferences[key] ? 'ON' : 'OFF'}</Text></Pressable>)}<Pressable disabled={settingsBusy || (parentSettings.profile.contactHandle ?? '').trim().length < 3} onPress={() => void saveParentSettings()} style={[styles.primaryButton,settingsBusy && styles.disabled]}>{settingsBusy ? <ActivityIndicator color="#fff"/> : <Text style={styles.primaryButtonText}>Save settings</Text>}</Pressable></> : null}</View> : null}
+            {notificationsOpened ? <View style={styles.card}><View style={styles.actionRow}><Text style={styles.sectionTitle}>Notifications</Text><Pressable onPress={() => setNotificationsOpened(false)}><Text style={styles.retryButtonText}>Close</Text></Pressable></View>{notificationsLoading ? <ActivityIndicator color={GREEN}/> : parentNotifications.length === 0 ? <EmptyState text="No parent updates yet."/> : parentNotifications.map((item) => <View key={item.id} style={styles.applicantRow}><Text style={styles.offerTitle}>{item.title}</Text><Text style={styles.offerMeta}>{item.message}</Text><View style={styles.actionRow}><Text style={styles.offerMeta}>{new Date(item.createdAt).toLocaleDateString()}</Text>{!item.readAt ? <Pressable onPress={() => void markParentNotificationRead(item.id)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Mark read</Text></Pressable> : <Text style={styles.offerMeta}>Read</Text>}</View></View>)}{parentNotifications.some((item) => !item.readAt) ? <Pressable onPress={() => void markParentNotificationRead()} style={styles.primarySmall}><Text style={styles.primarySmallText}>Mark all as read</Text></Pressable> : null}</View> : null}
+            {activeParentRequest ? <View style={styles.card}><View style={styles.actionRow}><Text style={styles.sectionTitle}>Request details</Text><Pressable onPress={() => setActiveParentRequest(null)}><Text style={styles.retryButtonText}>Close</Text></Pressable></View>{requestDetailBusy ? <ActivityIndicator color={GREEN}/> : <><TextInput editable={activeParentRequest.request.editable} value={activeParentRequest.request.childName ?? ''} onChangeText={(v) => setActiveParentRequest((x) => x ? {...x,request:{...x.request,childName:v}} : x)} placeholder="Child name" style={styles.searchInput}/><TextInput editable={activeParentRequest.request.editable} value={activeParentRequest.request.gradeLevel} onChangeText={(v) => setActiveParentRequest((x) => x ? {...x,request:{...x.request,gradeLevel:v}} : x)} placeholder="Grade (e.g. Grade 8)" style={styles.searchInput}/><TextInput editable={activeParentRequest.request.editable} value={activeParentRequest.request.subCity} onChangeText={(v) => setActiveParentRequest((x) => x ? {...x,request:{...x.request,subCity:v}} : x)} placeholder="Sub-city" style={styles.searchInput}/><TextInput editable={activeParentRequest.request.editable} value={activeParentRequest.request.locationDetail ?? ''} onChangeText={(v) => setActiveParentRequest((x) => x ? {...x,request:{...x.request,locationDetail:v}} : x)} placeholder="Specific location" style={styles.searchInput}/><TextInput editable={activeParentRequest.request.editable} value={activeParentRequest.request.weakSubjects ?? ''} onChangeText={(v) => setActiveParentRequest((x) => x ? {...x,request:{...x.request,weakSubjects:v}} : x)} placeholder="Subjects needing support" style={styles.searchInput}/><TextInput editable={activeParentRequest.request.editable} keyboardType="number-pad" value={String(activeParentRequest.request.sessionsPerWeek)} onChangeText={(v) => setActiveParentRequest((x) => x ? {...x,request:{...x.request,sessionsPerWeek:Number(v)}} : x)} placeholder="Sessions per week (2–5)" style={styles.searchInput}/><TextInput editable={activeParentRequest.request.editable} keyboardType="number-pad" value={activeParentRequest.request.budgetEtb == null ? '' : String(activeParentRequest.request.budgetEtb)} onChangeText={(v) => setActiveParentRequest((x) => x ? {...x,request:{...x.request,budgetEtb:v ? Number(v) : null}} : x)} placeholder="Budget ETB (optional)" style={styles.searchInput}/><TextInput editable={activeParentRequest.request.editable} value={activeParentRequest.request.notes ?? ''} onChangeText={(v) => setActiveParentRequest((x) => x ? {...x,request:{...x.request,notes:v}} : x)} placeholder="Additional notes" style={styles.searchInput}/>{activeParentRequest.request.editable ? <Pressable disabled={requestDetailBusy} onPress={() => void saveParentRequestDetail()} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Save request</Text></Pressable> : <Text style={styles.offerMeta}>This request is locked because processing has started.</Text>}{activeParentRequest.assignments.filter((a) => a.status === 'PLACED').map((a) => <View key={a.id} style={styles.applicantRow}><Text style={styles.offerTitle}>Feedback · {a.agencyName}</Text><Text style={styles.offerMeta}>{a.rating ? 'Existing rating: ' + a.rating + '/5' : 'Share your placement experience.'}</Text><View style={styles.stageButtons}>{[1,2,3,4,5].map((n) => <Pressable key={n} onPress={() => setFeedbackRating(n)} style={[styles.stageButton,feedbackRating === n && styles.roleTabActive]}><Text style={styles.stageButtonText}>{n}</Text></Pressable>)}</View><TextInput value={feedbackComment} onChangeText={setFeedbackComment} maxLength={1000} placeholder="Comment (optional)" style={styles.searchInput}/><Pressable disabled={requestDetailBusy} onPress={() => void submitParentFeedback(activeParentRequest.request.id,a.id)} style={styles.primarySmall}><Text style={styles.primarySmallText}>Save feedback</Text></Pressable></View>)}</>}</View> : null}
             {childrenOpened ? <View style={styles.card}><SectionTitle title="Children" detail={`${parentChildren.length} profiles`} />{childrenLoading ? <ActivityIndicator color={GREEN}/> : parentChildren.length === 0 ? <Text style={styles.offerMeta}>No child profiles yet. Add one below.</Text> : parentChildren.map((child) => <View key={child.id} style={styles.childRow}><View style={{flex:1}}><Text style={styles.offerTitle}>{child.name}</Text><Text style={styles.offerMeta}>{child.requestCount} requests</Text></View><Pressable disabled={childrenBusy} onPress={() => { setEditingChildId(child.id); setChildName(child.name); }} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Rename</Text></Pressable></View>)}<TextInput value={childName} onChangeText={setChildName} placeholder="Child name or nickname" maxLength={60} style={styles.searchInput}/><Pressable disabled={childrenBusy || !childName.trim()} onPress={() => void saveParentChild(childName, editingChildId || undefined)} style={[styles.primaryButton,(childrenBusy || !childName.trim()) && styles.disabled]}>{childrenBusy ? <ActivityIndicator color="#fff"/> : <Text style={styles.primaryButtonText}>{editingChildId ? 'Save child changes' : 'Add child profile'}</Text>}</Pressable></View> : null}
             <SectionTitle title="Recent requests" detail={`${parent.requests.length} total`} />
             {parent.requests.length === 0 ? <EmptyState text="You have not created a tutoring request yet. Start with a new request or add a child profile." /> : parent.requests.map((request) => (
@@ -516,7 +593,7 @@ export default function App() {
                 <Text style={styles.offerTitle}>{request.childName ? `${request.childName} · ` : ''}{request.gradeLevel}</Text>
                 <Text style={styles.offerAgency}>{request.subCity} · {request.status.toLowerCase()}</Text>
                 <Text style={styles.offerMeta}>{request.sessionsPerWeek} sessions per week · {request.budgetEtb == null ? 'Budget not set' : `${Number(request.budgetEtb).toLocaleString()} ETB`}</Text>
-                <View style={styles.actionRow}><Pressable onPress={() => openWeb(`/parent/${encodeURIComponent(request.id)}`)} style={styles.primarySmall}><Text style={styles.primarySmallText}>View progress</Text></Pressable><Pressable disabled={applicantBusy === request.id || !['OPEN','CLOSED'].includes(request.status)} onPress={() => void updateParentRequestStatus(request.id, request.status === 'OPEN' ? 'CLOSED' : 'OPEN')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>{applicantBusy === request.id ? 'Saving…' : request.status === 'OPEN' ? 'Close request' : request.status === 'CLOSED' ? 'Reopen' : 'Locked'}</Text></Pressable></View>
+                <View style={styles.actionRow}><Pressable onPress={() => void loadParentRequestDetail(request.id)} style={styles.primarySmall}><Text style={styles.primarySmallText}>Open request</Text></Pressable><Pressable disabled={applicantBusy === request.id || !['OPEN','CLOSED'].includes(request.status)} onPress={() => void updateParentRequestStatus(request.id, request.status === 'OPEN' ? 'CLOSED' : 'OPEN')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>{applicantBusy === request.id ? 'Saving…' : request.status === 'OPEN' ? 'Close request' : request.status === 'CLOSED' ? 'Reopen' : 'Locked'}</Text></Pressable></View>
               </View>
             ))}
             <Text style={styles.helperText}>Request creation, child-profile editing, tutor introductions, progress history and feedback use the authenticated parent workspace.</Text>
@@ -631,5 +708,7 @@ const styles = StyleSheet.create({
   stageButton: { borderWidth: 1, borderColor: BORDER, borderRadius: 9, paddingHorizontal: 9, paddingVertical: 7, backgroundColor: BACKGROUND },
   stageButtonText: { color: GREEN, fontSize: 10, fontWeight: '800' },
   childRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: BORDER, paddingTop: 9 },
+  preferenceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: 1, borderTopColor: BORDER },
+  preferenceValue: { color: GREEN, fontWeight: '800', fontSize: 12 },
   footer: { color: '#87938c', fontSize: 11, textAlign: 'center', paddingTop: 14 },
 });
