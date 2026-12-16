@@ -23,6 +23,8 @@ const BORDER = '#e2e9e4';
 const SURFACE = '#ffffff';
 const BACKGROUND = '#f5f8f5';
 
+type DayAvailability = { dayOfWeek: number; startTime: string; endTime: string };
+type MobileNotification = { notificationId: string; offerId: string; title: string; subCity: string; locationDetail: string; salaryLabel: string; requirements: string | null; seferName: string | null; remaining: number };
 type Offer = {
   id: string;
   title: string;
@@ -141,9 +143,16 @@ export default function App() {
   const [busyOffer, setBusyOffer] = useState('');
   const [retryAction, setRetryAction] = useState<'apply' | 'save' | 'unsave' | null>(null);
   const [retryOfferId, setRetryOfferId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'home' | 'discover' | 'saved' | 'applications'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'discover' | 'saved' | 'applications' | 'availability' | 'notifications'>('home');
   const [offerQuery, setOfferQuery] = useState('');
   const [gradeFilter, setGradeFilter] = useState('');
+  const [availability, setAvailability] = useState<DayAvailability[]>([]);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilitySaving, setAvailabilitySaving] = useState(false);
+  const [notification, setNotification] = useState<MobileNotification | null>(null);
+  const [notificationLoading, setNotificationLoading] = useState(false);
+  const [notificationBusy, setNotificationBusy] = useState(false);
+  const [screenNotice, setScreenNotice] = useState('');
 
   const loadDashboard = useCallback(async () => {
     const data = await api<Dashboard>('/api/mobile/bootstrap');
@@ -236,6 +245,41 @@ export default function App() {
     }
   }, [loadDashboard]);
 
+  const loadAvailability = useCallback(async () => {
+    setAvailabilityLoading(true);
+    try { const result = await api<{ days: DayAvailability[] }>('/api/mobile/availability'); setAvailability(result.days); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Could not load availability.'); }
+    finally { setAvailabilityLoading(false); }
+  }, []);
+  const loadNotification = useCallback(async () => {
+    setNotificationLoading(true);
+    try { const result = await api<{ notification: MobileNotification | null }>('/api/mobile/notifications'); setNotification(result.notification); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Could not load notifications.'); }
+    finally { setNotificationLoading(false); }
+  }, []);
+  const answerNotification = useCallback(async (action: 'apply' | 'far') => {
+    if (!notification) return;
+    setNotificationBusy(true); setError('');
+    try {
+      await api('/api/notifications/' + encodeURIComponent(notification.notificationId), { method: 'POST', body: JSON.stringify({ action }) });
+      setScreenNotice(action === 'apply' ? 'Application submitted.' : 'Location hidden from future matches.');
+      setNotification(null); await loadNotification(); await loadDashboard();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not answer notification.'); }
+    finally { setNotificationBusy(false); }
+  }, [notification, loadDashboard, loadNotification]);
+  const saveAvailability = useCallback(async () => {
+    setAvailabilitySaving(true); setError('');
+    try {
+      await api('/api/mobile/availability', { method: 'PUT', body: JSON.stringify({ days: availability }) });
+      setScreenNotice('Weekly availability saved.'); await loadDashboard();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not save availability.'); }
+    finally { setAvailabilitySaving(false); }
+  }, [availability, loadDashboard]);
+  const updateAvailabilityDay = (day: number, enabled: boolean) => setAvailability((current) => enabled
+    ? [...current.filter((item) => item.dayOfWeek !== day), { dayOfWeek: day, startTime: '08:00', endTime: '17:00' }].sort((a,b) => a.dayOfWeek-b.dayOfWeek)
+    : current.filter((item) => item.dayOfWeek !== day));
+  const updateAvailabilityTime = (day: number, field: 'startTime' | 'endTime', value: string) => setAvailability((current) => current.map((item) => item.dayOfWeek === day ? { ...item, [field]: value } : item));
+
   const roles = useMemo(() => dashboard?.user.roles ?? [], [dashboard]);
   const visibleOffers = useMemo(() => {
     const offers = dashboard?.tutor?.offers ?? [];
@@ -302,7 +346,7 @@ export default function App() {
 
         {activeRole === 'tutor' && tutor ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roleTabs}>
-            {([['home', 'Overview'], ['discover', 'Discover'], ['saved', 'Saved'], ['applications', 'Applications']] as const).map(([tab, label]) => (
+            {([['home', 'Overview'], ['discover', 'Discover'], ['saved', 'Saved'], ['applications', 'Applications'], ['availability', 'Availability'], ['notifications', 'Alerts']] as const).map(([tab, label]) => (
               <Pressable key={tab} accessibilityRole="button" accessibilityState={{ selected: activeTab === tab }} onPress={() => setActiveTab(tab)} style={[styles.roleTab, activeTab === tab && styles.roleTabActive]}>
                 <Text style={[styles.roleTabText, activeTab === tab && styles.roleTabTextActive]}>{label}</Text>
               </Pressable>
@@ -324,9 +368,12 @@ export default function App() {
               <Stat label="Saved offers" value={tutor.stats.saved} />
               <Stat label="Available days" value={`${tutor.stats.availableDays}/7`} />
             </View>
-            {activeTab === "home" ? <View style={styles.card}><Text style={styles.sectionTitle}>Your next steps</Text><Text style={styles.offerMeta}>Explore opportunities matching your subjects, grade levels and location. Save interesting offers and track applications here.</Text><View style={styles.actionRow}><Pressable onPress={() => setActiveTab("discover")} style={styles.primarySmall}><Text style={styles.primarySmallText}>Find opportunities</Text></Pressable><Pressable onPress={() => setActiveTab("applications")} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>My applications</Text></Pressable></View></View> : null}
-            {activeTab !== "home" ? <><SectionTitle title={activeTab === "discover" ? "Discover opportunities" : activeTab === "saved" ? "Saved opportunities" : "Your applications"} detail={String(activeTab === "discover" ? visibleOffers.length : activeTab === "saved" ? savedOffers.length : appliedOffers.length) + " offers"} /><TextInput accessibilityLabel="Search opportunities" placeholder="Search subject, grade, agency or area" placeholderTextColor={MUTED} value={offerQuery} onChangeText={setOfferQuery} style={styles.searchInput} /><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roleTabs}>{["", ...Array.from(new Set(tutor.offers.flatMap((offer) => offer.gradeLevels))).sort()].map((grade) => <Pressable key={grade || "all-grades"} onPress={() => setGradeFilter(grade)} style={[styles.roleTab, gradeFilter === grade && styles.roleTabActive]}><Text style={[styles.roleTabText, gradeFilter === grade && styles.roleTabTextActive]}>{grade || "All grades"}</Text></Pressable>)}</ScrollView></> : null}
-            {(activeTab === "discover" ? visibleOffers : activeTab === "saved" ? savedOffers : activeTab === "applications" ? appliedOffers : []).length === 0 && activeTab !== "home" ? <EmptyState text={activeTab === "discover" ? "No matching offers. Try another search or clear the grade filter." : activeTab === "saved" ? "You have not saved any matching offers yet." : "You have not applied to any matching offers yet."} /> : (activeTab === "discover" ? visibleOffers : activeTab === "saved" ? savedOffers : activeTab === "applications" ? appliedOffers : []).map((offer) => {
+            {activeTab === "home" ? <View style={styles.card}><Text style={styles.sectionTitle}>Your next steps</Text><Text style={styles.offerMeta}>Explore opportunities, manage your weekly teaching hours and stay on top of matched offers.</Text><View style={styles.actionRow}><Pressable onPress={() => setActiveTab("discover")} style={styles.primarySmall}><Text style={styles.primarySmallText}>Find opportunities</Text></Pressable><Pressable onPress={() => setActiveTab("applications")} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>My applications</Text></Pressable></View><View style={styles.actionGrid}><WorkspaceAction title="Availability" detail="Manage your weekly hours" onPress={() => { setActiveTab('availability'); void loadAvailability(); }} /><WorkspaceAction title="Notifications" detail="Review matched offers" onPress={() => { setActiveTab('notifications'); void loadNotification(); }} /><WorkspaceAction title="Edit profile" detail="Update your tutor details" onPress={() => openWeb('/register/tutor')} /><WorkspaceAction title="Documents" detail="Manage private documents" onPress={() => openWeb('/tutor/documents')} /><WorkspaceAction title="Preferences" detail="Alerts and account settings" onPress={() => openWeb('/tutor/settings')} /></View></View> : null}
+            {['discover','saved','applications'].includes(activeTab) ? <><SectionTitle title={activeTab === "discover" ? "Discover opportunities" : activeTab === "saved" ? "Saved opportunities" : "Your applications"} detail={String(activeTab === "discover" ? visibleOffers.length : activeTab === "saved" ? savedOffers.length : appliedOffers.length) + " offers"} /><TextInput accessibilityLabel="Search opportunities" placeholder="Search subject, grade, agency or area" placeholderTextColor={MUTED} value={offerQuery} onChangeText={setOfferQuery} style={styles.searchInput} /><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roleTabs}>{["", ...Array.from(new Set(tutor.offers.flatMap((offer) => offer.gradeLevels))).sort()].map((grade) => <Pressable key={grade || "all-grades"} onPress={() => setGradeFilter(grade)} style={[styles.roleTab, gradeFilter === grade && styles.roleTabActive]}><Text style={[styles.roleTabText, gradeFilter === grade && styles.roleTabTextActive]}>{grade || "All grades"}</Text></Pressable>)}</ScrollView></> : null}
+            {activeTab === 'availability' ? <><SectionTitle title="Weekly availability" detail="Ethiopia time" /><Text style={styles.helperText}>Select the days you can teach and set start/end times. End time must be later than start time.</Text>{availabilityLoading ? <ActivityIndicator color={GREEN} /> : ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map((day,index) => { const current=availability.find((item)=>item.dayOfWeek===index); return <View key={day} style={styles.card}><Pressable accessibilityRole="checkbox" accessibilityState={{checked:Boolean(current)}} onPress={()=>updateAvailabilityDay(index,!current)}><Text style={styles.offerTitle}>{current ? '☑' : '□'}  {day}</Text></Pressable>{current ? <View style={styles.actionRow}><View style={styles.timeField}><Text style={styles.offerMeta}>From (HH:MM)</Text><TextInput accessibilityLabel={day+' start time'} value={current.startTime} onChangeText={(value)=>updateAvailabilityTime(index,'startTime',value)} style={styles.timeInput}/></View><View style={styles.timeField}><Text style={styles.offerMeta}>Until (HH:MM)</Text><TextInput accessibilityLabel={day+' end time'} value={current.endTime} onChangeText={(value)=>updateAvailabilityTime(index,'endTime',value)} style={styles.timeInput}/></View></View> : null}</View>; })}<Pressable accessibilityRole="button" disabled={availabilitySaving || availabilityLoading} onPress={saveAvailability} style={[styles.primaryButton,(availabilitySaving||availabilityLoading)&&styles.disabled]}>{availabilitySaving ? <ActivityIndicator color="#fff"/> : <Text style={styles.primaryButtonText}>Save availability</Text>}</Pressable></> : null}
+            {activeTab === 'notifications' ? <><SectionTitle title="Matched-offer notifications" detail="Queued alerts" />{notificationLoading ? <ActivityIndicator color={GREEN}/> : notification ? <View style={styles.card}><Text style={styles.offerTitle}>{notification.title}</Text><Text style={styles.offerAgency}>{notification.subCity}{notification.seferName ? ' · '+notification.seferName : ''}</Text><Text style={styles.offerPay}>{notification.salaryLabel}</Text>{notification.locationDetail ? <Text style={styles.offerMeta}>{notification.locationDetail}</Text> : null}{notification.requirements ? <Text style={styles.offerMeta}>{notification.requirements}</Text> : null}<View style={styles.actionRow}><Pressable disabled={notificationBusy} onPress={()=>answerNotification('apply')} style={styles.primarySmall}><Text style={styles.primarySmallText}>Apply</Text></Pressable><Pressable disabled={notificationBusy} onPress={()=>answerNotification('far')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Too far</Text></Pressable></View></View> : <EmptyState text="No matched offers are waiting. Pull down to refresh or check again."/>}<Pressable onPress={()=>void loadNotification()} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Check for alerts</Text></Pressable><Pressable onPress={()=>openWeb('/tutor/notifications')}><Text style={styles.retryButtonText}>Open full notification centre</Text></Pressable></> : null}
+            {screenNotice ? <Text accessibilityRole="alert" style={styles.successNotice}>{screenNotice}</Text> : null}
+            {(activeTab === "discover" ? visibleOffers : activeTab === "saved" ? savedOffers : activeTab === "applications" ? appliedOffers : []).length === 0 && ['discover','saved','applications'].includes(activeTab) ? <EmptyState text={activeTab === "discover" ? "No matching offers. Try another search or clear the grade filter." : activeTab === "saved" ? "You have not saved any matching offers yet." : "You have not applied to any matching offers yet."} /> : ['discover','saved','applications'].includes(activeTab) ? (activeTab === "discover" ? visibleOffers : activeTab === "saved" ? savedOffers : appliedOffers).map((offer) => {
               const applied = tutor.stats.appliedIds.includes(offer.id);
               const saved = tutor.stats.savedIds.includes(offer.id);
               const busy = busyOffer === offer.id;
@@ -348,7 +395,7 @@ export default function App() {
                   </View>
                 </View>
               );
-            })}
+            }) : null}
           </>
         ) : null}
 
@@ -497,6 +544,9 @@ const styles = StyleSheet.create({
   sectionTitle: { color: INK, fontSize: 19, fontWeight: '800' },
   sectionDetail: { color: MUTED, fontSize: 12 },
   actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
+  timeField: { flex: 1, gap: 4 },
+  timeInput: { minHeight: 42, borderWidth: 1, borderColor: BORDER, borderRadius: 10, paddingHorizontal: 10, color: INK, backgroundColor: BACKGROUND },
+  successNotice: { color: GREEN, backgroundColor: '#e8f5ec', borderRadius: 12, padding: 12, fontSize: 13 },
   workspaceAction: { width: '48%', flexGrow: 1, minHeight: 78, backgroundColor: SURFACE, borderWidth: 1, borderColor: BORDER, borderRadius: 15, padding: 13, justifyContent: 'center', gap: 5 },
   workspaceActionTitle: { color: INK, fontSize: 13, fontWeight: '800' },
   workspaceActionDetail: { color: MUTED, fontSize: 11, lineHeight: 16 },
