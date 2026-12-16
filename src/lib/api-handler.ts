@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-type AsyncRouteHandler<Args extends unknown[]> = (...args: Args) => Promise<NextResponse>;
+type AsyncRouteHandler<Args extends unknown[]> = (...args: Args) => Promise<Response>;
 
 /**
  * Keeps unexpected server errors from leaking implementation details into API responses.
@@ -9,7 +9,7 @@ type AsyncRouteHandler<Args extends unknown[]> = (...args: Args) => Promise<Next
 export function withApiErrorHandling<Args extends unknown[]>(
   handler: AsyncRouteHandler<Args>,
   routeName: string,
-): (...args: Args) => Promise<NextResponse> {
+): (...args: Args) => Promise<Response> {
   return async (...args: Args) => {
     try {
       return await handler(...args);
