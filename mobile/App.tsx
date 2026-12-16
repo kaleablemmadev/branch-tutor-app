@@ -196,7 +196,7 @@ export default function App() {
   if (!dashboard) {
     return (
       <View style={styles.loginScreen}>
-        <StatusBar barStyle="dark-content" backgroundColor={BACKGROUND} />
+        <StatusBar barStyle="dark-content" />
         <View style={styles.brandMark}><Text style={styles.brandMarkText}>BT</Text></View>
         <Text style={styles.brand}>Branch Tutor</Text>
         <Text style={styles.loginTitle}>Your tutoring journey, in one place.</Text>
