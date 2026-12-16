@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import {
   ActivityIndicator,
   Linking,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -241,7 +242,7 @@ export default function App() {
     return (
       <View style={styles.loginScreen}>
         <StatusBar barStyle="dark-content" />
-        <View style={styles.brandMark}><Text style={styles.brandMarkText}>BT</Text></View>
+        <Image accessibilityLabel="Branch Tutor logo" source={require('../public/icon-512.png')} style={styles.brandLogo} resizeMode="contain" />
         <Text style={styles.brand}>Branch Tutor</Text>
         <Text style={styles.loginTitle}>Your tutoring journey, in one place.</Text>
         <Text style={styles.loginDescription}>Sign in securely with the Telegram account connected to your Branch Tutor profile.</Text>
@@ -405,8 +406,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: BACKGROUND, gap: 12 },
   muted: { color: MUTED, fontSize: 14 },
   loginScreen: { flex: 1, justifyContent: 'center', padding: 28, backgroundColor: BACKGROUND },
-  brandMark: { width: 58, height: 58, borderRadius: 19, backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  brandMarkText: { color: '#fff', fontWeight: '800', fontSize: 20 },
+  brandLogo: { width: 156, height: 156, alignSelf: 'center', marginBottom: 20 },
   brand: { color: GREEN, fontSize: 15, fontWeight: '800', letterSpacing: 1.4, textTransform: 'uppercase' },
   loginTitle: { color: INK, fontSize: 32, fontWeight: '800', lineHeight: 39, marginTop: 16 },
   loginDescription: { color: MUTED, fontSize: 15, lineHeight: 23, marginTop: 12, marginBottom: 22 },
