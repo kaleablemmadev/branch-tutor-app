@@ -25,16 +25,24 @@ export default function NotificationBar({ t }: { t: Strings }) {
   const [busy, setBusy] = useState(false);
   const [offline, setOffline] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [retryAction, setRetryAction] = useState<'apply' | 'far' | null>(null);
 
   const load = useCallback(async () => {
     try {
       const res = await fetch('/api/notifications', { cache: 'no-store' });
-      if (!res.ok) return;
+      if (!res.ok) {
+        if (res.status === 401) return;
+        setLoadError(true);
+        return;
+      }
       const data = (await res.json()) as { notification: Item | null };
       setOffline(false);
+      setLoadError(false);
       setItem((current) => current ?? data.notification);
     } catch {
-      setOffline(true);
+      setOffline(!navigator.onLine);
+      setLoadError(true);
     }
   }, []);
 
@@ -54,6 +62,7 @@ export default function NotificationBar({ t }: { t: Strings }) {
     if (!item || busy) return;
     setBusy(true);
     setNote(null);
+    setRetryAction(null);
     try {
       const res = await fetch(`/api/notifications/${item.notificationId}`, {
         method: 'POST',
@@ -67,6 +76,7 @@ export default function NotificationBar({ t }: { t: Strings }) {
       }
       if (!res.ok) {
         setNote(t.notificationRetry);
+        setRetryAction(action);
         return;
       }
 
@@ -81,15 +91,17 @@ export default function NotificationBar({ t }: { t: Strings }) {
       await load();
     } catch {
       setNote(t.notificationRetry);
+      setRetryAction(action);
     } finally {
       setBusy(false);
     }
   }
 
-  if (offline) {
+  if (offline || loadError) {
     return (
       <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-        <WifiOff className="h-4 w-4" /> {t.offlineNote}
+        <WifiOff className="h-4 w-4 shrink-0" /> <span className="flex-1">{offline ? t.offlineNote : t.notificationRetry}</span>
+        <Button size="sm" variant="outline" onClick={() => load()}>Retry</Button>
       </div>
     );
   }
@@ -120,7 +132,7 @@ export default function NotificationBar({ t }: { t: Strings }) {
           <Button variant="outline" disabled={busy} onClick={() => answer('far')}><Ban className="h-4 w-4" /> {t.tooFar}</Button>
           <Button disabled={busy} onClick={() => answer('apply')}><Check className="h-4 w-4" /> {t.apply}</Button>
         </div>
-        {note ? <p role="status" className="text-sm text-amber-700">{note}</p> : null}
+        {note ? <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-amber-700"><span>{note}</span>{retryAction ? <Button size="sm" variant="outline" disabled={busy} onClick={() => answer(retryAction)}>Try again</Button> : null}</div> : null}
       </CardContent>
     </Card>
   );

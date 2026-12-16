@@ -1,3 +1,4 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
@@ -12,7 +13,7 @@ function csvCell(value: unknown): string {
   return /[",\r\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe;
 }
 
-export async function GET(_request: Request, { params }: { params: Promise<{ offerId: string }> }) {
+export const GET = withApiErrorHandling(async (_request: Request, { params }: { params: Promise<{ offerId: string }> }) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
   const { offerId } = await params;
@@ -52,4 +53,4 @@ export async function GET(_request: Request, { params }: { params: Promise<{ off
       'cache-control': 'no-store',
     },
   });
-}
+}, 'applicants-csv');

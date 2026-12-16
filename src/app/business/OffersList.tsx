@@ -56,7 +56,7 @@ export default function OffersList({ offers }: { offers: OfferItem[] }) {
         {minPay ? <button type="button" onClick={() => setMinPay('')} className="text-sm text-muted-foreground underline underline-offset-4">Clear salary filter</button> : null}
       </div>
 
-      <div role="tablist" className="flex gap-2">
+      <div role="tablist" className="flex flex-wrap gap-2">
         {FILTERS.map((f) => {
           const active = filter === f.key;
           return (
@@ -65,7 +65,7 @@ export default function OffersList({ offers }: { offers: OfferItem[] }) {
               role="tab"
               aria-selected={active}
               onClick={() => setFilter(f.key)}
-              className={`rounded-full border px-4 py-1.5 text-sm transition-all duration-200 active:scale-95 ${
+              className={`shrink-0 whitespace-nowrap rounded-full border px-4 py-1.5 text-sm transition-all duration-200 active:scale-95 ${
                 active ? 'border-primary bg-primary text-primary-foreground shadow-sm' : 'border-border bg-card hover:border-primary/50'
               }`}
             >

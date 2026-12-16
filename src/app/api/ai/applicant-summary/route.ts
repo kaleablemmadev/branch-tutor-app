@@ -1,3 +1,4 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
 import { getBusinessAccess } from '@/lib/business-access';
@@ -5,7 +6,7 @@ import { getApplicant } from '@/lib/applicants';
 import { geminiJson } from '@/lib/gemini';
 
 // Owner-only, one-paragraph summary of an applicant. The prompt carries no name, phone or gender.
-export async function POST(req: Request) {
+export const POST = withApiErrorHandling(async (req: Request) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Sign in first.' }, { status: 401 });
   const ownerId = Number(session.telegramId);
@@ -26,4 +27,4 @@ Answer only with JSON: {"summary": string}. Only use the facts given. Do not gue
   );
   if (!out?.summary) return NextResponse.json({ error: 'Summary unavailable right now.' }, { status: 503 });
   return NextResponse.json({ summary: String(out.summary).slice(0, 400) });
-}
+}, 'applicant-summary');

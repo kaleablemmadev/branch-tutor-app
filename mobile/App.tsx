@@ -70,23 +70,59 @@ function money(offer: Offer) {
   return amount == null ? 'Pay not specified' : `${Number(amount).toLocaleString()} ETB / ${offer.salaryUnit === 'HOUR' ? 'hour' : 'month'}`;
 }
 
+function friendlyApiError(status: number, code: unknown, serverMessage: unknown): string {
+  if (status === 401 || code === 'signin') return 'Your session has expired. Please sign in again.';
+  if (status === 429 || code === 'rate_limited') return 'Too many attempts. Please wait a little, then try again.';
+  if (status >= 500 || code === 'server_error') return 'Branch Tutor is temporarily unavailable. Please try again.';
+  if (code === 'unavailable' || code === 'gone') return 'This item is no longer available. Refresh to see the latest updates.';
+  if (typeof serverMessage === 'string' && serverMessage.length < 180 && !/error|exception|sql|database|stack/i.test(serverMessage)) return serverMessage;
+  return 'We couldn’t complete that request. Please try again.';
+}
+
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const sessionToken = await SecureStore.getItemAsync(SESSION_KEY);
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    credentials: 'omit',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
-      ...init.headers,
-    },
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const message = typeof data.message === 'string' ? data.message : typeof data.error === 'string' ? data.error : 'Something went wrong.';
-    throw new Error(message);
+  const method = (init.method || 'GET').toUpperCase();
+  const canRetry = method === 'GET';
+  let lastError: Error = new Error('We couldn’t connect. Check your internet and try again.');
+
+  for (let attempt = 0; attempt < (canRetry ? 3 : 1); attempt += 1) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      const response = await fetch(`${API_URL}${path}`, {
+        ...init,
+        credentials: 'omit',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
+          ...init.headers,
+        },
+        signal: init.signal || controller.signal,
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const code = typeof data.error === 'string' ? data.error : '';
+        const message = friendlyApiError(response.status, code, data.message);
+        if (canRetry && (response.status >= 500 || response.status === 408) && attempt < 2) {
+          await sleep(500 * (2 ** attempt));
+          continue;
+        }
+        throw new Error(message);
+      }
+      return data as T;
+    } catch (error) {
+      lastError = error instanceof Error && error.name !== 'AbortError'
+        ? error
+        : new Error('The connection timed out. Please try again.');
+      if (!canRetry || attempt >= 2 || (error instanceof Error && error.name !== 'AbortError' && !/network|connect|timed out|fetch failed|temporarily unavailable/i.test(error.message))) {
+        throw lastError;
+      }
+      await sleep(500 * (2 ** attempt));
+    } finally {
+      clearTimeout(timeout);
+    }
   }
-  return data as T;
+  throw lastError;
 }
 
 function sleep(ms: number) {
@@ -101,6 +137,8 @@ export default function App() {
   const [error, setError] = useState('');
   const [activeRole, setActiveRole] = useState('tutor');
   const [busyOffer, setBusyOffer] = useState('');
+  const [retryAction, setRetryAction] = useState<'apply' | 'save' | 'unsave' | null>(null);
+  const [retryOfferId, setRetryOfferId] = useState<string | null>(null);
 
   const loadDashboard = useCallback(async () => {
     const data = await api<Dashboard>('/api/mobile/bootstrap');
@@ -164,10 +202,13 @@ export default function App() {
   const apply = useCallback(async (offerId: string) => {
     setBusyOffer(offerId);
     setError('');
+    setRetryAction(null);
     try {
       await api('/api/applications', { method: 'POST', body: JSON.stringify({ offerId }) });
       await loadDashboard();
     } catch (err) {
+      setRetryAction('apply');
+      setRetryOfferId(offerId);
       setError(err instanceof Error ? err.message : 'Could not submit application.');
     } finally {
       setBusyOffer('');
@@ -177,10 +218,13 @@ export default function App() {
   const toggleSaved = useCallback(async (offerId: string, saved: boolean) => {
     setBusyOffer(offerId);
     setError('');
+    setRetryAction(null);
     try {
       await api('/api/saved-offers', { method: saved ? 'DELETE' : 'POST', body: JSON.stringify({ offerId }) });
       await loadDashboard();
     } catch (err) {
+      setRetryAction(saved ? 'unsave' : 'save');
+      setRetryOfferId(offerId);
       setError(err instanceof Error ? err.message : 'Could not update saved offers.');
     } finally {
       setBusyOffer('');
@@ -201,7 +245,7 @@ export default function App() {
         <Text style={styles.brand}>Branch Tutor</Text>
         <Text style={styles.loginTitle}>Your tutoring journey, in one place.</Text>
         <Text style={styles.loginDescription}>Sign in securely with the Telegram account connected to your Branch Tutor profile.</Text>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         <Pressable accessibilityRole="button" disabled={signingIn} onPress={signIn} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, signingIn && styles.disabled]}>
           {signingIn ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryButtonText}>Continue with Telegram</Text>}
         </Pressable>
@@ -222,9 +266,9 @@ export default function App() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={GREEN} />}
       >
         <View style={styles.topBar}>
-          <View>
+          <View style={styles.topBarIdentity}>
             <Text style={styles.eyebrow}>BRANCH TUTOR</Text>
-            <Text style={styles.greeting}>Hello, {dashboard.user.displayName.split(' ')[0]}</Text>
+            <Text style={styles.greeting} numberOfLines={1} ellipsizeMode="tail">Hello, {dashboard.user.displayName.split(' ')[0]}</Text>
           </View>
           <Pressable onPress={signOut} style={styles.signOutButton}><Text style={styles.signOutText}>Sign out</Text></Pressable>
         </View>
@@ -239,7 +283,7 @@ export default function App() {
           </ScrollView>
         ) : null}
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? <View style={styles.errorBox}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={() => { if (retryOfferId && retryAction === 'apply') void apply(retryOfferId); else if (retryOfferId && (retryAction === 'save' || retryAction === 'unsave')) void toggleSaved(retryOfferId, retryAction === 'unsave'); else void refresh(); }} disabled={refreshing || Boolean(busyOffer)} style={styles.retryButton}><Text style={styles.retryButtonText}>{refreshing || busyOffer ? 'Please wait…' : retryAction ? 'Try again' : 'Refresh dashboard'}</Text></Pressable></View> : null}
         {roles.length === 0 ? <EmptyState text="This Telegram account is signed in but does not have a registered Branch Tutor workspace yet. Complete registration on the web app, then return here." /> : null}
 
         {activeRole === 'tutor' && tutor ? (
@@ -346,7 +390,7 @@ export default function App() {
 }
 
 function Stat({ label, value }: { label: string; value: string | number }) {
-  return <View style={styles.statCard}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>;
+  return <View style={styles.statCard}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel} numberOfLines={2}>{label}</Text></View>;
 }
 function SectionTitle({ title, detail }: { title: string; detail: string }) {
   return <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>{title}</Text><Text style={styles.sectionDetail}>{detail}</Text></View>;
@@ -367,10 +411,11 @@ const styles = StyleSheet.create({
   loginTitle: { color: INK, fontSize: 32, fontWeight: '800', lineHeight: 39, marginTop: 16 },
   loginDescription: { color: MUTED, fontSize: 15, lineHeight: 23, marginTop: 12, marginBottom: 22 },
   loginFootnote: { color: MUTED, fontSize: 12, lineHeight: 18, marginTop: 14, textAlign: 'center' },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 },
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 2 },
+  topBarIdentity: { flex: 1, minWidth: 0 },
   eyebrow: { color: GREEN, fontSize: 11, fontWeight: '800', letterSpacing: 1.6 },
   greeting: { color: INK, fontSize: 26, fontWeight: '800', marginTop: 5 },
-  signOutButton: { paddingHorizontal: 13, paddingVertical: 9, borderWidth: 1, borderColor: BORDER, borderRadius: 12, backgroundColor: SURFACE },
+  signOutButton: { flexShrink: 0, paddingHorizontal: 13, paddingVertical: 9, borderWidth: 1, borderColor: BORDER, borderRadius: 12, backgroundColor: SURFACE },
   signOutText: { color: MUTED, fontSize: 12, fontWeight: '700' },
   roleTabs: { gap: 8, paddingVertical: 2 },
   roleTab: { borderWidth: 1, borderColor: BORDER, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9, backgroundColor: SURFACE },
@@ -382,10 +427,10 @@ const styles = StyleSheet.create({
   heroTitle: { color: '#fff', fontSize: 25, fontWeight: '800', lineHeight: 31 },
   heroSub: { color: '#e0f1e7', fontSize: 13, lineHeight: 19 },
   statsGrid: { flexDirection: 'row', gap: 9 },
-  statCard: { flex: 1, backgroundColor: SURFACE, borderRadius: 16, paddingVertical: 15, paddingHorizontal: 10, borderWidth: 1, borderColor: BORDER },
+  statCard: { flex: 1, minWidth: 0, backgroundColor: SURFACE, borderRadius: 16, paddingVertical: 15, paddingHorizontal: 8, borderWidth: 1, borderColor: BORDER },
   statValue: { color: INK, fontSize: 22, fontWeight: '800', textAlign: 'center' },
   statLabel: { color: MUTED, fontSize: 10, fontWeight: '600', textAlign: 'center', marginTop: 4 },
-  sectionHeading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 3 },
+  sectionHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 8, rowGap: 4, marginTop: 3 },
   sectionTitle: { color: INK, fontSize: 19, fontWeight: '800' },
   sectionDetail: { color: MUTED, fontSize: 12 },
   card: { backgroundColor: SURFACE, borderWidth: 1, borderColor: BORDER, borderRadius: 18, padding: 16, gap: 8 },
@@ -403,6 +448,9 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.55 },
   pressed: { opacity: 0.8 },
   error: { color: '#a52a2a', backgroundColor: '#fff0f0', borderColor: '#f0caca', borderWidth: 1, borderRadius: 12, padding: 12, fontSize: 13, lineHeight: 19 },
+  errorBox: { gap: 8 },
+  retryButton: { alignSelf: 'flex-start', minHeight: 38, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: BORDER, backgroundColor: SURFACE },
+  retryButtonText: { color: GREEN, fontSize: 12, fontWeight: '800' },
   empty: { padding: 22, borderRadius: 16, borderWidth: 1, borderColor: BORDER, backgroundColor: SURFACE },
   emptyText: { color: MUTED, textAlign: 'center', fontSize: 13, lineHeight: 20 },
   helperText: { color: MUTED, fontSize: 12, lineHeight: 18, paddingHorizontal: 2 },

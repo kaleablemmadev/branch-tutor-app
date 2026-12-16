@@ -1,3 +1,4 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
@@ -11,7 +12,7 @@ function csvCell(value: unknown): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
-export async function GET(request: Request) {
+export const GET = withApiErrorHandling(async (request: Request) => {
   const session = await getSession();
   const adminId = Number(process.env.ADMIN_TELEGRAM_ID ?? 0);
   if (!session || !adminId || Number(session.telegramId) !== adminId) {
@@ -119,4 +120,4 @@ export async function GET(request: Request) {
       'cache-control': 'no-store',
     },
   });
-}
+}, 'export');

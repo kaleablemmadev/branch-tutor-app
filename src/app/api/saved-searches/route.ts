@@ -1,3 +1,4 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { pool } from '@/lib/db';
@@ -10,7 +11,7 @@ function cleanList(value: unknown): string[] | null {
   return [...new Set(items)];
 }
 
-export async function GET() {
+export const GET = withApiErrorHandling(async () => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
 
@@ -24,9 +25,9 @@ export async function GET() {
     [Number(session.telegramId)],
   );
   return NextResponse.json({ searches: rows });
-}
+}, 'saved-searches');
 
-export async function POST(request: Request) {
+export const POST = withApiErrorHandling(async (request: Request) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
 
@@ -61,9 +62,9 @@ export async function POST(request: Request) {
     [randomUUID(), subscribers[0].id, name, query, grades, areas, gender],
   );
   return NextResponse.json({ search: rows[0] });
-}
+}, 'saved-searches');
 
-export async function DELETE(request: Request) {
+export const DELETE = withApiErrorHandling(async (request: Request) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
 
@@ -78,9 +79,9 @@ export async function DELETE(request: Request) {
     [Number(session.telegramId), id],
   );
   return NextResponse.json({ ok: true });
-}
+}, 'saved-searches');
 
-export async function PATCH(request: Request) {
+export const PATCH = withApiErrorHandling(async (request: Request) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
   const body = (await request.json().catch(() => ({}))) as { id?: string; notificationsEnabled?: boolean };
@@ -97,4 +98,4 @@ export async function PATCH(request: Request) {
   );
   if (!rows[0]) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   return NextResponse.json({ search: rows[0] });
-}
+}, 'saved-searches');

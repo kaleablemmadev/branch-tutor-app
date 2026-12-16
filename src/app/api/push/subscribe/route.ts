@@ -1,9 +1,10 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 
 // Saves this device's push subscription for the signed-in tutor. Stored as JSON in the token column.
-export async function POST(request: Request) {
+export const POST = withApiErrorHandling(async (request: Request) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
   const sub = (await request.json().catch(() => null)) as { endpoint?: string; keys?: { p256dh?: string; auth?: string } } | null;
@@ -36,4 +37,4 @@ export async function POST(request: Request) {
   );
   if (!rows[0]) return NextResponse.json({ error: 'tutor_inactive' }, { status: 403 });
   return NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
-}
+}, 'subscribe');

@@ -1,3 +1,4 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
 import { getBusinessAccess } from '@/lib/business-access';
@@ -5,7 +6,7 @@ import { geminiJson } from '@/lib/gemini';
 import { SUB_CITIES } from '@/lib/areas';
 
 // Turns an owner's short note into draft offer fields. Nothing is saved here; the owner reviews the fields.
-export async function POST(req: Request) {
+export const POST = withApiErrorHandling(async (req: Request) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Sign in first.' }, { status: 401 });
   const access = await getBusinessAccess(Number(session.telegramId));
@@ -33,4 +34,4 @@ Do not invent details that are not in the note.`,
     sessionHours: typeof draft.sessionHours === 'number' && draft.sessionHours >= 1 && draft.sessionHours <= 4 ? draft.sessionHours : null,
   };
   return NextResponse.json({ draft: clean });
-}
+}, 'offer-draft');

@@ -1,3 +1,4 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { createHash, randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
@@ -26,7 +27,7 @@ async function authorizedAssignment(assignmentId: string, telegramId: number) {
   return rows[0] ?? null;
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ assignmentId: string }> }) {
+export const POST = withApiErrorHandling(async (request: Request, { params }: { params: Promise<{ assignmentId: string }> }) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
   const telegramId = Number(session.telegramId);
@@ -122,9 +123,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ ass
     ).catch((error) => console.error('Could not notify tutor about profile sharing:', error));
   }
   return NextResponse.json({ id: rows[0].id, token, expiresAt: rows[0].expiresAt });
-}
+}, 'tutor-shares');
 
-export async function DELETE(request: Request, { params }: { params: Promise<{ assignmentId: string }> }) {
+export const DELETE = withApiErrorHandling(async (request: Request, { params }: { params: Promise<{ assignmentId: string }> }) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
   const telegramId = Number(session.telegramId);
@@ -142,4 +143,4 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ a
   );
   if (!rowCount) return NextResponse.json({ error: 'Share link was not found or was already revoked.' }, { status: 404 });
   return NextResponse.json({ success: true });
-}
+}, 'tutor-shares');

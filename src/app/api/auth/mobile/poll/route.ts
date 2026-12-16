@@ -1,3 +1,4 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextRequest, NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 import { hashLoginToken, isWellFormedToken } from '@/lib/login-token';
@@ -5,7 +6,7 @@ import { createSessionValue } from '@/lib/session';
 
 // Native sign-in exchanges a confirmed, one-time Telegram login token for a signed session credential.
 // The app stores this credential in Android Keystore / iOS Keychain via Expo SecureStore.
-export async function GET(req: NextRequest) {
+export const GET = withApiErrorHandling(async (req: NextRequest) => {
   const token = req.nextUrl.searchParams.get('token') ?? '';
   if (!isWellFormedToken(token)) {
     return NextResponse.json({ status: 'invalid' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
@@ -35,4 +36,4 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ status: pending.length ? 'waiting' : 'expired' }, {
     headers: { 'Cache-Control': 'no-store' },
   });
-}
+}, 'poll');

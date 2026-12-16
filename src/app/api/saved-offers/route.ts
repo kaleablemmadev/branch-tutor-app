@@ -1,9 +1,10 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 import { canSeeOfferSql } from '@/lib/early-access';
 import { getSession } from '@/lib/session';
 
-export async function POST(request: Request) {
+export const POST = withApiErrorHandling(async (request: Request) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
 
@@ -34,9 +35,8 @@ export async function POST(request: Request) {
   );
   if (existing.length) return NextResponse.json({ ok: true, saved: true, already: true });
   return NextResponse.json({ error: 'unavailable' }, { status: 409 });
-}
-
-export async function DELETE(request: Request) {
+}, 'saved-offers');
+export const DELETE = withApiErrorHandling(async (request: Request) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
 
@@ -50,4 +50,4 @@ export async function DELETE(request: Request) {
     [Number(session.telegramId), offerId],
   );
   return NextResponse.json({ ok: true, saved: false });
-}
+}, 'saved-offers');

@@ -316,7 +316,7 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
           <span><strong>{newCount}</strong> new since your last visit</span>
         </div>
       ) : null}
-      <div className="sticky top-0 z-10 -mx-5 space-y-3 bg-background/90 px-5 pb-3 pt-1 backdrop-blur">
+      <div className="sticky top-14 z-10 -mx-5 space-y-3 bg-background/90 px-5 pb-3 pt-1 backdrop-blur">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -415,7 +415,7 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
             <li key={o.id} className="rise" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
               <Card className="space-y-3 p-5 hover:-translate-y-0.5">
                 <div className="flex items-start justify-between gap-3">
-                  <h3 className="font-semibold leading-snug"><a href={`/tutor/offers/${o.id}`} onClick={() => rememberOffer(o.id)} className="hover:underline underline-offset-4">{o.title}</a></h3>
+                  <h3 className="min-w-0 flex-1 font-semibold leading-snug"><a href={`/tutor/offers/${o.id}`} onClick={() => rememberOffer(o.id)} className="hover:underline underline-offset-4">{o.title}</a></h3>
                   <Badge variant="success" className="shrink-0">{o.payLabel}</Badge>
                 </div>
                 <div className="flex flex-wrap gap-2 text-xs">
@@ -427,8 +427,8 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
                   {o.subCity}{o.locationDetail ? ` · ${o.locationDetail}` : ''} · {o.subjects.join(', ') || o.subject || 'Subject not specified'}
                 </p>
                 {o.requirements ? <p className="text-sm">{o.requirements}</p> : null}
-                <div className="flex items-center justify-between gap-3 pt-1">
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="h-3 w-3" /> {o.agencyName}</p>
+                <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="min-w-0 break-words text-xs text-muted-foreground"><Building2 className="mr-1 inline h-3 w-3" /> {o.agencyName}</p>
                   <div className="flex items-center gap-2">
                     <SaveButton offerId={o.id} initiallySaved={savedIds.includes(o.id)} online={online} />
                     {o.seferId ? <TooFarButton offerId={o.id} online={online} onHidden={hideSefer} /> : null}

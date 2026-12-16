@@ -1,3 +1,4 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 import { canSeeOfferSql } from '@/lib/early-access';
@@ -5,7 +6,7 @@ import { getSession } from '@/lib/session';
 import { sendTelegramMessage } from '@/lib/telegram';
 
 // A tutor applies to an open offer. The bot then sends the business owner the structured card.
-export async function POST(request: Request) {
+export const POST = withApiErrorHandling(async (request: Request) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
 
@@ -72,4 +73,4 @@ export async function POST(request: Request) {
     ).catch((error) => console.error('Could not notify business about web application:', error));
   }
   return NextResponse.json({ ok: true });
-}
+}, 'applications');

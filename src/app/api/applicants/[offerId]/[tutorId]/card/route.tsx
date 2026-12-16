@@ -1,10 +1,11 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { ImageResponse } from 'next/og';
 import { get } from '@vercel/blob';
 import { getSession } from '@/lib/session';
 import { getApplicant, DOC_LABEL } from '@/lib/applicants';
 
 // A shareable profile card. The phone number is never drawn here unless both sides accepted.
-export async function GET(_req: Request, { params }: { params: Promise<{ offerId: string; tutorId: string }> }) {
+export const GET = withApiErrorHandling(async (_req: Request, { params }: { params: Promise<{ offerId: string; tutorId: string }> }) => {
   const session = await getSession();
   if (!session) return new Response('Sign in first.', { status: 401 });
   const { offerId, tutorId } = await params;
@@ -36,7 +37,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ offerId
         <div style={{ display: 'flex', alignItems: 'center', gap: 32 }}>
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} width={220} height={220} style={{ borderRadius: 32, objectFit: 'cover' }} />
+            <img src={photo} alt="" width={220} height={220} style={{ borderRadius: 32, objectFit: 'cover' }} />
           ) : (
             <div style={{ width: 220, height: 220, borderRadius: 32, background: '#047857', color: 'white', fontSize: 96, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {a.name.charAt(0).toUpperCase()}
@@ -60,4 +61,4 @@ export async function GET(_req: Request, { params }: { params: Promise<{ offerId
     ),
     { width: 1080, height: 1080 },
   );
-}
+}, 'card');

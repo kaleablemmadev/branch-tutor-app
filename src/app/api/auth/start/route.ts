@@ -1,3 +1,4 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { createHmac } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
@@ -16,7 +17,7 @@ function getClientAddressHash(request: Request): string {
 }
 
 // Limits token creation without storing the visitor's raw IP address.
-export async function POST(request: Request) {
+export const POST = withApiErrorHandling(async (request: Request) => {
   const ipHash = getClientAddressHash(request);
   const { rows } = await pool.query<{ attempts: number; windowStartedAt: Date }>(
     `INSERT INTO "AppLoginRateLimit" ("ipHash", attempts, "windowStartedAt", "updatedAt")
@@ -54,4 +55,4 @@ export async function POST(request: Request) {
     telegramUrl: `https://t.me/${bot}?start=login_${token}`,
     expiresInMinutes: LOGIN_TOKEN_MINUTES,
   }, { headers: { 'Cache-Control': 'no-store' } });
-}
+}, 'start');

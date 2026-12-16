@@ -1,3 +1,4 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
 import { getBusinessAccess } from '@/lib/business-access';
@@ -5,7 +6,7 @@ import { pool } from '@/lib/db';
 
 // Rule-based check (no AI). Compares the salary with the median of similar offers
 // in the same sub-city and unit. Stays silent when there are fewer than 5 comparable offers.
-export async function POST(req: Request) {
+export const POST = withApiErrorHandling(async (req: Request) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Sign in first.' }, { status: 401 });
   if (!(await getBusinessAccess(Number(session.telegramId)))) return NextResponse.json({ error: 'Only business owners can use this.' }, { status: 403 });
@@ -30,4 +31,4 @@ export async function POST(req: Request) {
     else if (amount < median * 0.5) warnings.push(`This pay is less than half the typical ${salaryUnit.toLowerCase()} pay in ${subCity}. Tutors may not apply.`);
   }
   return NextResponse.json({ warnings });
-}
+}, 'check');

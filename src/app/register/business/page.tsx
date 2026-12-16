@@ -5,7 +5,6 @@ import { getAccount } from '@/lib/account';
 import { saveBusiness } from './actions';
 import BusinessFields from './BusinessFields';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { getStrings } from '@/lib/i18n';
 
 const ERRORS: Record<string, string> = {

@@ -1,3 +1,4 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
 import { getAccount } from '@/lib/account';
@@ -6,7 +7,7 @@ import { pool } from '@/lib/db';
 
 // A compact, read-only API contract for the native client.
 // Every dataset is scoped to the authenticated Telegram account.
-export async function GET() {
+export const GET = withApiErrorHandling(async () => {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: 'signin' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
@@ -148,4 +149,4 @@ export async function GET() {
     parent,
     admin: roles.includes('admin'),
   }, { headers: { 'Cache-Control': 'no-store' } });
-}
+}, 'bootstrap');
