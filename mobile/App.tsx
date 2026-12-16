@@ -1209,7 +1209,7 @@ export default function App() {
                 {adminOverview.tutorAccounts.length ? adminOverview.tutorAccounts.map((tutor) => <View key={tutor.id} style={styles.applicantRow}>
                   <Text style={styles.offerTitle}>{tutor.name}{tutor.username ? ' · @' + tutor.username : ''}</Text>
                   <Text style={styles.offerMeta}>{tutor.subCity || 'Location not set'} · {tutor.status.toLowerCase()} · Joined {new Date(tutor.createdAt).toLocaleDateString()}</Text>
-                  {tutor.status === 'ACTIVE' ? <TextInput value={adminTutorReason[tutor.id] ?? ''} onChangeText={(value) => setAdminTutorReason((current) => ({ ...current, [tutor.id]: value.slice(0,250) }))} placeholder="Reason for pausing (required)" maxLength={250} style={styles.textInput} /> : null}
+                  {tutor.status === 'ACTIVE' ? <TextInput value={adminTutorReason[tutor.id] ?? ''} onChangeText={(value) => setAdminTutorReason((current) => ({ ...current, [tutor.id]: value.slice(0,250) }))} placeholder="Reason for pausing (required)" maxLength={250} style={styles.searchInput} /> : null}
                   <Pressable disabled={applicantBusy === tutor.id || !['ACTIVE','PAUSED'].includes(tutor.status)} onPress={() => void updateAdminTutorStatus(tutor.id,tutor.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE')} style={tutor.status === 'ACTIVE' ? styles.secondarySmall : styles.primarySmall}>
                     <Text style={tutor.status === 'ACTIVE' ? styles.secondarySmallText : styles.primarySmallText}>{applicantBusy === tutor.id ? 'Saving…' : tutor.status === 'ACTIVE' ? 'Pause account' : tutor.status === 'PAUSED' ? 'Reactivate' : 'Unavailable'}</Text>
                   </Pressable>
