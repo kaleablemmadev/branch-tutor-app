@@ -58,6 +58,9 @@ type ParentNotification = { id: string; category: string; title: string; message
 type ParentRequestDetail = { request: { id: string; childName: string | null; gradeLevel: string; subCity: string; locationDetail: string | null; weakSubjects: string | null; sessionsPerWeek: number; budgetEtb: number | null; preferredTutorGender: string | null; notes: string | null; status: string; editable: boolean }; assignments: { id: string; status: string; agencyName: string; rating: number | null; category: string | null; comment: string | null }[] };
 type BusinessApplicant = { id: string; name: string; subCity: string | null; stage: string; status: string; createdAt: string; ownerNote?: string | null; ownerConfirmedAt?: string | null; tutorConfirmedAt?: string | null };
 type BusinessInvite = { id: string; createdAt: string; expiresAt: string; revokedAt: string | null; usedAt: string | null };
+type BusinessParentTutor = { id: string; name: string; subCity: string | null; grades: string[]; subjects: string[]; gender: string | null; matchScore: number; matchSummary: string };
+type BusinessParentShare = { id: string; assignmentId: string; subscriberId: string; tutorName: string; responseStatus: string; responseNote: string | null; respondedAt: string | null; expiresAt: string; revokedAt: string | null };
+type BusinessParentAssignment = { assignmentId: string; requestId: string; gradeLevel: string; subCity: string; locationDetail: string | null; weakSubjects: string | null; sessionsPerWeek: number; budgetEtb: number | null; preferredTutorGender: string | null; status: string; sentAt: string; tutors: BusinessParentTutor[]; shares: BusinessParentShare[] };
 type TutorMobileProfile = { subCity: string; grades: string[]; subjects: string[]; gender: string | null; phoneNumber: string | null; minSalaryEtb: number | null };
 type TutorProfileOptions = { subCities: string[]; grades: string[]; salaries: number[] };
 type TutorMobileSettings = { status: string; pausedUntil: string | null; quietFromHour: number | null; quietToHour: number | null; offerAlerts: boolean; offerList: boolean };
@@ -189,6 +192,12 @@ export default function App() {
   const [inviteBusy, setInviteBusy] = useState(false);
   const [createdInviteUrl, setCreatedInviteUrl] = useState('');
   const [ownerNoteDrafts, setOwnerNoteDrafts] = useState<Record<string, string>>({});
+  const [businessParentRequests, setBusinessParentRequests] = useState<BusinessParentAssignment[]>([]);
+  const [businessParentRequestsOpened, setBusinessParentRequestsOpened] = useState(false);
+  const [businessParentRequestsLoading, setBusinessParentRequestsLoading] = useState(false);
+  const [businessParentRequestsCanManage, setBusinessParentRequestsCanManage] = useState(false);
+  const [businessParentStatusFilter, setBusinessParentStatusFilter] = useState('ALL');
+  const [businessParentBusy, setBusinessParentBusy] = useState('');
   const [tutorProfile, setTutorProfile] = useState<TutorMobileProfile | null>(null);
   const [tutorProfileOptions, setTutorProfileOptions] = useState<TutorProfileOptions | null>(null);
   const [tutorProfileOpened, setTutorProfileOpened] = useState(false);
@@ -424,6 +433,37 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not update request.'); }
     finally { setApplicantBusy(''); }
   }, [loadDashboard]);
+  const loadBusinessParentRequests = useCallback(async () => {
+    setBusinessParentRequestsLoading(true); setError('');
+    try {
+      const result = await api<{ assignments: BusinessParentAssignment[]; canManage: boolean }>('/api/business/parent-requests');
+      setBusinessParentRequests(result.assignments); setBusinessParentRequestsCanManage(result.canManage); setBusinessParentRequestsOpened(true);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not load parent requests.'); }
+    finally { setBusinessParentRequestsLoading(false); }
+  }, []);
+  const createBusinessTutorShare = useCallback(async (assignmentId: string, subscriberId: string) => {
+    const key = assignmentId + ':' + subscriberId;
+    setBusinessParentBusy(key); setError('');
+    try {
+      const result = await api<{ id: string; token: string; expiresAt: string }>('/api/business/parent-requests/' + encodeURIComponent(assignmentId) + '/tutor-shares', {
+        method: 'POST', body: JSON.stringify({ subscriberId }),
+      });
+      await Share.share({ message: API_URL + '/parent/tutor/' + result.token });
+      await loadBusinessParentRequests();
+      setScreenNotice('Private tutor introduction created. The share link expires in 14 days.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not create tutor introduction.'); }
+    finally { setBusinessParentBusy(''); }
+  }, [loadBusinessParentRequests]);
+  const revokeBusinessTutorShare = useCallback(async (assignmentId: string, shareId: string) => {
+    setBusinessParentBusy(shareId); setError('');
+    try {
+      await api('/api/business/parent-requests/' + encodeURIComponent(assignmentId) + '/tutor-shares', {
+        method: 'DELETE', body: JSON.stringify({ shareId }),
+      });
+      await loadBusinessParentRequests(); setScreenNotice('Tutor introduction link revoked.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not revoke introduction.'); }
+    finally { setBusinessParentBusy(''); }
+  }, [loadBusinessParentRequests]);
   const loadBusinessInvites = useCallback(async (offerId: string) => {
     setInvitesLoading(true); setError('');
     try {
@@ -749,9 +789,10 @@ export default function App() {
               <WorkspaceAction title="Analytics" detail="Review business performance" onPress={() => openWeb('/business/analytics')} />
               <WorkspaceAction title="Team" detail="Manage staff and permissions" onPress={() => openWeb('/business/team')} />
               <WorkspaceAction title="Subscription" detail="Plan and billing details" onPress={() => openWeb('/business/subscription')} />
-              <WorkspaceAction title="Parent requests" detail="Review family tutoring requests" onPress={() => openWeb('/business/parent-requests')} />
+              <WorkspaceAction title="Parent requests" detail="Review family tutoring requests" onPress={() => void loadBusinessParentRequests()} />
               <WorkspaceAction title="Offer templates" detail="Reuse saved offer templates" onPress={() => openWeb('/business/template')} />
             </View>
+            {businessParentRequestsOpened ? <View style={styles.card}><View style={styles.actionRow}><Text style={styles.sectionTitle}>Parent requests</Text><Pressable onPress={() => setBusinessParentRequestsOpened(false)}><Text style={styles.retryButtonText}>Close</Text></Pressable></View><View style={styles.stageButtons}>{['ALL','ACCEPTED','PAID','PLACED'].map((status) => <Pressable key={status} onPress={() => setBusinessParentStatusFilter(status)} style={[styles.stageButton,businessParentStatusFilter === status && styles.roleTabActive]}><Text style={styles.stageButtonText}>{status === 'ALL' ? 'All' : status}</Text></Pressable>)}</View>{businessParentRequestsLoading ? <ActivityIndicator color={GREEN}/> : businessParentRequests.filter((item) => businessParentStatusFilter === 'ALL' || item.status === businessParentStatusFilter).length === 0 ? <EmptyState text="No parent assignments match this filter."/> : businessParentRequests.filter((item) => businessParentStatusFilter === 'ALL' || item.status === businessParentStatusFilter).map((item) => { const activeIds = new Set(item.shares.filter((share) => !share.revokedAt && Date.parse(share.expiresAt) > Date.now()).map((share) => share.subscriberId)); return <View key={item.assignmentId} style={styles.parentAssignment}><Text style={styles.offerTitle}>{item.gradeLevel} · {item.subCity}</Text><Text style={styles.offerMeta}>{item.status.toLowerCase()} · {item.sessionsPerWeek} sessions/week · {item.budgetEtb == null ? 'Budget not set' : Number(item.budgetEtb).toLocaleString() + ' ETB'}</Text>{item.locationDetail ? <Text style={styles.offerMeta}>{item.locationDetail}</Text> : null}{item.weakSubjects ? <Text style={styles.offerMeta}>Subjects: {item.weakSubjects}</Text> : null}<Text style={styles.offerMeta}>Matching active tutors</Text>{item.tutors.filter((tutor) => !activeIds.has(tutor.id)).slice(0,5).map((tutor) => <View key={tutor.id} style={styles.actionRow}><View style={{flex:1}}><Text style={styles.offerMeta}>{tutor.name} · {tutor.matchSummary}</Text></View>{businessParentRequestsCanManage && item.status !== 'PLACED' ? <Pressable disabled={Boolean(businessParentBusy)} onPress={() => void createBusinessTutorShare(item.assignmentId,tutor.id)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>{businessParentBusy === item.assignmentId + ':' + tutor.id ? 'Sharing…' : 'Share tutor'}</Text></Pressable> : null}</View>)}{item.shares.length ? <View style={styles.shareList}><Text style={styles.offerMeta}>Tutor introductions</Text>{item.shares.map((share) => <View key={share.id} style={styles.actionRow}><View style={{flex:1}}><Text style={styles.offerMeta}>{share.tutorName} · {share.revokedAt ? 'revoked' : Date.parse(share.expiresAt) <= Date.now() ? 'expired' : share.responseStatus.toLowerCase().replaceAll('_',' ')}</Text>{share.responseNote ? <Text style={styles.offerMeta}>Parent: {share.responseNote}</Text> : null}</View>{businessParentRequestsCanManage && !share.revokedAt && Date.parse(share.expiresAt) > Date.now() ? <Pressable disabled={Boolean(businessParentBusy)} onPress={() => void revokeBusinessTutorShare(item.assignmentId,share.id)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>{businessParentBusy === share.id ? 'Revoking…' : 'Revoke'}</Text></Pressable> : null}</View>)}</View> : null}</View>; })}</View> : null}
             {activeBusinessOfferId ? <View style={styles.card}><View style={styles.actionRow}><Text style={styles.sectionTitle}>Applicant review</Text><View style={styles.actionRow}><Pressable onPress={() => void loadBusinessInvites(activeBusinessOfferId)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Invitations</Text></Pressable><Pressable onPress={() => { setActiveBusinessOfferId(''); setBusinessApplicants([]); setInvitesOpened(false); setCreatedInviteUrl(''); }}><Text style={styles.retryButtonText}>Close</Text></Pressable></View></View>{invitesOpened ? <View style={styles.invitePanel}><View style={styles.actionRow}><Text style={styles.offerTitle}>External tutor invitations</Text><Pressable onPress={() => setInvitesOpened(false)}><Text style={styles.retryButtonText}>Close</Text></Pressable></View><Text style={styles.offerMeta}>Links expire after 14 days. Revoke unused links whenever needed.</Text><Pressable disabled={inviteBusy} onPress={() => void createBusinessInvite()} style={[styles.primarySmall,inviteBusy && styles.disabled]}><Text style={styles.primarySmallText}>{inviteBusy ? 'Working…' : 'Create invitation link'}</Text></Pressable>{createdInviteUrl ? <View style={styles.inviteLink}><Text selectable style={styles.offerMeta}>{createdInviteUrl}</Text><Pressable onPress={() => void Share.share({message:createdInviteUrl})} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Share link</Text></Pressable></View> : null}{invitesLoading ? <ActivityIndicator color={GREEN}/> : businessInvites.map((invite) => <View key={invite.id} style={styles.inviteRow}><View style={{flex:1}}><Text style={styles.offerMeta}>Created {new Date(invite.createdAt).toLocaleDateString()}</Text><Text style={styles.offerMeta}>Expires {new Date(invite.expiresAt).toLocaleDateString()}</Text><Text style={styles.offerMeta}>{invite.revokedAt ? 'Revoked' : invite.usedAt ? 'Used' : Date.parse(invite.expiresAt) < Date.now() ? 'Expired' : 'Active'}</Text></View>{!invite.revokedAt && !invite.usedAt && Date.parse(invite.expiresAt) >= Date.now() ? <Pressable disabled={inviteBusy} onPress={() => void revokeBusinessInvite(invite.id)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Revoke</Text></Pressable> : null}</View>)}</View> : null}{applicantsLoading ? <ActivityIndicator color={GREEN}/> : businessApplicants.length === 0 ? <EmptyState text="No registered applicants are available for this offer."/> : businessApplicants.map((applicant) => <View key={applicant.id} style={styles.applicantRow}><Text style={styles.offerTitle}>{applicant.name}</Text><Text style={styles.offerMeta}>{applicant.subCity || 'Location not set'} · {applicant.stage.toLowerCase().replaceAll('_',' ')}</Text><View style={styles.stageButtons}>{(['REVIEWING','SHORTLISTED','ACCEPTED','REJECTED'] as const).map((stage) => <Pressable key={stage} disabled={applicantBusy === applicant.id || applicant.stage === stage} onPress={() => void updateBusinessApplicant(applicant.id, stage)} style={[styles.stageButton,(applicant.stage === stage || applicantBusy === applicant.id) && styles.disabled]}><Text style={styles.stageButtonText}>{stage === 'REVIEWING' ? 'Review' : stage === 'SHORTLISTED' ? 'Shortlist' : stage === 'ACCEPTED' ? 'Accept' : 'Reject'}</Text></Pressable>)}</View><TextInput value={ownerNoteDrafts[applicant.id] ?? applicant.ownerNote ?? ''} onChangeText={(value) => setOwnerNoteDrafts((current) => ({...current,[applicant.id]:value}))} maxLength={500} multiline placeholder="Private note for this applicant" style={styles.searchInput}/><Pressable disabled={applicantBusy === applicant.id} onPress={() => void saveBusinessOwnerNote(applicant.id)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>{applicantBusy === applicant.id ? 'Saving…' : 'Save note'}</Text></Pressable>{applicant.stage === 'ACCEPTED' ? <View style={styles.placementActions}>{applicant.ownerConfirmedAt ? <Text style={styles.offerMeta}>{applicant.tutorConfirmedAt ? 'Placement confirmed by both sides' : 'You confirmed · waiting for tutor'}</Text> : <Pressable disabled={applicantBusy === applicant.id} onPress={() => void businessPlacementAction(applicant.id,'confirm')} style={styles.primarySmall}><Text style={styles.primarySmallText}>Confirm placement</Text></Pressable>}{applicant.ownerConfirmedAt && !applicant.tutorConfirmedAt ? <Pressable disabled={applicantBusy === applicant.id} onPress={() => void businessPlacementAction(applicant.id,'remind')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Remind tutor</Text></Pressable> : null}</View> : null}</View>)}</View> : null}
             <SectionTitle title="Your offers" detail={`${business.offers.length} recent`} />
             {business.offers.length === 0 ? <EmptyState text="No offers have been created yet. Create your first offer to start receiving tutor applications." /> : business.offers.map((offer) => (
@@ -917,6 +958,8 @@ const styles = StyleSheet.create({
   preferenceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: 1, borderTopColor: BORDER },
   preferenceValue: { color: GREEN, fontWeight: '800', fontSize: 12 },
   documentRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderTopWidth: 1, borderTopColor: BORDER, paddingVertical: 10 },
+  parentAssignment: { paddingVertical: 12, borderTopWidth: 1, borderTopColor: BORDER, gap: 8 },
+  shareList: { marginTop: 8, padding: 10, backgroundColor: BACKGROUND, borderRadius: 10, gap: 8 },
   placementActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 },
   invitePanel: { marginTop: 12, padding: 12, backgroundColor: BACKGROUND, borderRadius: 12, gap: 10 },
   inviteRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTopWidth: 1, borderTopColor: BORDER, paddingTop: 8 },
