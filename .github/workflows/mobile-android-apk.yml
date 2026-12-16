@@ -31,9 +31,17 @@ jobs:
           npm install --no-save --no-audit --no-fund sharp
           node -e "require('sharp')('assets/branch-tutor-icon.svg').resize(1024,1024).png().toFile('assets/branch-tutor-icon.png')"
           test -s assets/branch-tutor-icon.png
+      - name: Generate PNG app icon from Branch Tutor logo
+        working-directory: mobile
+        run: |
+          npm install --no-save --no-audit --no-fund sharp
+          node -e "require('sharp')('assets/branch-tutor-icon.svg').resize(1024,1024).png().toFile('assets/branch-tutor-icon.png')"
+          test -s assets/branch-tutor-icon.png
       - name: Generate Android native project
         working-directory: mobile
-        run: npx expo prebuild --platform android --non-interactive --no-install
+        env:
+          CI: "1"
+        run: npx expo prebuild --platform android --no-install
       - name: Configure Android release size optimizations and Expo inline modules
         working-directory: mobile/android
         shell: bash
