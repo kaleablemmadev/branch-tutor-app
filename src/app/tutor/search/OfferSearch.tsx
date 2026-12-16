@@ -9,6 +9,7 @@ import { Search, X, Calendar, UserRound, Users, Building2, SlidersHorizontal, Bo
 
 export type OfferCard = {
   id: string;
+  seferId: string | null;
   title: string;
   gradeLevels: string[];
   subCity: string;
@@ -81,6 +82,31 @@ function ApplyButton({ t, offerId, initiallyApplied, hasPhone, online }: { t: St
       {error ? <span className="text-xs text-red-600">{error}</span> : null}
     </div>
   );
+}
+
+function TooFarButton({ offerId, online, onHidden }: { offerId: string; online: boolean; onHidden: (seferId: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  async function markTooFar() {
+    setBusy(true); setError(false);
+    try {
+      const response = await fetch('/api/sefer-exclusions', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ offerId }),
+      });
+      const data = await response.json() as { seferId?: string };
+      if (!response.ok || !data.seferId) throw new Error('Could not save this decision');
+      onHidden(data.seferId);
+    } catch { setError(true); } finally { setBusy(false); }
+  }
+  if (!online) return null;
+  return <div className="flex flex-col items-end gap-1">
+    <button type="button" onClick={markTooFar} disabled={busy}
+      className="rounded-xl border px-3 py-2 text-xs font-medium text-muted-foreground transition hover:border-destructive/50 hover:text-destructive disabled:opacity-50">
+      {busy ? 'Saving…' : 'Too far'}
+    </button>
+    {error ? <span className="text-xs text-red-600">Please try again.</span> : null}
+  </div>;
 }
 
 function SaveButton({ offerId, initiallySaved, online }: { offerId: string; initiallySaved: boolean; online: boolean }) {
@@ -270,6 +296,10 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
     }
   }
 
+  function hideSefer(seferId: string) {
+    setOfferList((current) => current.filter((offer) => offer.seferId !== seferId));
+  }
+
   function rememberOffer(id: string) {
     setRecentIds((current) => {
       const next = [id, ...current.filter((item) => item !== id)].slice(0, 8);
@@ -401,6 +431,7 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="h-3 w-3" /> {o.agencyName}</p>
                   <div className="flex items-center gap-2">
                     <SaveButton offerId={o.id} initiallySaved={savedIds.includes(o.id)} online={online} />
+                    {o.seferId ? <TooFarButton offerId={o.id} online={online} onHidden={hideSefer} /> : null}
                     <ApplyButton t={t} offerId={o.id} initiallyApplied={appliedIds.includes(o.id)} hasPhone={hasPhone} online={online} />
                   </div>
                 </div>

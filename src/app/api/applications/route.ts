@@ -25,6 +25,18 @@ export async function POST(request: Request) {
        AND s."subCity" IS NOT NULL
        AND s."phoneNumber" IS NOT NULL
        AND (t."preferredTutorGender" IS NULL OR t."preferredTutorGender" = 'ANY' OR t."preferredTutorGender" = s.gender)
+       AND (
+         s."seferId" IS NULL
+         OR t."seferId" = s."seferId"
+         OR EXISTS (
+           SELECT 1 FROM "SeferNeighbour" n
+           WHERE n."seferId" = s."seferId" AND n."neighbourId" = t."seferId"
+         )
+       )
+       AND NOT EXISTS (
+         SELECT 1 FROM "SeferExclusion" x
+         WHERE x."subscriberId" = s.id AND x."seferId" = t."seferId" AND x.kind = 'TOO_FAR'
+       )
      ON CONFLICT ("subscriberId", "offerId") DO NOTHING
      RETURNING "offerId"`,
     [Number(session.telegramId), offerId],
