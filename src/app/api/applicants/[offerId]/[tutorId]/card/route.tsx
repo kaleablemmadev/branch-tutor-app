@@ -1,10 +1,11 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { ImageResponse } from 'next/og';
 import { get } from '@vercel/blob';
 import { getSession } from '@/lib/session';
 import { getApplicant, DOC_LABEL } from '@/lib/applicants';
 
 // A shareable profile card. The phone number is never drawn here unless both sides accepted.
-export async function GET(_req: Request, { params }: { params: Promise<{ offerId: string; tutorId: string }> }) {
+export const GET = withApiErrorHandling(async (_req: Request, { params }: { params: Promise<{ offerId: string; tutorId: string }> }) => {
   const session = await getSession();
   if (!session) return new Response('Sign in first.', { status: 401 });
   const { offerId, tutorId } = await params;
@@ -60,4 +61,4 @@ export async function GET(_req: Request, { params }: { params: Promise<{ offerId
     ),
     { width: 1080, height: 1080 },
   );
-}
+}, 'card');
