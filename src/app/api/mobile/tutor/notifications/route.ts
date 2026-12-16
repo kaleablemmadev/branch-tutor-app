@@ -7,6 +7,11 @@ export const GET = withApiErrorHandling(async (request: Request) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
   const params = new URL(request.url).searchParams;
+  const before = params.get('before');
+  const beforeId = params.get('beforeId');
+  if ((before && !Number.isFinite(Date.parse(before))) || (before && !beforeId) || (!before && beforeId)) {
+    return NextResponse.json({ error: 'invalid_cursor' }, { status: 400 });
+  }
   const statusRaw = params.get('status') ?? 'ALL';
   const status = ['ALL', 'QUEUED', 'SENT', 'ANSWERED'].includes(statusRaw) ? statusRaw : 'ALL';
   const query = (params.get('q') ?? '').trim().slice(0, 80);
@@ -36,8 +41,13 @@ export const GET = withApiErrorHandling(async (request: Request) => {
        AND ($5 = 0 OR (n.type = 'OFFER' AND t."monthlySalaryEtb" <= $5))
        AND ($6 = 'ALL' OR n.type = $6)
        AND ($7 = 0 OR n."createdAt" >= now() - ($7 * interval '1 day'))
-     ORDER BY n."createdAt" DESC LIMIT 100`,
-    [Number(session.telegramId), status, query, minPay, maxPay, type, sinceDays],
+       AND ($8::timestamptz IS NULL OR (n."createdAt", n.id::text) < ($8::timestamptz, $9::text))
+     ORDER BY n."createdAt" DESC, n.id::text DESC LIMIT 51`,
+    [Number(session.telegramId), status, query, minPay, maxPay, type, sinceDays, before, beforeId],
   );
-  return NextResponse.json({ notifications: rows }, { headers: { 'Cache-Control': 'no-store' } });
+  const hasMore = rows.length > 50;
+  const notifications = hasMore ? rows.slice(0, 50) : rows;
+  const last = notifications[notifications.length - 1];
+  const nextCursor = hasMore && last ? { before: new Date(last.createdAt).toISOString(), beforeId: String(last.id) } : null;
+  return NextResponse.json({ notifications, nextCursor }, { headers: { 'Cache-Control': 'no-store' } });
 }, 'mobile-tutor-notifications');
