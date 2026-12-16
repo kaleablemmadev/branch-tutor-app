@@ -599,7 +599,7 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not load offer details.'); }
     finally { setBusinessOfferLoading(false); }
   }, []);
-  const setBusinessOfferStatus = useCallback(async (offerId: string, status: 'OPEN' | 'CLOSED') => {
+  const changeBusinessOfferStatus = useCallback(async (offerId: string, status: 'OPEN' | 'CLOSED') => {
     setBusinessOfferStatusBusy(offerId); setError('');
     try {
       await api('/api/mobile/business/offers/' + encodeURIComponent(offerId) + '/status', {
@@ -1078,7 +1078,7 @@ export default function App() {
                 <View style={styles.actionRow}>
                   <Pressable onPress={() => void loadBusinessApplicants(offer.id)} style={styles.primarySmall}><Text style={styles.primarySmallText}>Review applicants</Text></Pressable>
                   {business.organization.permissions.includes('offers:edit') ? <>
-                    <Pressable disabled={businessOfferStatusBusy === offer.id} onPress={() => void setBusinessOfferStatus(offer.id, offer.status === 'OPEN' ? 'CLOSED' : 'OPEN')} style={[styles.secondarySmall, businessOfferStatusBusy === offer.id && styles.disabled]}><Text style={styles.secondarySmallText}>{businessOfferStatusBusy === offer.id ? 'Updating…' : offer.status === 'OPEN' ? 'Close offer' : 'Reopen offer'}</Text></Pressable>
+                    <Pressable disabled={businessOfferStatusBusy === offer.id} onPress={() => void changeBusinessOfferStatus(offer.id, offer.status === 'OPEN' ? 'CLOSED' : 'OPEN')} style={[styles.secondarySmall, businessOfferStatusBusy === offer.id && styles.disabled]}><Text style={styles.secondarySmallText}>{businessOfferStatusBusy === offer.id ? 'Updating…' : offer.status === 'OPEN' ? 'Close offer' : 'Reopen offer'}</Text></Pressable>
                     <Pressable onPress={() => void loadBusinessOfferEdit(offer.id)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Edit offer</Text></Pressable>
                   </> : null}
                 </View>
