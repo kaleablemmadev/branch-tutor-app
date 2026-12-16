@@ -63,6 +63,8 @@ type BusinessParentShare = { id: string; assignmentId: string; subscriberId: str
 type BusinessTeamMember = { id: string; telegramUserId: string; displayName: string; username: string | null; permissions: string[]; createdAt: string; revokedAt: string | null };
 type BusinessOfferOptions = { grades: string[]; subCities: string[]; sessionsPerWeek: number[]; salary: { MONTH: { min: number; max: number }; HOUR: { min: number; max: number } }; sefers: { id: string; name: string; subCity: string }[] };
 type BusinessOfferDraft = { grades: string[]; subjects: string; subCity: string; seferId: string; locationDetail: string; sessionsPerWeek: number; sessionHours: string; salaryUnit: 'MONTH' | 'HOUR'; salaryAmountEtb: string; preferredTutorGender: 'ANY' | 'MALE' | 'FEMALE'; requirements: string };
+type BusinessOfferEditable = { id: string; title: string; gradeLevels: string[]; subjects: string[]; locationDetail: string; sessionsPerWeek: number; sessionHours: number; salaryUnit: 'MONTH' | 'HOUR'; salaryAmountEtb: number; preferredTutorGender: string | null; requirements: string | null };
+
 const EMPTY_BUSINESS_OFFER: BusinessOfferDraft = { grades: [], subjects: '', subCity: '', seferId: '', locationDetail: '', sessionsPerWeek: 3, sessionHours: '2', salaryUnit: 'MONTH', salaryAmountEtb: '', preferredTutorGender: 'ANY', requirements: '' };
 const BUSINESS_PERMISSION_OPTIONS = [
   { key: 'offers:view', label: 'View offers' },
@@ -226,6 +228,10 @@ export default function App() {
   const [businessOfferBusy, setBusinessOfferBusy] = useState(false);
   const [businessOfferNeedsSimilarConfirmation, setBusinessOfferNeedsSimilarConfirmation] = useState(false);
   const [businessOfferDraft, setBusinessOfferDraft] = useState<BusinessOfferDraft>(EMPTY_BUSINESS_OFFER);
+  const [editingBusinessOffer, setEditingBusinessOffer] = useState<BusinessOfferEditable | null>(null);
+  const [businessOfferEditGrades, setBusinessOfferEditGrades] = useState<string[]>([]);
+  const [businessOfferEditGradeOptions, setBusinessOfferEditGradeOptions] = useState<string[]>([]);
+  const [businessOfferEditBusy, setBusinessOfferEditBusy] = useState(false);
   const [businessApplicants, setBusinessApplicants] = useState<BusinessApplicant[]>([]);
   const [applicantsLoading, setApplicantsLoading] = useState(false);
   const [businessApplicantQuery, setBusinessApplicantQuery] = useState('');
@@ -583,7 +589,30 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not revoke introduction.'); }
     finally { setBusinessParentBusy(''); }
   }, [loadBusinessParentRequests]);
-  const loadBusinessOfferOptions = useCallback(async () => {
+  const loadBusinessOfferEdit = useCallback(async (offerId: string) => {
+    setBusinessOfferLoading(true); setError('');
+    try {
+      const result = await api<{ offer: BusinessOfferEditable; grades: string[] }>('/api/mobile/business/offers/' + encodeURIComponent(offerId));
+      setEditingBusinessOffer(result.offer); setBusinessOfferEditGrades(result.offer.gradeLevels ?? []);
+      setBusinessOfferEditGradeOptions(result.grades); setActiveBusinessOfferId('');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not load offer details.'); }
+    finally { setBusinessOfferLoading(false); }
+  }, []);
+  const saveBusinessOfferEdit = useCallback(async () => {
+    if (!editingBusinessOffer) return;
+    setBusinessOfferEditBusy(true); setError('');
+    try {
+      await api('/api/mobile/business/offers/' + encodeURIComponent(editingBusinessOffer.id), {
+        method: 'PATCH',
+        body: JSON.stringify({ ...editingBusinessOffer, grades: businessOfferEditGrades, subjects: editingBusinessOffer.subjects.join(', ') }),
+      });
+      const title = editingBusinessOffer.title;
+      setEditingBusinessOffer(null); setBusinessOfferEditGrades([]);
+      await loadDashboard(); setScreenNotice('Offer "' + title + '" updated.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not update offer.'); }
+    finally { setBusinessOfferEditBusy(false); }
+  }, [editingBusinessOffer, businessOfferEditGrades, loadDashboard]);
+    const loadBusinessOfferOptions = useCallback(async () => {
     setBusinessOfferLoading(true); setError('');
     try {
       const result = await api<{ options: BusinessOfferOptions }>('/api/mobile/business/offers');
@@ -969,6 +998,26 @@ export default function App() {
               <Stat label="Open offers" value={business.stats.open} />
               <Stat label="Applicants" value={business.stats.applicants} />
             </View>
+            {editingBusinessOffer ? <View style={styles.card}>
+              <View style={styles.actionRow}><Text style={styles.sectionTitle}>Edit offer</Text><Pressable onPress={() => setEditingBusinessOffer(null)}><Text style={styles.retryButtonText}>Close</Text></Pressable></View>
+              {businessOfferLoading ? <ActivityIndicator color={GREEN}/> : <>
+                <TextInput value={editingBusinessOffer.title} onChangeText={(v) => setEditingBusinessOffer((o) => o ? {...o,title:v} : o)} placeholder="Offer title" maxLength={80} style={styles.searchInput}/>
+                <Text style={styles.offerMeta}>Grades</Text>
+                <View style={styles.stageButtons}>{businessOfferEditGradeOptions.map((grade) => <Pressable key={grade} onPress={() => setBusinessOfferEditGrades((current) => current.includes(grade) ? current.filter((g) => g !== grade) : [...current,grade])} style={[styles.stageButton,businessOfferEditGrades.includes(grade) && styles.roleTabActive]}><Text style={styles.stageButtonText}>{grade}</Text></Pressable>)}</View>
+                <TextInput value={editingBusinessOffer.subjects.join(', ')} onChangeText={(v) => setEditingBusinessOffer((o) => o ? {...o,subjects:v.split(',').map((s) => s.trim()).filter(Boolean)} : o)} placeholder="Subjects separated by commas" maxLength={720} style={styles.searchInput}/>
+                <TextInput value={editingBusinessOffer.locationDetail} onChangeText={(v) => setEditingBusinessOffer((o) => o ? {...o,locationDetail:v} : o)} placeholder="Specific location" maxLength={80} style={styles.searchInput}/>
+                <Text style={styles.offerMeta}>Sessions per week</Text>
+                <View style={styles.stageButtons}>{[2,3,4,5].map((n) => <Pressable key={n} onPress={() => setEditingBusinessOffer((o) => o ? {...o,sessionsPerWeek:n} : o)} style={[styles.stageButton,editingBusinessOffer.sessionsPerWeek === n && styles.roleTabActive]}><Text style={styles.stageButtonText}>{n}</Text></Pressable>)}</View>
+                <TextInput value={String(editingBusinessOffer.sessionHours)} onChangeText={(v) => setEditingBusinessOffer((o) => o ? {...o,sessionHours:Number(v)} : o)} keyboardType="decimal-pad" placeholder="Hours per session (1–8)" style={styles.searchInput}/>
+                <Text style={styles.offerMeta}>Salary basis</Text>
+                <View style={styles.stageButtons}>{(['MONTH','HOUR'] as const).map((unit) => <Pressable key={unit} onPress={() => setEditingBusinessOffer((o) => o ? {...o,salaryUnit:unit} : o)} style={[styles.stageButton,editingBusinessOffer.salaryUnit === unit && styles.roleTabActive]}><Text style={styles.stageButtonText}>{unit === 'MONTH' ? 'Monthly' : 'Hourly'}</Text></Pressable>)}</View>
+                <TextInput value={String(editingBusinessOffer.salaryAmountEtb)} onChangeText={(v) => setEditingBusinessOffer((o) => o ? {...o,salaryAmountEtb:Number(v.replace(/[^0-9]/g,''))} : o)} keyboardType="number-pad" placeholder={editingBusinessOffer.salaryUnit === 'MONTH' ? 'Monthly ETB (500–20,000)' : 'Hourly ETB (50–5,000)'} style={styles.searchInput}/>
+                <Text style={styles.offerMeta}>Preferred tutor gender</Text>
+                <View style={styles.stageButtons}>{([{value:'ANY',label:'Any'},{value:'MALE',label:'Male'},{value:'FEMALE',label:'Female'}] as const).map((g) => <Pressable key={g.value} onPress={() => setEditingBusinessOffer((o) => o ? {...o,preferredTutorGender:g.value === 'ANY' ? null : g.value} : o)} style={[styles.stageButton,(editingBusinessOffer.preferredTutorGender ?? 'ANY') === g.value && styles.roleTabActive]}><Text style={styles.stageButtonText}>{g.label}</Text></Pressable>)}</View>
+                <TextInput value={editingBusinessOffer.requirements ?? ''} onChangeText={(v) => setEditingBusinessOffer((o) => o ? {...o,requirements:v} : o)} placeholder="Additional requirements" maxLength={200} multiline style={styles.searchInput}/>
+                <Pressable disabled={businessOfferEditBusy} onPress={() => void saveBusinessOfferEdit()} style={[styles.primaryButton,businessOfferEditBusy && styles.disabled]}>{businessOfferEditBusy ? <ActivityIndicator color="#fff"/> : <Text style={styles.primaryButtonText}>Save offer changes</Text>}</Pressable>
+              </>}
+            </View> : null}
             {businessOfferFormOpened ? <View style={styles.card}>
               <View style={styles.actionRow}><Text style={styles.sectionTitle}>Create tutoring offer</Text><Pressable onPress={() => {setBusinessOfferFormOpened(false);setBusinessOfferNeedsSimilarConfirmation(false);setError('');}}><Text style={styles.retryButtonText}>Close</Text></Pressable></View>
               {businessOfferLoading || !businessOfferOptions ? <ActivityIndicator color={GREEN}/> : <>
@@ -1016,7 +1065,7 @@ export default function App() {
                 <Text style={styles.offerMeta}>{offer.applicants} applicants</Text>
                 <View style={styles.actionRow}>
                   <Pressable onPress={() => void loadBusinessApplicants(offer.id)} style={styles.primarySmall}><Text style={styles.primarySmallText}>Review applicants</Text></Pressable>
-                  <Pressable onPress={() => openWeb(`/business/offers/${encodeURIComponent(offer.id)}/edit`)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Edit offer</Text></Pressable>
+                  <Pressable onPress={() => void loadBusinessOfferEdit(offer.id)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Edit offer</Text></Pressable>
                 </View>
               </View>
             ))}
