@@ -65,22 +65,35 @@ export const PATCH = withApiErrorHandling(async (request: Request, { params }: {
   const monthlySalaryEtb = salaryUnit === 'MONTH'
     ? salaryAmountEtb
     : Math.round((salaryAmountEtb * sessionHours * sessionsPerWeek * 4.33) / 50) * 50;
-  const result = await pool.query(
-    `UPDATE "TutoringOffer"
-     SET title = $2, "gradeLevel" = $3, "gradeLevels" = $4::text[],
-         subject = $5, subjects = $6::text[], "locationDetail" = $7,
-         "sessionsPerWeek" = $8, "sessionHours" = $9, "salaryUnit" = $10,
-         "salaryAmountEtb" = $11, "monthlySalaryEtb" = $12,
-         "preferredTutorGender" = $13, requirements = $14
-     WHERE id = $1`,
-    [id, title, grades[0], grades, parsedSubjects.values[0], parsedSubjects.values,
-      locationDetail, sessionsPerWeek, sessionHours, salaryUnit, salaryAmountEtb,
-      monthlySalaryEtb, preferredTutorGender, requirements],
-  );
-  if (!result.rowCount) return NextResponse.json({ error: 'not_found' }, { status: 404 });
-  const recorded = await recordOfferAuditEvent(Number(session.telegramId), id, 'OFFER_UPDATED', {
-    title, grades, subjects: parsedSubjects.values, locationDetail, monthlySalaryEtb,
-  });
-  if (!recorded) throw new Error('Could not record offer update audit event.');
-  return NextResponse.json({ ok: true });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query(
+      `UPDATE "TutoringOffer"
+       SET title = $2, "gradeLevel" = $3, "gradeLevels" = $4::text[],
+           subject = $5, subjects = $6::text[], "locationDetail" = $7,
+           "sessionsPerWeek" = $8, "sessionHours" = $9, "salaryUnit" = $10,
+           "salaryAmountEtb" = $11, "monthlySalaryEtb" = $12,
+           "preferredTutorGender" = $13, requirements = $14
+       WHERE id = $1 RETURNING id`,
+      [id, title, grades[0], grades, parsedSubjects.values[0], parsedSubjects.values,
+        locationDetail, sessionsPerWeek, sessionHours, salaryUnit, salaryAmountEtb,
+        monthlySalaryEtb, preferredTutorGender, requirements],
+    );
+    if (!result.rowCount) {
+      await client.query('ROLLBACK');
+      return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    }
+    const recorded = await recordOfferAuditEvent(Number(session.telegramId), id, 'OFFER_UPDATED', {
+      title, grades, subjects: parsedSubjects.values, locationDetail, monthlySalaryEtb,
+    }, client);
+    if (!recorded) throw new Error('Could not record offer update audit event.');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+  return NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
 }, 'mobile-business-offer-edit');
