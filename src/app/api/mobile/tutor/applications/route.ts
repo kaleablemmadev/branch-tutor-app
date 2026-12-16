@@ -9,8 +9,14 @@ export const GET = withApiErrorHandling(async (request: Request) => {
   const telegramId = Number(session.telegramId);
   const params = new URL(request.url).searchParams;
   const before = params.get('before');
-  const beforeOfferId = params.get('beforeOfferId');
-  if ((before && !Number.isFinite(Date.parse(before))) || (before && !beforeOfferId) || (!before && beforeOfferId)) {
+  const beforeOfferId = params.get('beforeOfferId')?.trim() ?? null;
+  const parsedBefore = before ? new Date(before) : null;
+  const validOfferId = beforeOfferId ? /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(beforeOfferId) : false;
+  if (
+    (before && (!parsedBefore || !Number.isFinite(parsedBefore.getTime()) || parsedBefore.toISOString() !== before)) ||
+    (before && !validOfferId) ||
+    (!before && beforeOfferId)
+  ) {
     return NextResponse.json({ error: 'invalid_cursor' }, { status: 400 });
   }
   const { rows } = await pool.query<{

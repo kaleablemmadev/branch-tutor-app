@@ -485,7 +485,7 @@ export default function App() {
   }, []);
 
   const loadTutorApplications = useCallback(async () => {
-    setTutorApplicationsLoading(true);
+    setTutorApplicationsLoading(true); setError('');
     try {
       const result = await api<TutorApplicationPage>('/api/mobile/tutor/applications');
       setTutorApplications(result.applications);
@@ -499,7 +499,7 @@ export default function App() {
     try {
       const params = new URLSearchParams(tutorApplicationsCursor);
       const result = await api<TutorApplicationPage>('/api/mobile/tutor/applications?' + params.toString());
-      setTutorApplications((current) => [...current, ...result.applications]);
+      setTutorApplications((current) => { const merged = new Map(current.map((item) => [item.offerId, item])); for (const item of result.applications) merged.set(item.offerId, item); return Array.from(merged.values()); });
       setTutorApplicationsCursor(result.nextCursor);
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not load older applications.'); }
     finally { setTutorApplicationsMoreLoading(false); }
@@ -1131,8 +1131,8 @@ export default function App() {
             {screenNotice ? <Text accessibilityRole="alert" style={styles.successNotice}>{screenNotice}</Text> : null}
             {activeTab === 'applications' ? <View style={styles.card}>
               <TextInput value={tutorApplicationQuery} onChangeText={setTutorApplicationQuery} placeholder="Search offer, business or area" style={styles.searchInput}/>
-              <View style={styles.stageButtons}>{['ALL','PENDING','ACCEPTED','REJECTED','WITHDRAWN'].map((status) => <Pressable key={status} onPress={() => setTutorApplicationStatus(status)} style={[styles.stageButton,tutorApplicationStatus === status && styles.roleTabActive]}><Text style={styles.stageButtonText}>{status === 'ALL' ? 'All' : status.toLowerCase()}</Text></Pressable>)}</View>
-              <Text style={styles.offerMeta}>{tutorApplications.filter((item) => (tutorApplicationStatus === 'ALL' || item.status === tutorApplicationStatus) && (!tutorApplicationQuery.trim() || (item.title + ' ' + item.organizationName + ' ' + item.subCity).toLowerCase().includes(tutorApplicationQuery.trim().toLowerCase()))).length} matching · {tutorApplications.length} loaded (latest 100)</Text>
+              <View style={styles.stageButtons}>{['ALL','PENDING','ACCEPTED','REJECTED','WITHDRAWN'].map((status) => <Pressable key={status} onPress={() => setTutorApplicationStatus(status)} style={[styles.stageButton,tutorApplicationStatus === status && styles.roleTabActive]}><Text style={styles.stageButtonText}>{status === 'ALL' ? 'All' : status.toLowerCase()}</Text></Pressable>)}</View><Pressable onPress={() => { setTutorApplicationQuery(''); setTutorApplicationStatus('ALL'); }} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Reset filters</Text></Pressable>
+              <Text style={styles.offerMeta}>{tutorApplications.filter((item) => (tutorApplicationStatus === 'ALL' || item.status === tutorApplicationStatus) && (!tutorApplicationQuery.trim() || (item.title + ' ' + item.organizationName + ' ' + item.subCity).toLowerCase().includes(tutorApplicationQuery.trim().toLowerCase()))).length} matching · {tutorApplications.length} loaded</Text>
               {tutorApplicationsLoading ? <ActivityIndicator color={GREEN}/> : tutorApplications.filter((item) => (tutorApplicationStatus === 'ALL' || item.status === tutorApplicationStatus) && (!tutorApplicationQuery.trim() || (item.title + ' ' + item.organizationName + ' ' + item.subCity).toLowerCase().includes(tutorApplicationQuery.trim().toLowerCase()))).length === 0 ? <EmptyState text={tutorApplications.length ? "No applications match these filters." : "You have not submitted any applications yet."}/> : tutorApplications.filter((item) => (tutorApplicationStatus === 'ALL' || item.status === tutorApplicationStatus) && (!tutorApplicationQuery.trim() || (item.title + ' ' + item.organizationName + ' ' + item.subCity).toLowerCase().includes(tutorApplicationQuery.trim().toLowerCase()))).map((item) => <View key={item.offerId} style={styles.applicantRow}>
                 <Text style={styles.offerTitle}>{item.title}</Text>
                 <Text style={styles.offerAgency}>{item.organizationName} · {item.subCity}</Text>
