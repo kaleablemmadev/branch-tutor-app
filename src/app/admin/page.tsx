@@ -325,6 +325,7 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
       </CardContent></Card>
       </>) : null}
       {tab === 'operations' ? (<>
+        <Card><CardContent className="flex flex-wrap items-center justify-between gap-3 p-5"><div><p className="font-semibold">Broadcast message</p><p className="text-sm text-muted-foreground">Send one message to businesses, tutors, parents or everyone.</p></div><Link href="/admin/broadcast" className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Compose</Link></CardContent></Card>
       <Card><CardContent className="space-y-4 p-5">
         <p className="font-semibold">Clean-up review</p>
         <p className="text-sm text-muted-foreground">{cleanup.staleOffers} open offers older than 30 days. {cleanup.quietTutors} tutors registered over 90 days ago with no application in 90 days. Review these and close or follow up. Nothing is removed automatically.</p>
