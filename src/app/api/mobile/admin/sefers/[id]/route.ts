@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { withApiErrorHandling } from '@/lib/api-handler';
 import { getSession } from '@/lib/session';
 import { pool } from '@/lib/db';
+import { sendTelegramMessage } from '@/lib/telegram';
 
 export const PATCH = withApiErrorHandling(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const session = await getSession();
@@ -42,6 +43,12 @@ export const PATCH = withApiErrorHandling(async (request: Request, { params }: {
         JSON.stringify({ seferId: rows[0].id, name: rows[0].name, subCity: rows[0].subCity })],
     );
     await client.query('COMMIT');
+    if (rows[0].proposedByTelegramId) {
+      const message = body.status === 'APPROVED'
+        ? 'Your sefer suggestion “' + rows[0].name + '” in ' + rows[0].subCity + ' has been approved.'
+        : 'Your sefer suggestion “' + rows[0].name + '” in ' + rows[0].subCity + ' was not approved.';
+      await sendTelegramMessage(Number(rows[0].proposedByTelegramId), message);
+    }
     return NextResponse.json({ ok: true, status: body.status });
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
