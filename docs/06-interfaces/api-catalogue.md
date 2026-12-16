@@ -8,6 +8,8 @@ This inventory is based on route handlers under src/app/api at baseline commit 9
 | /api/applicants/:offerId/:tutorId/pdf | GET | Signed-in session; applicant lookup enforces agency access |
 | /api/applications | POST | Signed-in tutor session |
 | /api/auth/logout | POST | Clears session cookie |
+| /api/auth/mobile/poll | GET | One-time confirmed Telegram login token; returns a signed native session credential |
+| /api/mobile/bootstrap | GET | Signed-in native client; returns role-scoped dashboard data |
 | /api/auth/poll | GET | One-time login token; no existing session required |
 | /api/auth/start | POST | Public login initiation with IP-hash rate limiting |
 | /api/business/offers/:id/external-invites | GET, POST, DELETE | Signed-in organization user with invites:manage permission |

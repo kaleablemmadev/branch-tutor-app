@@ -240,6 +240,7 @@ export default function App() {
         ) : null}
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        {roles.length === 0 ? <EmptyState text="This Telegram account is signed in but does not have a registered Branch Tutor workspace yet. Complete registration on the web app, then return here." /> : null}
 
         {activeRole === 'tutor' && tutor ? (
           <>
