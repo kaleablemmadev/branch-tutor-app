@@ -427,6 +427,7 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Building2 className="h-3 w-3" /> {o.agencyName}</p>
                   <div className="flex items-center gap-2">
                     <SaveButton offerId={o.id} initiallySaved={savedIds.includes(o.id)} online={online} />
+                    {o.seferId ? <TooFarButton offerId={o.id} online={online} onHidden={hideSefer} /> : null}
                     <ApplyButton t={t} offerId={o.id} initiallyApplied={appliedIds.includes(o.id)} hasPhone={hasPhone} online={online} />
                   </div>
                 </div>
