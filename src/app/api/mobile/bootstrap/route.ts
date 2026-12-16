@@ -4,9 +4,6 @@ import { getAccount } from '@/lib/account';
 import { getTutorProfile, searchOffers } from '@/lib/tutors';
 import { pool } from '@/lib/db';
 
-export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
-
 // A compact, read-only API contract for the native client.
 // Every dataset is scoped to the authenticated Telegram account.
 export async function GET() {
