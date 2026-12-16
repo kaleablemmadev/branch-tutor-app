@@ -11,10 +11,10 @@ export const PATCH = withApiErrorHandling(async (request: Request, { params }: {
     return NextResponse.json({ error: 'Not found.' }, { status: 404 });
   }
   const body = await request.json().catch(() => null) as { decision?: unknown; template?: unknown } | null;
-  if (!body || !['APPROVE', 'REJECT'].includes(String(body.decision))) {
+  if (!body || !['APPROVE', 'REJECT', 'REMIND'].includes(String(body.decision))) {
     return NextResponse.json({ error: 'invalid_decision' }, { status: 400 });
   }
-  const decision = body.decision as 'APPROVE' | 'REJECT';
+  const decision = body.decision as 'APPROVE' | 'REJECT' | 'REMIND';
   const template = typeof body.template === 'string' ? body.template.trim() : '';
   if (decision === 'APPROVE') {
     if (!template || template.length > 4000) return NextResponse.json({ error: 'template_required' }, { status: 400 });
@@ -25,6 +25,39 @@ export const PATCH = withApiErrorHandling(async (request: Request, { params }: {
   }
 
   const { id } = await params;
+  if (decision === 'REMIND') {
+    const { rows } = await pool.query<{ name: string; telegramUserId: string | null; auditRef: string; lastReminderAt: Date | null }>(
+      `SELECT o.name, o."telegramUserId"::text AS "telegramUserId", o."auditRef"::text AS "auditRef",
+         (SELECT max(e."createdAt") FROM "AuditEvent" e
+          WHERE e.action = 'BUSINESS_APPROVAL_REMINDER_SENT' AND e."entityRef" = o."auditRef") AS "lastReminderAt"
+       FROM "Organization" o WHERE o.id = $1 AND o.status = 'PENDING_APPROVAL'`,
+      [id],
+    );
+    const business = rows[0];
+    if (!business?.telegramUserId) return NextResponse.json({ error: 'business_not_pending_or_no_telegram' }, { status: 404 });
+    if (business.lastReminderAt && Date.now() - new Date(business.lastReminderAt).getTime() < 24 * 60 * 60 * 1000) {
+      return NextResponse.json({ error: 'reminder_cooldown' }, { status: 429 });
+    }
+    const token = process.env.BOT_TOKEN ?? process.env.TELEGRAM_BOT_TOKEN;
+    if (!token) return NextResponse.json({ error: 'telegram_not_configured' }, { status: 503 });
+    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: Number(business.telegramUserId), text: 'A quick update from NextTutor: your business registration is still awaiting review. You do not need to submit it again. We will notify you when the review is complete.' }),
+      cache: 'no-store',
+    });
+    const result = await response.json().catch(() => null) as { ok?: boolean } | null;
+    if (!response.ok || result?.ok !== true) return NextResponse.json({ error: 'telegram_delivery_failed' }, { status: 502 });
+    const { rows: admins } = await pool.query<{ auditRef: string }>(
+      'SELECT "auditRef"::text AS "auditRef" FROM "TelegramSubscriber" WHERE "telegramId" = $1 LIMIT 1', [adminId],
+    );
+    if (!admins[0]?.auditRef) return NextResponse.json({ error: 'admin_identity_missing' }, { status: 403 });
+    await pool.query(
+      `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
+       VALUES ($1::uuid, 'ADMIN', 'BUSINESS_APPROVAL_REMINDER_SENT', 'ORGANIZATION', $2::uuid, $3::jsonb)`,
+      [admins[0].auditRef, business.auditRef, JSON.stringify({ organizationId: id, organizationName: business.name, cooldownHours: 24 })],
+    );
+    return NextResponse.json({ ok: true, reminderSent: true });
+  }
   const client = await pool.connect();
   let business: { id: string; name: string; telegramUserId: string | null } | undefined;
   try {

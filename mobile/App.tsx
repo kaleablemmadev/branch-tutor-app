@@ -318,6 +318,15 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not update sefer proposal.'); }
     finally { setApplicantBusy(''); }
   }, [loadAdminOverview]);
+  const remindAdminBusiness = useCallback(async (id: string) => {
+    setApplicantBusy(id); setError('');
+    try {
+      await api('/api/mobile/admin/businesses/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ decision: 'REMIND' }) });
+      await loadAdminOverview();
+      setScreenNotice('Business review reminder sent.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not send reminder.'); }
+    finally { setApplicantBusy(''); }
+  }, [loadAdminOverview]);
   const decideAdminBusiness = useCallback(async (id: string, decision: 'APPROVE' | 'REJECT') => {
     const template = (adminBusinessTemplates[id] ?? DEFAULT_ADMIN_OFFER_TEMPLATE).trim();
     if (decision === 'APPROVE' && !template) { setError('An offer template is required to approve a business.'); return; }
@@ -1242,6 +1251,8 @@ export default function App() {
                   <Text style={styles.offerMeta}>@{business.telegramUsername || 'unknown'} · Owner: {business.ownerUsername ? '@' + business.ownerUsername : 'not listed'} · {business.postDestination} · Submitted {new Date(business.createdAt).toLocaleDateString()}</Text>
                   {business.postTemplate ? <View style={styles.inviteLink}><Text style={styles.offerMeta}>Current sample offer</Text><Text style={styles.offerMeta}>{business.postTemplate}</Text></View> : null}
                   <Text style={styles.offerMeta}>Supported placeholders: {'{TITLE}'}, {'{SUBJECT}'}, {'{GRADES}'}, {'{SUB_CITY}'}, {'{LOCATION}'}, {'{SESSIONS_PER_WEEK}'}, {'{HOURS_PER_SESSION}'}, {'{MONTHLY_SALARY}'}, {'{HOURLY_SALARY}'}, {'{SALARY}'}, {'{GENDER}'}, {'{REQUIREMENTS}'}, {'{CONTACT}'}, {'{AGENCY_NAME}'}, {'{STATUS}'}.</Text>
+                  <Text style={styles.offerMeta}>{business.lastReminderAt ? 'Last reminder: ' + new Date(business.lastReminderAt).toLocaleString() : 'No reminder sent yet'}</Text>
+                  <Pressable disabled={applicantBusy === business.id || Boolean(business.lastReminderAt && Date.now() - new Date(business.lastReminderAt).getTime() < 24*60*60*1000)} onPress={() => void remindAdminBusiness(business.id)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>{applicantBusy === business.id ? 'Sending…' : business.lastReminderAt && Date.now() - new Date(business.lastReminderAt).getTime() < 24*60*60*1000 ? 'Reminder cooldown active' : 'Send review reminder'}</Text></Pressable>
                   <TextInput multiline value={adminBusinessTemplates[business.id] ?? DEFAULT_ADMIN_OFFER_TEMPLATE} onChangeText={(value) => setAdminBusinessTemplates((current) => ({ ...current, [business.id]: value.slice(0,4000) }))} maxLength={4000} textAlignVertical="top" style={styles.searchInput} />
                   <View style={styles.actionRow}>
                     <Pressable disabled={applicantBusy === business.id} onPress={() => void decideAdminBusiness(business.id,'APPROVE')} style={styles.primarySmall}><Text style={styles.primarySmallText}>{applicantBusy === business.id ? 'Saving…' : 'Approve with template'}</Text></Pressable>
