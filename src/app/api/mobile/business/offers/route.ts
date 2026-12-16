@@ -22,7 +22,7 @@ async function requireOfferCreator() {
 
 export const GET = withApiErrorHandling(async () => {
   const auth = await requireOfferCreator();
-  if (auth.error) return auth.error;
+  if ('error' in auth) return auth.error;
   return NextResponse.json({
     options: {
       grades: GRADES,
@@ -37,7 +37,7 @@ export const GET = withApiErrorHandling(async () => {
 
 export const POST = withApiErrorHandling(async (request: Request) => {
   const auth = await requireOfferCreator();
-  if (auth.error) return auth.error;
+  if ('error' in auth) return auth.error;
   const body = await request.json().catch(() => null) as {
     grades?: unknown; subjects?: unknown; subCity?: unknown; seferId?: unknown;
     locationDetail?: unknown; sessionsPerWeek?: unknown; salaryUnit?: unknown;
