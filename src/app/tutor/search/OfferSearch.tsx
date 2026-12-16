@@ -316,7 +316,7 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
           <span><strong>{newCount}</strong> new since your last visit</span>
         </div>
       ) : null}
-      <div className="sticky top-0 z-10 -mx-5 space-y-3 bg-background/90 px-5 pb-3 pt-1 backdrop-blur">
+      <div className="sticky top-14 z-10 -mx-5 space-y-3 bg-background/90 px-5 pb-3 pt-1 backdrop-blur">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
