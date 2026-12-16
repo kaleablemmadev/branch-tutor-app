@@ -194,6 +194,8 @@ export default function App() {
   const [adminReportBusy, setAdminReportBusy] = useState('');
   const [adminTutorReason, setAdminTutorReason] = useState<Record<string, string>>({});
   const [adminBusinessTemplates, setAdminBusinessTemplates] = useState<Record<string, string>>({});
+  const [adminTutorQuery, setAdminTutorQuery] = useState('');
+  const [adminTutorStatusFilter, setAdminTutorStatusFilter] = useState<'ALL' | 'ACTIVE' | 'PAUSED'>('ALL');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
@@ -1259,9 +1261,11 @@ export default function App() {
                 <Pressable onPress={() => openWeb('/admin')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Review approvals</Text></Pressable>
               </View>
               <View style={styles.applicantRow}>
-                <SectionTitle title="Tutor account controls" detail={String(adminOverview.tutorAccounts.length) + ' shown'} />
+                <SectionTitle title="Tutor account controls" detail={String(adminOverview.tutorAccounts.filter((tutor) => (adminTutorStatusFilter === 'ALL' || tutor.status === adminTutorStatusFilter) && (!adminTutorQuery.trim() || (tutor.name + ' ' + (tutor.username ?? '') + ' ' + (tutor.subCity ?? '')).toLowerCase().includes(adminTutorQuery.trim().toLowerCase()))).length) + ' matching · ' + adminOverview.tutorAccounts.length + ' loaded'} />
                 <Text style={styles.offerMeta}>Pause or reactivate tutor accounts. Paused accounts can be reactivated; stopped accounts are excluded. Every change is audited.</Text>
-                {adminOverview.tutorAccounts.length ? adminOverview.tutorAccounts.map((tutor) => <View key={tutor.id} style={styles.applicantRow}>
+                <TextInput value={adminTutorQuery} onChangeText={setAdminTutorQuery} placeholder="Search tutor, username or area" style={styles.searchInput}/>
+                <View style={styles.stageButtons}>{(['ALL','ACTIVE','PAUSED'] as const).map((status) => <Pressable key={status} onPress={() => setAdminTutorStatusFilter(status)} style={[styles.stageButton,adminTutorStatusFilter === status && styles.roleTabActive]}><Text style={styles.stageButtonText}>{status === 'ALL' ? 'All' : status.toLowerCase()}</Text></Pressable>)}</View>
+                {adminOverview.tutorAccounts.filter((tutor) => (adminTutorStatusFilter === 'ALL' || tutor.status === adminTutorStatusFilter) && (!adminTutorQuery.trim() || (tutor.name + ' ' + (tutor.username ?? '') + ' ' + (tutor.subCity ?? '')).toLowerCase().includes(adminTutorQuery.trim().toLowerCase()))).length ? adminOverview.tutorAccounts.filter((tutor) => (adminTutorStatusFilter === 'ALL' || tutor.status === adminTutorStatusFilter) && (!adminTutorQuery.trim() || (tutor.name + ' ' + (tutor.username ?? '') + ' ' + (tutor.subCity ?? '')).toLowerCase().includes(adminTutorQuery.trim().toLowerCase()))).map((tutor) => <View key={tutor.id} style={styles.applicantRow}>
                   <Text style={styles.offerTitle}>{tutor.name}{tutor.username ? ' · @' + tutor.username : ''}</Text>
                   <Text style={styles.offerMeta}>{tutor.subCity || 'Location not set'} · {tutor.status.toLowerCase()} · Joined {new Date(tutor.createdAt).toLocaleDateString()}</Text>
                   {tutor.status === 'ACTIVE' ? <TextInput value={adminTutorReason[tutor.id] ?? ''} onChangeText={(value) => setAdminTutorReason((current) => ({ ...current, [tutor.id]: value.slice(0,250) }))} placeholder="Reason for pausing (required)" maxLength={250} style={styles.searchInput} /> : null}
