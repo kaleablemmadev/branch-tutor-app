@@ -1,3 +1,4 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { put } from '@vercel/blob';
 import { pool } from '@/lib/db';
@@ -5,7 +6,7 @@ import { getSession } from '@/lib/session';
 import { ALLOWED_TYPES, DOCUMENT_KINDS, MAX_BYTES, type DocumentKind } from '@/lib/documents';
 
 // Uploads one document to private storage and records it. Replaces the previous file of the same kind.
-export async function POST(request: Request) {
+export const POST = withApiErrorHandling(async (request: Request) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
 
@@ -53,4 +54,4 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json({ ok: true });
-}
+}, 'documents');
