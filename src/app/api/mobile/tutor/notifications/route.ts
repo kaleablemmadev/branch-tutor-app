@@ -12,6 +12,12 @@ export const GET = withApiErrorHandling(async (request: Request) => {
   const query = (params.get('q') ?? '').trim().slice(0, 80);
   const minPayRaw = Number(params.get('minPay') ?? 0);
   const minPay = Number.isFinite(minPayRaw) && minPayRaw > 0 ? Math.min(Math.floor(minPayRaw), 1000000) : 0;
+  const maxPayRaw = Number(params.get('maxPay') ?? 0);
+  const maxPay = Number.isFinite(maxPayRaw) && maxPayRaw > 0 ? Math.min(Math.floor(maxPayRaw), 1000000) : 0;
+  const typeRaw = params.get('type') ?? 'ALL';
+  const type = ['ALL', 'OFFER', 'PARENT_INTRODUCTION'].includes(typeRaw) ? typeRaw : 'ALL';
+  const sinceRaw = params.get('since') ?? 'ALL';
+  const sinceDays = ['7','30','90'].includes(sinceRaw) ? Number(sinceRaw) : 0;
   const { rows } = await pool.query(
     `SELECT n.id, n.type, n.payload->>'offerId' AS "offerId",
             n.payload->>'gradeLevel' AS "gradeLevel",
@@ -27,8 +33,11 @@ export const GET = withApiErrorHandling(async (request: Request) => {
             OR COALESCE(t."subCity", n.payload->>'subCity', '') ILIKE '%' || $3 || '%'
             OR COALESCE(n.payload->>'gradeLevel', '') ILIKE '%' || $3 || '%')
        AND ($4 = 0 OR (n.type = 'OFFER' AND t."monthlySalaryEtb" >= $4))
+       AND ($5 = 0 OR (n.type = 'OFFER' AND t."monthlySalaryEtb" <= $5))
+       AND ($6 = 'ALL' OR n.type = $6)
+       AND ($7 = 0 OR n."createdAt" >= now() - ($7 * interval '1 day'))
      ORDER BY n."createdAt" DESC LIMIT 100`,
-    [Number(session.telegramId), status, query, minPay],
+    [Number(session.telegramId), status, query, minPay, maxPay, type, sinceDays],
   );
   return NextResponse.json({ notifications: rows }, { headers: { 'Cache-Control': 'no-store' } });
 }, 'mobile-tutor-notifications');
