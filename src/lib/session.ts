@@ -47,7 +47,7 @@ export async function getSession(): Promise<{ telegramId: string } | null> {
 
   // Native clients keep this signed token in the platform's secure storage and send it as a bearer credential.
   const authorization = (await headers()).get('authorization');
-  const match = authorization?.match(/^Bearer\\s+(.+)$/i);
+  const match = authorization?.match(/^Bearer\s+(.+)$/i);
   return readSessionValue(match?.[1]);
 }
 

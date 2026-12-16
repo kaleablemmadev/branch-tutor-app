@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://branch-tutor-app.vercel.app').replace(/\/$/, '');
+const SESSION_KEY = 'branch-tutor-session';
 const GREEN = '#0b513b';
 const INK = '#17231e';
 const MUTED = '#68756e';
@@ -70,10 +71,15 @@ function money(offer: Offer) {
 }
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const sessionToken = await SecureStore.getItemAsync(SESSION_KEY);
   const response = await fetch(`${API_URL}${path}`, {
     ...init,
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...init.headers },
+    credentials: 'omit',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
+      ...init.headers,
+    },
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -130,8 +136,9 @@ export default function App() {
       await Linking.openURL(result.telegramUrl);
       for (let attempt = 0; attempt < result.expiresInMinutes * 30; attempt += 1) {
         await sleep(2000);
-        const status = await api<{ status: string }>(`/api/auth/poll?token=${encodeURIComponent(result.token)}`);
-        if (status.status === 'signed_in') {
+        const status = await api<{ status: string; sessionToken?: string }>(`/api/auth/mobile/poll?token=${encodeURIComponent(result.token)}`);
+        if (status.status === 'signed_in' && status.sessionToken) {
+          await SecureStore.setItemAsync(SESSION_KEY, status.sessionToken);
           await loadDashboard();
           setError('');
           return;
@@ -149,11 +156,7 @@ export default function App() {
   }, [loadDashboard]);
 
   const signOut = useCallback(async () => {
-    try {
-      await api('/api/auth/logout', { method: 'POST' });
-    } catch {
-      // Local state is cleared even if the network is temporarily unavailable.
-    }
+    await SecureStore.deleteItemAsync(SESSION_KEY).catch(() => undefined);
     setDashboard(null);
     setActiveRole('tutor');
   }, []);
