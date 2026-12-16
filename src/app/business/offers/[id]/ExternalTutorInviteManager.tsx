@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, Link2, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -15,16 +15,16 @@ export default function ExternalTutorInviteManager({ offerId, offerOpen }: { off
   const [copied, setCopied] = useState(false);
   const endpoint = `/api/business/offers/${offerId}/external-invites`;
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     const response = await fetch(endpoint);
     if (!response.ok) throw new Error('Could not load invitation links.');
     const data = await response.json() as { invites?: Invite[] };
     setInvites(data.invites ?? []);
-  }
+  }, [endpoint]);
 
   useEffect(() => {
     refresh().catch(() => setError('Could not load invitation links.'));
-  }, [endpoint]);
+  }, [refresh]);
 
   async function createInvite() {
     setBusy(true); setError(''); setUrl('');
