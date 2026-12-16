@@ -1,9 +1,10 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { ImageResponse } from 'next/og';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 
 // A shareable card for one open offer. No agency contact or tutor data is included.
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = withApiErrorHandling(async (_req: Request, { params }: { params: Promise<{ id: string }> }) => {
   const session = await getSession();
   if (!session) return new Response('Sign in first.', { status: 401 });
   const { id } = await params;
@@ -33,4 +34,4 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     ),
     { width: 1080, height: 1080 },
   );
-}
+}, 'card');
