@@ -3,18 +3,27 @@ import { withApiErrorHandling } from '@/lib/api-handler';
 import { getSession } from '@/lib/session';
 import { pool } from '@/lib/db';
 
-export const GET = withApiErrorHandling(async () => {
+export const GET = withApiErrorHandling(async (request: Request) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
+  const params = new URL(request.url).searchParams;
+  const before = params.get('before');
+  const beforeId = params.get('beforeId');
+  if ((before && !Number.isFinite(Date.parse(before))) || (before && !beforeId) || (!before && beforeId)) return NextResponse.json({ error: 'invalid_cursor' }, { status: 400 });
   const { rows: parents } = await pool.query<{ id: string }>('SELECT id FROM "Parent" WHERE "telegramId" = $1 LIMIT 1', [Number(session.telegramId)]);
   if (!parents[0]) return NextResponse.json({ error: 'not_registered' }, { status: 403 });
   const { rows } = await pool.query(
     `SELECT id, category, title, message, href, "createdAt", "readAt"
      FROM "ParentNotification" WHERE "parentId" = $1
-     ORDER BY "createdAt" DESC LIMIT 100`,
-    [parents[0].id],
+       AND ($2::timestamptz IS NULL OR ("createdAt", id::text) < ($2::timestamptz, $3::text))
+     ORDER BY "createdAt" DESC, id::text DESC LIMIT 31`,
+    [parents[0].id, before, beforeId],
   );
-  return NextResponse.json({ notifications: rows }, { headers: { 'Cache-Control': 'no-store' } });
+  const hasMore = rows.length > 30;
+  const notifications = hasMore ? rows.slice(0, 30) : rows;
+  const last = notifications[notifications.length - 1];
+  const nextCursor = hasMore && last ? { before: new Date(last.createdAt).toISOString(), beforeId: String(last.id) } : null;
+  return NextResponse.json({ notifications, nextCursor }, { headers: { 'Cache-Control': 'no-store' } });
 }, 'mobile-parent-notifications');
 
 export const PATCH = withApiErrorHandling(async (request: Request) => {
