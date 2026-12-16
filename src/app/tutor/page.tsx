@@ -60,7 +60,7 @@ async function TutorHome() {
   const { appliedIds, availableDays, savedIds } = statsRows[0];
 
   // Newest open offers first. Search and filters run on the device.
-  const rows = await searchOffers({ grades: [], areas: [], gender: null, tutorGender: profile.gender, tutorTelegramId: Number(session.telegramId) }, 100);
+  const rows = await searchOffers({ grades: [], areas: [], gender: null, tutorGender: profile.gender, tutorTelegramId: Number(session.telegramId), tutorSeferId: profile.seferId }, 100);
   const score = (o: (typeof rows)[number]) =>
     (profile.seferId && o.seferId === profile.seferId ? 4 : 0) +
     (o.subCity === profile.subCity ? 2 : 0) +
@@ -69,6 +69,7 @@ async function TutorHome() {
 
   const offers: OfferCard[] = rows.map((o) => ({
     id: o.id,
+    seferId: o.seferId,
     title: o.title,
     gradeLevels: o.gradeLevels,
     subCity: o.subCity,
