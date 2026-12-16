@@ -1,3 +1,4 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextRequest, NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 import { hashLoginToken, isWellFormedToken } from '@/lib/login-token';
@@ -5,7 +6,7 @@ import { SESSION_COOKIE, SESSION_MAX_AGE, createSessionValue } from '@/lib/sessi
 
 
 // Called by the app while waiting. Once the user confirms in Telegram, this marks the token used and signs them in.
-export async function GET(req: NextRequest) {
+export const GET = withApiErrorHandling(async (req: NextRequest) => {
   const token = req.nextUrl.searchParams.get('token') ?? '';
   if (!isWellFormedToken(token)) {
     return NextResponse.json({ status: 'invalid' }, { status: 400 });
@@ -38,4 +39,4 @@ export async function GET(req: NextRequest) {
     [hashLoginToken(token)],
   );
   return NextResponse.json({ status: pending.length ? 'waiting' : 'expired' });
-}
+}, 'poll');
