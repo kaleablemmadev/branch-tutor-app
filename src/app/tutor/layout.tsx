@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import WorkspaceNavigation from '@/components/WorkspaceNavigation';
 import TutorMobileNav from './TutorMobileNav';
 import PullToRefresh from './PullToRefresh';
 
