@@ -85,6 +85,7 @@ type AdminOverview = {
   notifications: { queued: number; sentToday: number; answeredToday: number; staleQueued: number };
   reports: { id: string; reason: string; createdAt: string; orgName: string | null; offerTitle: string | null }[];
   pendingBusinesses: { id: string; name: string; createdAt: string; telegramUsername: string | null }[];
+  seferProposals: { id: string; name: string; subCity: string; createdAt: string }[];
   audit: { action: string; actorType: string; entityType: string | null; createdAt: string }[];
 };
 const DOCUMENT_OPTIONS = [
@@ -294,6 +295,15 @@ export default function App() {
     setDashboard(data);
     setActiveRole((current) => data.user.roles.includes(current) ? current : data.user.roles[0] || 'tutor');
   }, []);
+  const updateAdminSefer = useCallback(async (id: string, status: 'APPROVED' | 'REJECTED') => {
+    setApplicantBusy(id); setError('');
+    try {
+      await api('/api/mobile/admin/sefers/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ status }) });
+      await loadAdminOverview();
+      setScreenNotice(status === 'APPROVED' ? 'Sefer proposal approved.' : 'Sefer proposal rejected.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not update sefer proposal.'); }
+    finally { setApplicantBusy(''); }
+  }, [loadAdminOverview]);
   const loadAdminOverview = useCallback(async () => {
     setAdminOverviewLoading(true);
     try { setAdminOverview(await api<AdminOverview>('/api/mobile/admin/overview')); }
@@ -1162,6 +1172,8 @@ export default function App() {
                 <Pressable onPress={() => openWeb('/admin')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Review approvals</Text></Pressable>
               </View>
               <View style={styles.applicantRow}>
+                <SectionTitle title="Pending sefer proposals" detail={String(adminOverview.seferProposals.length) + ' shown'} />
+                {adminOverview.seferProposals.length ? adminOverview.seferProposals.map((sefer) => <View key={sefer.id} style={styles.notificationRow}><View style={{flex:1}}><Text style={styles.offerTitle}>{sefer.name}</Text><Text style={styles.offerMeta}>{sefer.subCity} · {new Date(sefer.createdAt).toLocaleDateString()}</Text></View><View style={styles.stageButtons}><Pressable disabled={applicantBusy === sefer.id} onPress={() => void updateAdminSefer(sefer.id,'APPROVED')} style={styles.primarySmall}><Text style={styles.primarySmallText}>Approve</Text></Pressable><Pressable disabled={applicantBusy === sefer.id} onPress={() => void updateAdminSefer(sefer.id,'REJECTED')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Reject</Text></Pressable></View></View>) : <EmptyState text="No sefer proposals are waiting for review."/>}
                 <SectionTitle title="Open reports" detail={String(adminOverview.reports.length) + ' shown'} />
                 {adminOverview.reports.length ? adminOverview.reports.map((report) => <View key={report.id} style={styles.applicantRow}><Text style={styles.offerTitle}>{report.offerTitle || report.orgName || 'Platform report'}</Text><Text style={styles.offerMeta}>{report.reason}</Text><Text style={styles.offerMeta}>{new Date(report.createdAt).toLocaleString()}</Text>{adminReportAction === report.id ? <View style={styles.invitePanel}><Text style={styles.offerMeta}>Choose how to resolve this report.</Text><View style={styles.actionRow}><Pressable disabled={adminReportBusy === report.id} onPress={() => void updateAdminReport(report.id,'REVIEWED')} style={styles.primarySmall}><Text style={styles.primarySmallText}>{adminReportBusy === report.id ? 'Saving…' : 'Mark reviewed'}</Text></Pressable><Pressable disabled={adminReportBusy === report.id} onPress={() => void updateAdminReport(report.id,'DISMISSED')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Dismiss</Text></Pressable><Pressable onPress={() => setAdminReportAction('')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Cancel</Text></Pressable></View></View> : <View style={styles.actionRow}><Pressable onPress={() => setAdminReportAction(report.id)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Resolve report</Text></Pressable><Pressable onPress={() => openWeb('/admin?tab=reports')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Open details</Text></Pressable></View>}</View>) : <EmptyState text="No open reports."/>}
                 <Pressable onPress={() => openWeb('/admin?tab=reports')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Review reports</Text></Pressable>

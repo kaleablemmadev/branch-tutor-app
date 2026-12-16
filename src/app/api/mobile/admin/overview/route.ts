@@ -10,7 +10,7 @@ export const GET = withApiErrorHandling(async () => {
     return NextResponse.json({ error: 'Not found.' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
 
-  const [metricsResult, notificationResult, reportsResult, businessesResult, auditResult] = await Promise.all([
+  const [metricsResult, notificationResult, reportsResult, businessesResult, seferResult, auditResult] = await Promise.all([
     pool.query(`
       SELECT
         (SELECT count(*)::int FROM "TelegramSubscriber") AS tutors,
@@ -43,6 +43,10 @@ export const GET = withApiErrorHandling(async () => {
       ORDER BY "createdAt" ASC LIMIT 8
     `),
     pool.query(`
+      SELECT id, name, "subCity", "createdAt" FROM "Sefer"
+      WHERE status = 'PENDING' ORDER BY "createdAt" ASC LIMIT 8
+    `),
+    pool.query(`
       SELECT action, "actorType", "entityType", "createdAt"
       FROM "AuditEvent" ORDER BY "createdAt" DESC LIMIT 8
     `),
@@ -53,6 +57,7 @@ export const GET = withApiErrorHandling(async () => {
     notifications: notificationResult.rows[0],
     reports: reportsResult.rows,
     pendingBusinesses: businessesResult.rows,
+    seferProposals: seferResult.rows,
     audit: auditResult.rows,
   }, { headers: { 'Cache-Control': 'no-store' } });
 }, 'mobile-admin-overview');
