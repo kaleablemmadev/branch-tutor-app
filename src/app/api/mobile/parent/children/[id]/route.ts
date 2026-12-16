@@ -23,3 +23,27 @@ export const PATCH = withApiErrorHandling(async (request: Request, { params }: {
   );
   return NextResponse.json({ child: rows[0] });
 }, 'mobile-parent-child-rename');
+
+
+export const DELETE = withApiErrorHandling(async (_request: Request, { params }: { params: Promise<{ id: string }> }) => {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
+  const { id } = await params;
+  const { rows: parents } = await pool.query<{ id: string; auditRef: string }>('SELECT id, "auditRef" FROM "Parent" WHERE "telegramId" = $1 LIMIT 1', [Number(session.telegramId)]);
+  if (!parents[0]) return NextResponse.json({ error: 'not_registered' }, { status: 403 });
+  const { rows } = await pool.query<{ id: string }>(
+    `DELETE FROM "ParentChild" c WHERE c.id = $1 AND c."parentId" = $2
+     AND NOT EXISTS (SELECT 1 FROM "ParentRequest" r WHERE r."childId" = c.id AND r."parentId" = $2)
+     RETURNING c.id`,
+    [id, parents[0].id],
+  );
+  if (!rows[0]) {
+    const { rows: existing } = await pool.query<{ id: string }>('SELECT id FROM "ParentChild" WHERE id = $1 AND "parentId" = $2', [id, parents[0].id]);
+    return NextResponse.json({ error: existing[0] ? 'child_has_requests' : 'not_found' }, { status: existing[0] ? 409 : 404 });
+  }
+  await pool.query(
+    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef") VALUES ($1, 'PARENT', 'CHILD_PROFILE_DELETED', 'PARENT_CHILD', $2)`,
+    [parents[0].auditRef, id],
+  );
+  return NextResponse.json({ ok: true });
+}, 'mobile-parent-child-delete');
