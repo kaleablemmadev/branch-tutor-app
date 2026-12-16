@@ -12,7 +12,9 @@ export const GET = withApiErrorHandling(async (_request: Request, { params }: { 
   if (!allowed) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   const { rows } = await pool.query(
     `SELECT s."telegramId"::text AS id, COALESCE(s."firstName", 'Tutor') AS name,
-            s."subCity", a."pipelineStage" AS stage, a.status, a."createdAt",
+            s."subCity", s.grades, s.subjects, s.gender,
+            CASE WHEN a.status = 'ACCEPTED' AND a."phoneRevealedAt" IS NOT NULL THEN s."phoneNumber" ELSE NULL END AS phone,
+            a."pipelineStage" AS stage, a.status, a."createdAt",
             a."ownerNote", p."ownerConfirmedAt", p."tutorConfirmedAt"
      FROM "OfferApplication" a
      JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
