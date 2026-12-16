@@ -1,3 +1,4 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
@@ -8,7 +9,7 @@ import { getApplicant, DOC_LABEL } from '@/lib/applicants';
 const ORDER = ['TRANSCRIPT_9_12', 'MATRIC_8', 'MATRIC_12'];
 
 // One PDF with the tutor's uploaded documents, one per page, in a fixed order.
-export async function GET(_req: Request, { params }: { params: Promise<{ offerId: string; tutorId: string }> }) {
+export const GET = withApiErrorHandling(async (_req: Request, { params }: { params: Promise<{ offerId: string; tutorId: string }> }) => {
   const session = await getSession();
   if (!session) return new NextResponse('Sign in first.', { status: 401 });
   const { offerId, tutorId } = await params;
@@ -51,4 +52,4 @@ export async function GET(_req: Request, { params }: { params: Promise<{ offerId
       'Cache-Control': 'private, no-store',
     },
   });
-}
+}, 'pdf');
