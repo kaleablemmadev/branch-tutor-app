@@ -18,10 +18,10 @@ async function HomeContent() {
   const roles = rolesFor(t);
   return (
     <main className="wide mx-auto max-w-6xl space-y-10 sm:space-y-14">
-      <header className="rise flex items-center justify-between">
-        <Link href="/" className="inline-flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm"><BookOpenCheck className="h-5 w-5" /></span>
-          <span><span className="block text-base font-bold tracking-tight">Branch Tutor</span><span className="block text-[11px] font-medium text-muted-foreground">{t.tagline}</span></span>
+      <header className="rise flex items-center justify-between gap-4">
+        <Link href="/" aria-label="Branch Tutor home" className="inline-flex items-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.jpg" alt="Branch Tutor" width={72} height={72} className="h-16 w-16 rounded-2xl object-cover shadow-md ring-1 ring-emerald-900/10 transition hover:scale-105 sm:h-18 sm:w-18" />
         </Link>
         <div className="flex items-center gap-2"><InstallAppButton /><Button asChild variant="outline" size="sm"><Link href="/signin">Sign in</Link></Button></div>
       </header>
@@ -30,8 +30,6 @@ async function HomeContent() {
         <div className="pointer-events-none absolute -right-16 -top-20 -z-10 h-80 w-80 rounded-full border border-white/10" />
         <div className="pointer-events-none absolute -right-2 -top-6 -z-10 h-56 w-56 rounded-full border border-white/10" />
         <div className="max-w-3xl space-y-5">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.jpg" alt="Branch Tutor logo" width={64} height={64} className="h-16 w-16 rounded-2xl bg-white/90 object-cover shadow-lg ring-1 ring-white/30" />
           <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-emerald-50"><BookOpenCheck className="h-3.5 w-3.5" /> A better way to learn together</span>
           <h1 className="text-4xl font-semibold leading-[1.12] tracking-tight sm:text-5xl lg:text-6xl">Great learning starts with the <span className="text-emerald-200">right connection.</span></h1>
           <p className="max-w-2xl text-base leading-7 text-emerald-50/80 sm:text-lg">Branch Tutor brings tutors, families and tutoring businesses into one connected learning community.</p>
@@ -67,7 +65,7 @@ async function HomeContent() {
       </section>
 
       <div className="flex justify-center"><LanguageToggle label={t.language} next={lang === 'am' ? 'en' : 'am'} /></div>
-      <footer className="border-t border-border pt-5 text-center text-xs text-muted-foreground">A connected learning community · Branch Tutor</footer>
+      <footer className="border-t border-border pt-5 text-center text-xs text-muted-foreground">Branch Tutor · {t.tagline}</footer>
     </main>
   );
 }

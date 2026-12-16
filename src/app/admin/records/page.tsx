@@ -5,6 +5,8 @@ import { connection } from 'next/server';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { resumePausedOffer, closePausedOffer } from './actions';
 
 // Read-only admin lists. Paused offers are open offers whose channel posts keep failing, as in the bot.
 const MAX_POST_FAILURES = 5; // Must match the bot's reposts.ts
@@ -32,7 +34,7 @@ async function RecordsContent({ searchParams }: { searchParams: Promise<{ view?:
   let rows: Record<string, string | number | null>[] = [];
   if (view === 'paused') {
     rows = (await pool.query(
-      `SELECT t.title, t."subCity", o.name AS business, t."postedAt"
+      `SELECT t.id, t.title, t."subCity", o.name AS business, t."postedAt", t."postFailures"
        FROM "TutoringOffer" t JOIN "Organization" o ON o.id = t."organizationId"
        WHERE t.status = 'OPEN' AND t."postFailures" >= $1 ORDER BY t."postedAt" DESC LIMIT 200`,
       [MAX_POST_FAILURES],
@@ -75,7 +77,11 @@ async function RecordsContent({ searchParams }: { searchParams: Promise<{ view?:
               {view === 'paused' ? (
                 <>
                   <p className="font-medium">{String(r.title)}</p>
-                  <p className="text-xs text-muted-foreground">{String(r.business)} · {String(r.subCity)} · posted {new Date(String(r.postedAt)).toLocaleDateString('en-GB')}</p>
+                  <p className="text-xs text-muted-foreground">{String(r.business)} · {String(r.subCity)} · posted {new Date(String(r.postedAt)).toLocaleDateString('en-GB')} · {String(r.postFailures)} failed posts</p>
+                  <div className="mt-2 flex gap-2">
+                    <form action={resumePausedOffer}><input type="hidden" name="id" value={String(r.id)} /><Button type="submit" size="sm" variant="outline">Retry posting</Button></form>
+                    <form action={closePausedOffer}><input type="hidden" name="id" value={String(r.id)} /><Button type="submit" size="sm" variant="outline">Close offer</Button></form>
+                  </div>
                 </>
               ) : null}
               {view === 'feedback' ? (
