@@ -1,7 +1,7 @@
 import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
-import { getBusinessAccess } from '@/lib/business-access';
+import { getBusinessAccess, type BusinessAccess } from '@/lib/business-access';
 import { pool } from '@/lib/db';
 import { GRADES } from '@/lib/curriculum';
 import { SUB_CITIES } from '@/lib/areas';
@@ -10,19 +10,22 @@ import { parseSubjects } from '@/lib/tutor-rules';
 
 const SESSION_OPTIONS = [2, 3, 4, 5] as const;
 
-async function requireOfferCreator() {
+async function requireOfferCreator(): Promise<
+  | { ok: false; response: NextResponse }
+  | { ok: true; session: { telegramId: string }; access: BusinessAccess }
+> {
   const session = await getSession();
-  if (!session) return { error: NextResponse.json({ error: 'signin' }, { status: 401 }) };
+  if (!session) return { ok: false, response: NextResponse.json({ error: 'signin' }, { status: 401 }) };
   const access = await getBusinessAccess(session.telegramId);
   if (!access || !access.permissions.includes('offers:create') || !['ACTIVE', 'TRIAL'].includes(access.status)) {
-    return { error: NextResponse.json({ error: 'not_allowed' }, { status: 403 }) };
+    return { ok: false, response: NextResponse.json({ error: 'not_allowed' }, { status: 403 }) };
   }
-  return { session, access };
+  return { ok: true, session, access };
 }
 
 export const GET = withApiErrorHandling(async () => {
   const auth = await requireOfferCreator();
-  if ('error' in auth) return auth.error;
+  if (!auth.ok) return auth.response;
   return NextResponse.json({
     options: {
       grades: GRADES,
@@ -37,7 +40,7 @@ export const GET = withApiErrorHandling(async () => {
 
 export const POST = withApiErrorHandling(async (request: Request) => {
   const auth = await requireOfferCreator();
-  if ('error' in auth) return auth.error;
+  if (!auth.ok) return auth.response;
   const body = await request.json().catch(() => null) as {
     grades?: unknown; subjects?: unknown; subCity?: unknown; seferId?: unknown;
     locationDetail?: unknown; sessionsPerWeek?: unknown; salaryUnit?: unknown;
