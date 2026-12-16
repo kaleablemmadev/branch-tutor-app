@@ -26,37 +26,73 @@ export const PATCH = withApiErrorHandling(async (request: Request, { params }: {
 
   const { id } = await params;
   if (decision === 'REMIND') {
-    const { rows } = await pool.query<{ name: string; telegramUserId: string | null; auditRef: string; lastReminderAt: Date | null }>(
-      `SELECT o.name, o."telegramUserId"::text AS "telegramUserId", o."auditRef"::text AS "auditRef",
-         (SELECT max(e."createdAt") FROM "AuditEvent" e
-          WHERE e.action = 'BUSINESS_APPROVAL_REMINDER_SENT' AND e."entityRef" = o."auditRef") AS "lastReminderAt"
-       FROM "Organization" o WHERE o.id = $1 AND o.status = 'PENDING_APPROVAL'`,
-      [id],
-    );
-    const business = rows[0];
-    if (!business?.telegramUserId) return NextResponse.json({ error: 'business_not_pending_or_no_telegram' }, { status: 404 });
-    if (business.lastReminderAt && Date.now() - new Date(business.lastReminderAt).getTime() < 24 * 60 * 60 * 1000) {
-      return NextResponse.json({ error: 'reminder_cooldown' }, { status: 429 });
-    }
     const token = process.env.BOT_TOKEN ?? process.env.TELEGRAM_BOT_TOKEN;
     if (!token) return NextResponse.json({ error: 'telegram_not_configured' }, { status: 503 });
-    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ chat_id: Number(business.telegramUserId), text: 'A quick update from NextTutor: your business registration is still awaiting review. You do not need to submit it again. We will notify you when the review is complete.' }),
-      cache: 'no-store',
-    });
-    const result = await response.json().catch(() => null) as { ok?: boolean } | null;
-    if (!response.ok || result?.ok !== true) return NextResponse.json({ error: 'telegram_delivery_failed' }, { status: 502 });
-    const { rows: admins } = await pool.query<{ auditRef: string }>(
-      'SELECT "auditRef"::text AS "auditRef" FROM "TelegramSubscriber" WHERE "telegramId" = $1 LIMIT 1', [adminId],
-    );
-    if (!admins[0]?.auditRef) return NextResponse.json({ error: 'admin_identity_missing' }, { status: 403 });
-    await pool.query(
-      `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
-       VALUES ($1::uuid, 'ADMIN', 'BUSINESS_APPROVAL_REMINDER_SENT', 'ORGANIZATION', $2::uuid, $3::jsonb)`,
-      [admins[0].auditRef, business.auditRef, JSON.stringify({ organizationId: id, organizationName: business.name, cooldownHours: 24 })],
-    );
-    return NextResponse.json({ ok: true, reminderSent: true });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query<{
+        name: string; telegramUserId: string | null; auditRef: string; lastReminderAt: Date | null;
+      }>(
+        `SELECT o.name, o."telegramUserId"::text AS "telegramUserId", o."auditRef"::text AS "auditRef",
+           (SELECT max(e."createdAt") FROM "AuditEvent" e
+            WHERE e.action = 'BUSINESS_APPROVAL_REMINDER_SENT' AND e."entityRef" = o."auditRef") AS "lastReminderAt"
+         FROM "Organization" o WHERE o.id = $1 AND o.status = 'PENDING_APPROVAL'
+         FOR UPDATE OF o`,
+        [id],
+      );
+      const business = rows[0];
+      if (!business?.telegramUserId) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ error: 'business_not_pending_or_no_telegram' }, { status: 404 });
+      }
+      if (business.lastReminderAt && Date.now() - new Date(business.lastReminderAt).getTime() < 24 * 60 * 60 * 1000) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ error: 'reminder_cooldown' }, { status: 429 });
+      }
+      const { rows: admins } = await client.query<{ auditRef: string }>(
+        'SELECT "auditRef"::text AS "auditRef" FROM "TelegramSubscriber" WHERE "telegramId" = $1 LIMIT 1',
+        [adminId],
+      );
+      if (!admins[0]?.auditRef) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ error: 'admin_identity_missing' }, { status: 403 });
+      }
+      let delivered = false;
+      try {
+        const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: Number(business.telegramUserId),
+            text: 'A quick update from NextTutor: your business registration is still awaiting review. You do not need to submit it again. We will notify you when the review is complete.',
+          }),
+          cache: 'no-store',
+          signal: AbortSignal.timeout(10000),
+        });
+        const result = await response.json().catch(() => null) as { ok?: boolean } | null;
+        delivered = response.ok && result?.ok === true;
+      } catch (error) {
+        console.error('Business approval reminder delivery failed.', error);
+      }
+      if (!delivered) {
+        await client.query('ROLLBACK');
+        return NextResponse.json({ error: 'telegram_delivery_failed' }, { status: 502 });
+      }
+      await client.query(
+        `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef", metadata)
+         VALUES ($1::uuid, 'ADMIN', 'BUSINESS_APPROVAL_REMINDER_SENT', 'ORGANIZATION', $2::uuid, $3::jsonb)`,
+        [admins[0].auditRef, business.auditRef,
+          JSON.stringify({ organizationId: id, organizationName: business.name, cooldownHours: 24 })],
+      );
+      await client.query('COMMIT');
+      return NextResponse.json({ ok: true, reminderSent: true });
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   }
   const client = await pool.connect();
   let business: { id: string; name: string; telegramUserId: string | null } | undefined;
