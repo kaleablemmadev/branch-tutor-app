@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as ImagePicker from 'expo-image-picker';
 import {
   ActivityIndicator,
+  BackHandler,
   Linking,
   Image,
   TextInput,
@@ -380,6 +381,33 @@ export default function App() {
     finally { setAdminReportBusy(''); }
   }, [loadAdminOverview]);
 
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (activeParentRequest) { setActiveParentRequest(null); return true; }
+      if (editingBusinessOffer) { setEditingBusinessOffer(null); return true; }
+      if (businessOfferFormOpened) { setBusinessOfferFormOpened(false); setBusinessOfferNeedsSimilarConfirmation(false); return true; }
+      if (invitesOpened) { setInvitesOpened(false); return true; }
+      if (businessParentRequestsOpened) { setBusinessParentRequestsOpened(false); return true; }
+      if (businessTeamOpened) { setBusinessTeamOpened(false); return true; }
+      if (tutorProfileOpened) { setTutorProfileOpened(false); return true; }
+      if (tutorSettingsOpened) { setTutorSettingsOpened(false); return true; }
+      if (documentsOpened) { setDocumentsOpened(false); setDocumentDeleteConfirm(''); return true; }
+      if (settingsOpened) { setSettingsOpened(false); return true; }
+      if (notificationsOpened) { setNotificationsOpened(false); return true; }
+      if (childrenOpened) { setChildrenOpened(false); setEditingChildId(null); return true; }
+      if (parentRequestFormOpened) { setParentRequestFormOpened(false); return true; }
+      if (activeBusinessOfferId) { setActiveBusinessOfferId(''); setBusinessApplicants([]); return true; }
+      if (activeTab !== 'home') { setActiveTab('home'); return true; }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [
+    activeParentRequest, editingBusinessOffer, businessOfferFormOpened, invitesOpened,
+    businessParentRequestsOpened, businessTeamOpened, tutorProfileOpened, tutorSettingsOpened,
+    documentsOpened, settingsOpened, notificationsOpened, childrenOpened,
+    parentRequestFormOpened, activeBusinessOfferId, activeTab,
+  ]);
 
   useEffect(() => {
     loadDashboard()
