@@ -112,7 +112,7 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       lastError = error instanceof Error && error.name !== 'AbortError'
         ? error
         : new Error('The connection timed out. Please try again.');
-      if (!canRetry || attempt >= 2 || (error instanceof Error && error.name !== 'AbortError' && !/network|connect|timed out|fetch failed/i.test(error.message))) {
+      if (!canRetry || attempt >= 2 || (error instanceof Error && error.name !== 'AbortError' && !/network|connect|timed out|fetch failed|temporarily unavailable/i.test(error.message))) {
         throw lastError;
       }
       await sleep(500 * (2 ** attempt));
@@ -271,7 +271,7 @@ export default function App() {
           </ScrollView>
         ) : null}
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? <View style={styles.errorBox}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={refresh} disabled={refreshing} style={styles.retryButton}><Text style={styles.retryButtonText}>{refreshing ? 'Refreshing…' : 'Refresh dashboard'}</Text></Pressable></View>}
         {roles.length === 0 ? <EmptyState text="This Telegram account is signed in but does not have a registered Branch Tutor workspace yet. Complete registration on the web app, then return here." /> : null}
 
         {activeRole === 'tutor' && tutor ? (
@@ -436,6 +436,9 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.55 },
   pressed: { opacity: 0.8 },
   error: { color: '#a52a2a', backgroundColor: '#fff0f0', borderColor: '#f0caca', borderWidth: 1, borderRadius: 12, padding: 12, fontSize: 13, lineHeight: 19 },
+  errorBox: { gap: 8 },
+  retryButton: { alignSelf: 'flex-start', minHeight: 38, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: BORDER, backgroundColor: SURFACE },
+  retryButtonText: { color: GREEN, fontSize: 12, fontWeight: '800' },
   empty: { padding: 22, borderRadius: 16, borderWidth: 1, borderColor: BORDER, backgroundColor: SURFACE },
   emptyText: { color: MUTED, textAlign: 'center', fontSize: 13, lineHeight: 20 },
   helperText: { color: MUTED, fontSize: 12, lineHeight: 18, paddingHorizontal: 2 },
