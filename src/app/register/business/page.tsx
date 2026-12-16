@@ -1,5 +1,4 @@
 import { Suspense } from 'react';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/session';
 import { getAccount } from '@/lib/account';
@@ -7,8 +6,6 @@ import { saveBusiness } from './actions';
 import BusinessFields from './BusinessFields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Clock, CheckCircle2 } from 'lucide-react';
 import { getStrings } from '@/lib/i18n';
 
 const ERRORS: Record<string, string> = {
@@ -26,33 +23,8 @@ async function BusinessRegistration({ error }: { error?: string }) {
 
   const account = (await getAccount(session.telegramId)).business;
 
-  if (account) {
-    const pending = account.status === 'PENDING_APPROVAL';
-    return (
-      <main className="space-y-6">
-        <header className="rise space-y-2">
-          <p className="text-sm font-medium text-primary">Business</p>
-          <h1 className="text-3xl font-semibold tracking-tight">{account.name}</h1>
-          <Badge variant={pending ? 'warning' : 'success'} className="gap-1">
-            {pending ? <Clock className="h-3 w-3" /> : <CheckCircle2 className="h-3 w-3" />}
-            {pending ? 'Waiting for approval' : account.status === 'TRIAL' ? 'Free trial' : 'Approved'}
-          </Badge>
-        </header>
-        <Card>
-          <CardContent className="p-5 text-sm text-muted-foreground">
-            {pending
-              ? 'An admin is reviewing your business. You can post offers once it is approved. We will message you on Telegram.'
-              : (
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <span>{t.regActive}</span>
-                  <Button asChild size="lg" className="shrink-0"><Link href="/business/offers/new">Create an offer</Link></Button>
-                </div>
-              )}
-          </CardContent>
-        </Card>
-      </main>
-    );
-  }
+  // Already registered: go straight to the business home (it shows pending or active state).
+  if (account) redirect('/business');
 
   return (
     <main className="space-y-8">
