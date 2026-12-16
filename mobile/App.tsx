@@ -50,6 +50,8 @@ type RequestItem = {
   budgetEtb: number | null;
   createdAt: string;
 };
+type ParentChild = { id: string; name: string; requestCount: number };
+type BusinessApplicant = { id: string; name: string; subCity: string | null; stage: string; status: string; createdAt: string };
 type Dashboard = {
   user: { displayName: string; roles: string[] };
   tutor: null | {
@@ -153,6 +155,16 @@ export default function App() {
   const [notificationLoading, setNotificationLoading] = useState(false);
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [screenNotice, setScreenNotice] = useState('');
+  const [parentChildren, setParentChildren] = useState<ParentChild[]>([]);
+  const [childName, setChildName] = useState('');
+  const [editingChildId, setEditingChildId] = useState<string | null>(null);
+  const [childrenLoading, setChildrenLoading] = useState(false);
+  const [childrenOpened, setChildrenOpened] = useState(false);
+  const [childrenBusy, setChildrenBusy] = useState(false);
+  const [activeBusinessOfferId, setActiveBusinessOfferId] = useState('');
+  const [businessApplicants, setBusinessApplicants] = useState<BusinessApplicant[]>([]);
+  const [applicantsLoading, setApplicantsLoading] = useState(false);
+  const [applicantBusy, setApplicantBusy] = useState('');
 
   const loadDashboard = useCallback(async () => {
     const data = await api<Dashboard>('/api/mobile/bootstrap');
@@ -245,6 +257,47 @@ export default function App() {
     }
   }, [loadDashboard]);
 
+  const loadParentChildren = useCallback(async () => {
+    setChildrenLoading(true);
+    try { const result = await api<{ children: ParentChild[] }>('/api/mobile/parent/children'); setParentChildren(result.children); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Could not load child profiles.'); }
+    finally { setChildrenLoading(false); }
+  }, []);
+  const saveParentChild = useCallback(async (name: string, childId?: string) => {
+    setChildrenBusy(true); setError('');
+    try {
+      await api(childId ? '/api/mobile/parent/children/' + encodeURIComponent(childId) : '/api/mobile/parent/children', {
+        method: childId ? 'PATCH' : 'POST', body: JSON.stringify({ name }),
+      });
+      setChildName(''); setEditingChildId(null); await loadParentChildren();
+      setScreenNotice(childId ? 'Child profile updated.' : 'Child profile added.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not save child profile.'); }
+    finally { setChildrenBusy(false); }
+  }, [loadParentChildren]);
+  const updateParentRequestStatus = useCallback(async (requestId: string, status: 'OPEN' | 'CLOSED') => {
+    setApplicantBusy(requestId); setError('');
+    try {
+      await api('/api/mobile/parent/requests/' + encodeURIComponent(requestId), { method: 'PATCH', body: JSON.stringify({ status }) });
+      await loadDashboard(); setScreenNotice(status === 'CLOSED' ? 'Request closed.' : 'Request reopened.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not update request.'); }
+    finally { setApplicantBusy(''); }
+  }, [loadDashboard]);
+  const loadBusinessApplicants = useCallback(async (offerId: string) => {
+    setActiveBusinessOfferId(offerId); setApplicantsLoading(true); setError('');
+    try { const result = await api<{ applicants: BusinessApplicant[] }>('/api/business/offers/' + encodeURIComponent(offerId) + '/applicants'); setBusinessApplicants(result.applicants); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Could not load applicants.'); }
+    finally { setApplicantsLoading(false); }
+  }, []);
+  const updateBusinessApplicant = useCallback(async (tutorId: string, stage: string) => {
+    if (!activeBusinessOfferId) return;
+    setApplicantBusy(tutorId); setError('');
+    try {
+      await api('/api/business/offers/' + encodeURIComponent(activeBusinessOfferId) + '/applicants/' + encodeURIComponent(tutorId), { method: 'PATCH', body: JSON.stringify({ stage }) });
+      const result = await api<{ applicants: BusinessApplicant[] }>('/api/business/offers/' + encodeURIComponent(activeBusinessOfferId) + '/applicants');
+      setBusinessApplicants(result.applicants); await loadDashboard(); setScreenNotice('Applicant stage updated.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not update applicant.'); }
+    finally { setApplicantBusy(''); }
+  }, [activeBusinessOfferId, loadDashboard]);
   const loadAvailability = useCallback(async () => {
     setAvailabilityLoading(true);
     try { const result = await api<{ days: DayAvailability[] }>('/api/mobile/availability'); setAvailability(result.days); }
@@ -420,6 +473,7 @@ export default function App() {
               <WorkspaceAction title="Parent requests" detail="Review family tutoring requests" onPress={() => openWeb('/business/parent-requests')} />
               <WorkspaceAction title="Offer templates" detail="Reuse saved offer templates" onPress={() => openWeb('/business/template')} />
             </View>
+            {activeBusinessOfferId ? <View style={styles.card}><View style={styles.actionRow}><Text style={styles.sectionTitle}>Applicant review</Text><Pressable onPress={() => { setActiveBusinessOfferId(''); setBusinessApplicants([]); }}><Text style={styles.retryButtonText}>Close</Text></Pressable></View>{applicantsLoading ? <ActivityIndicator color={GREEN}/> : businessApplicants.length === 0 ? <EmptyState text="No registered applicants are available for this offer."/> : businessApplicants.map((applicant) => <View key={applicant.id} style={styles.applicantRow}><Text style={styles.offerTitle}>{applicant.name}</Text><Text style={styles.offerMeta}>{applicant.subCity || 'Location not set'} · {applicant.stage.toLowerCase().replaceAll('_',' ')}</Text><View style={styles.stageButtons}>{(['REVIEWING','SHORTLISTED','ACCEPTED','REJECTED'] as const).map((stage) => <Pressable key={stage} disabled={applicantBusy === applicant.id || applicant.stage === stage} onPress={() => void updateBusinessApplicant(applicant.id, stage)} style={[styles.stageButton,(applicant.stage === stage || applicantBusy === applicant.id) && styles.disabled]}><Text style={styles.stageButtonText}>{stage === 'REVIEWING' ? 'Review' : stage === 'SHORTLISTED' ? 'Shortlist' : stage === 'ACCEPTED' ? 'Accept' : 'Reject'}</Text></Pressable>)}</View></View>)}</View> : null}
             <SectionTitle title="Your offers" detail={`${business.offers.length} recent`} />
             {business.offers.length === 0 ? <EmptyState text="No offers have been created yet. Create your first offer to start receiving tutor applications." /> : business.offers.map((offer) => (
               <View key={offer.id} style={styles.card}>
@@ -427,7 +481,7 @@ export default function App() {
                 <Text style={styles.offerAgency}>{offer.subCity} · {offer.status.toLowerCase()}</Text>
                 <Text style={styles.offerMeta}>{offer.applicants} applicants</Text>
                 <View style={styles.actionRow}>
-                  <Pressable onPress={() => openWeb(`/business/offers/${encodeURIComponent(offer.id)}`)} style={styles.primarySmall}><Text style={styles.primarySmallText}>Review applicants</Text></Pressable>
+                  <Pressable onPress={() => void loadBusinessApplicants(offer.id)} style={styles.primarySmall}><Text style={styles.primarySmallText}>Review applicants</Text></Pressable>
                   <Pressable onPress={() => openWeb(`/business/offers/${encodeURIComponent(offer.id)}/edit`)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Edit offer</Text></Pressable>
                 </View>
               </View>
@@ -451,17 +505,18 @@ export default function App() {
             <SectionTitle title="Family actions" detail="Workspace" />
             <View style={styles.actionGrid}>
               <WorkspaceAction title="New request" detail="Find tutoring support" onPress={() => openWeb('/register/parent')} />
-              <WorkspaceAction title="Children" detail="Manage family profiles" onPress={() => openWeb('/parent/children')} />
+              <WorkspaceAction title="Children" detail="Manage family profiles" onPress={() => { setChildrenOpened(true); void loadParentChildren(); }} />
               <WorkspaceAction title="Notifications" detail="Read agency and tutor updates" onPress={() => openWeb('/parent/notifications')} />
               <WorkspaceAction title="Settings" detail="Contact details and help" onPress={() => openWeb('/parent/settings')} />
             </View>
+            {childrenOpened ? <View style={styles.card}><SectionTitle title="Children" detail={`${parentChildren.length} profiles`} />{childrenLoading ? <ActivityIndicator color={GREEN}/> : parentChildren.length === 0 ? <Text style={styles.offerMeta}>No child profiles yet. Add one below.</Text> : parentChildren.map((child) => <View key={child.id} style={styles.childRow}><View style={{flex:1}}><Text style={styles.offerTitle}>{child.name}</Text><Text style={styles.offerMeta}>{child.requestCount} requests</Text></View><Pressable disabled={childrenBusy} onPress={() => { setEditingChildId(child.id); setChildName(child.name); }} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Rename</Text></Pressable></View>)}<TextInput value={childName} onChangeText={setChildName} placeholder="Child name or nickname" maxLength={60} style={styles.searchInput}/><Pressable disabled={childrenBusy || !childName.trim()} onPress={() => void saveParentChild(childName, editingChildId || undefined)} style={[styles.primaryButton,(childrenBusy || !childName.trim()) && styles.disabled]}>{childrenBusy ? <ActivityIndicator color="#fff"/> : <Text style={styles.primaryButtonText}>{editingChildId ? 'Save child changes' : 'Add child profile'}</Text>}</Pressable></View> : null}
             <SectionTitle title="Recent requests" detail={`${parent.requests.length} total`} />
             {parent.requests.length === 0 ? <EmptyState text="You have not created a tutoring request yet. Start with a new request or add a child profile." /> : parent.requests.map((request) => (
               <View key={request.id} style={styles.card}>
                 <Text style={styles.offerTitle}>{request.childName ? `${request.childName} · ` : ''}{request.gradeLevel}</Text>
                 <Text style={styles.offerAgency}>{request.subCity} · {request.status.toLowerCase()}</Text>
                 <Text style={styles.offerMeta}>{request.sessionsPerWeek} sessions per week · {request.budgetEtb == null ? 'Budget not set' : `${Number(request.budgetEtb).toLocaleString()} ETB`}</Text>
-                <Pressable onPress={() => openWeb(`/parent/${encodeURIComponent(request.id)}`)} style={styles.primarySmall}><Text style={styles.primarySmallText}>View progress and responses</Text></Pressable>
+                <View style={styles.actionRow}><Pressable onPress={() => openWeb(`/parent/${encodeURIComponent(request.id)}`)} style={styles.primarySmall}><Text style={styles.primarySmallText}>View progress</Text></Pressable><Pressable disabled={applicantBusy === request.id || !['OPEN','CLOSED'].includes(request.status)} onPress={() => void updateParentRequestStatus(request.id, request.status === 'OPEN' ? 'CLOSED' : 'OPEN')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>{applicantBusy === request.id ? 'Saving…' : request.status === 'OPEN' ? 'Close request' : request.status === 'CLOSED' ? 'Reopen' : 'Locked'}</Text></Pressable></View>
               </View>
             ))}
             <Text style={styles.helperText}>Request creation, child-profile editing, tutor introductions, progress history and feedback use the authenticated parent workspace.</Text>
@@ -571,5 +626,10 @@ const styles = StyleSheet.create({
   empty: { padding: 22, borderRadius: 16, borderWidth: 1, borderColor: BORDER, backgroundColor: SURFACE },
   emptyText: { color: MUTED, textAlign: 'center', fontSize: 13, lineHeight: 20 },
   helperText: { color: MUTED, fontSize: 12, lineHeight: 18, paddingHorizontal: 2 },
+  applicantRow: { borderTopWidth: 1, borderTopColor: BORDER, paddingTop: 12, gap: 6 },
+  stageButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  stageButton: { borderWidth: 1, borderColor: BORDER, borderRadius: 9, paddingHorizontal: 9, paddingVertical: 7, backgroundColor: BACKGROUND },
+  stageButtonText: { color: GREEN, fontSize: 10, fontWeight: '800' },
+  childRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: BORDER, paddingTop: 9 },
   footer: { color: '#87938c', fontSize: 11, textAlign: 'center', paddingTop: 14 },
 });

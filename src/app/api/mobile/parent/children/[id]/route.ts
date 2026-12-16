@@ -1,0 +1,25 @@
+import { NextResponse } from 'next/server';
+import { withApiErrorHandling } from '@/lib/api-handler';
+import { getSession } from '@/lib/session';
+import { pool } from '@/lib/db';
+
+export const PATCH = withApiErrorHandling(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
+  const { id } = await params;
+  const body = await request.json().catch(() => null) as { name?: unknown } | null;
+  const name = typeof body?.name === 'string' ? body.name.trim().slice(0, 60) : '';
+  if (!id || !name) return NextResponse.json({ error: 'name' }, { status: 400 });
+  const { rows: parents } = await pool.query<{ id: string; auditRef: string }>('SELECT id, "auditRef" FROM "Parent" WHERE "telegramId" = $1 LIMIT 1', [Number(session.telegramId)]);
+  if (!parents[0]) return NextResponse.json({ error: 'not_registered' }, { status: 403 });
+  const { rows } = await pool.query<{ id: string; name: string }>(
+    `UPDATE "ParentChild" SET name = $3, "updatedAt" = now() WHERE id = $1 AND "parentId" = $2 RETURNING id, name`,
+    [id, parents[0].id, name],
+  );
+  if (!rows[0]) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  await pool.query(
+    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef") VALUES ($1, 'PARENT', 'CHILD_PROFILE_RENAMED', 'PARENT_CHILD', $2)`,
+    [parents[0].auditRef, id],
+  );
+  return NextResponse.json({ child: rows[0] });
+}, 'mobile-parent-child-rename');
