@@ -9,7 +9,11 @@
     "android": {
       "package": "com.branchtutor.mobile",
       "versionCode": 1,
-      "permissions": []
+      "permissions": [],
+      "adaptiveIcon": {
+        "foregroundImage": "../public/icon-512.png",
+        "backgroundColor": "#ffffff"
+      }
     },
     "ios": {
       "bundleIdentifier": "com.branchtutor.mobile"
@@ -19,6 +23,7 @@
     },
     "plugins": [
       "expo-secure-store"
-    ]
+    ],
+    "icon": "../public/icon-512.png"
   }
 }

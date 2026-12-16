@@ -3,6 +3,8 @@ import * as SecureStore from 'expo-secure-store';
 import {
   ActivityIndicator,
   Linking,
+  Image,
+  TextInput,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -139,6 +141,9 @@ export default function App() {
   const [busyOffer, setBusyOffer] = useState('');
   const [retryAction, setRetryAction] = useState<'apply' | 'save' | 'unsave' | null>(null);
   const [retryOfferId, setRetryOfferId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'home' | 'discover' | 'saved' | 'applications'>('home');
+  const [offerQuery, setOfferQuery] = useState('');
+  const [gradeFilter, setGradeFilter] = useState('');
 
   const loadDashboard = useCallback(async () => {
     const data = await api<Dashboard>('/api/mobile/bootstrap');
@@ -232,6 +237,16 @@ export default function App() {
   }, [loadDashboard]);
 
   const roles = useMemo(() => dashboard?.user.roles ?? [], [dashboard]);
+  const visibleOffers = useMemo(() => {
+    const offers = dashboard?.tutor?.offers ?? [];
+    const query = offerQuery.trim().toLocaleLowerCase();
+    return offers.filter((offer) => {
+      const searchable = [offer.title, offer.agencyName, offer.subCity, offer.locationDetail ?? '', ...offer.subjects, ...offer.gradeLevels].join(' ').toLocaleLowerCase();
+      return (!query || searchable.includes(query)) && (!gradeFilter || offer.gradeLevels.includes(gradeFilter));
+    }).sort((left, right) => Date.parse(right.postedAt) - Date.parse(left.postedAt));
+  }, [dashboard, offerQuery, gradeFilter]);
+  const savedOffers = visibleOffers.filter((offer) => dashboard?.tutor?.stats.savedIds.includes(offer.id));
+  const appliedOffers = visibleOffers.filter((offer) => dashboard?.tutor?.stats.appliedIds.includes(offer.id));
 
   if (loading) {
     return <View style={styles.center}><StatusBar barStyle="dark-content" /><ActivityIndicator size="large" color={GREEN} /><Text style={styles.muted}>Loading Branch Tutor…</Text></View>;
@@ -241,7 +256,7 @@ export default function App() {
     return (
       <View style={styles.loginScreen}>
         <StatusBar barStyle="dark-content" />
-        <View style={styles.brandMark}><Text style={styles.brandMarkText}>BT</Text></View>
+        <Image accessibilityLabel="Branch Tutor logo" source={require("../public/icon-512.png")} style={styles.brandLogo} resizeMode="contain" />
         <Text style={styles.brand}>Branch Tutor</Text>
         <Text style={styles.loginTitle}>Your tutoring journey, in one place.</Text>
         <Text style={styles.loginDescription}>Sign in securely with the Telegram account connected to your Branch Tutor profile.</Text>
@@ -283,6 +298,15 @@ export default function App() {
           </ScrollView>
         ) : null}
 
+        {activeRole === 'tutor' && tutor ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roleTabs}>
+            {([['home', 'Overview'], ['discover', 'Discover'], ['saved', 'Saved'], ['applications', 'Applications']] as const).map(([tab, label]) => (
+              <Pressable key={tab} accessibilityRole="button" accessibilityState={{ selected: activeTab === tab }} onPress={() => setActiveTab(tab)} style={[styles.roleTab, activeTab === tab && styles.roleTabActive]}>
+                <Text style={[styles.roleTabText, activeTab === tab && styles.roleTabTextActive]}>{label}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : null}
         {error ? <View style={styles.errorBox}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={() => { if (retryOfferId && retryAction === 'apply') void apply(retryOfferId); else if (retryOfferId && (retryAction === 'save' || retryAction === 'unsave')) void toggleSaved(retryOfferId, retryAction === 'unsave'); else void refresh(); }} disabled={refreshing || Boolean(busyOffer)} style={styles.retryButton}><Text style={styles.retryButtonText}>{refreshing || busyOffer ? 'Please wait…' : retryAction ? 'Try again' : 'Refresh dashboard'}</Text></Pressable></View> : null}
         {roles.length === 0 ? <EmptyState text="This Telegram account is signed in but does not have a registered Branch Tutor workspace yet. Complete registration on the web app, then return here." /> : null}
 
@@ -298,8 +322,9 @@ export default function App() {
               <Stat label="Saved offers" value={tutor.stats.saved} />
               <Stat label="Available days" value={`${tutor.stats.availableDays}/7`} />
             </View>
-            <SectionTitle title="Matching opportunities" detail={`${tutor.offers.length} available`} />
-            {tutor.offers.length === 0 ? <EmptyState text="No matching offers right now. Pull down to refresh." /> : tutor.offers.map((offer) => {
+            {activeTab === "home" ? <View style={styles.card}><Text style={styles.sectionTitle}>Your next steps</Text><Text style={styles.offerMeta}>Explore opportunities matching your subjects, grade levels and location. Save interesting offers and track applications here.</Text><View style={styles.actionRow}><Pressable onPress={() => setActiveTab("discover")} style={styles.primarySmall}><Text style={styles.primarySmallText}>Find opportunities</Text></Pressable><Pressable onPress={() => setActiveTab("applications")} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>My applications</Text></Pressable></View></View> : null}
+            {activeTab !== "home" ? <><SectionTitle title={activeTab === "discover" ? "Discover opportunities" : activeTab === "saved" ? "Saved opportunities" : "Your applications"} detail={String(activeTab === "discover" ? visibleOffers.length : activeTab === "saved" ? savedOffers.length : appliedOffers.length) + " offers"} /><TextInput accessibilityLabel="Search opportunities" placeholder="Search subject, grade, agency or area" placeholderTextColor={MUTED} value={offerQuery} onChangeText={setOfferQuery} style={styles.searchInput} /><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roleTabs}>{["", ...Array.from(new Set(tutor.offers.flatMap((offer) => offer.gradeLevels))).sort()].map((grade) => <Pressable key={grade || "all-grades"} onPress={() => setGradeFilter(grade)} style={[styles.roleTab, gradeFilter === grade && styles.roleTabActive]}><Text style={[styles.roleTabText, gradeFilter === grade && styles.roleTabTextActive]}>{grade || "All grades"}</Text></Pressable>)}</ScrollView></> : null}
+            {(activeTab === "discover" ? visibleOffers : activeTab === "saved" ? savedOffers : activeTab === "applications" ? appliedOffers : []).length === 0 && activeTab !== "home" ? <EmptyState text={activeTab === "discover" ? "No matching offers. Try another search or clear the grade filter." : activeTab === "saved" ? "You have not saved any matching offers yet." : "You have not applied to any matching offers yet."} /> : (activeTab === "discover" ? visibleOffers : activeTab === "saved" ? savedOffers : activeTab === "applications" ? appliedOffers : []).map((offer) => {
               const applied = tutor.stats.appliedIds.includes(offer.id);
               const saved = tutor.stats.savedIds.includes(offer.id);
               const busy = busyOffer === offer.id;
@@ -405,8 +430,8 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: BACKGROUND, gap: 12 },
   muted: { color: MUTED, fontSize: 14 },
   loginScreen: { flex: 1, justifyContent: 'center', padding: 28, backgroundColor: BACKGROUND },
-  brandMark: { width: 58, height: 58, borderRadius: 19, backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  brandMarkText: { color: '#fff', fontWeight: '800', fontSize: 20 },
+  brandLogo: { width: 156, height: 156, alignSelf: 'center', marginBottom: 20 },
+  searchInput: { minHeight: 48, borderWidth: 1, borderColor: BORDER, borderRadius: 13, paddingHorizontal: 14, color: INK, backgroundColor: SURFACE, fontSize: 14 },
   brand: { color: GREEN, fontSize: 15, fontWeight: '800', letterSpacing: 1.4, textTransform: 'uppercase' },
   loginTitle: { color: INK, fontSize: 32, fontWeight: '800', lineHeight: 39, marginTop: 16 },
   loginDescription: { color: MUTED, fontSize: 15, lineHeight: 23, marginTop: 12, marginBottom: 22 },
