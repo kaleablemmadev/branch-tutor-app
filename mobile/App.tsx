@@ -177,6 +177,8 @@ export default function App() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [adminOverview, setAdminOverview] = useState<AdminOverview | null>(null);
   const [adminOverviewLoading, setAdminOverviewLoading] = useState(false);
+  const [adminReportAction, setAdminReportAction] = useState('');
+  const [adminReportBusy, setAdminReportBusy] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
@@ -275,6 +277,16 @@ export default function App() {
     catch (err) { setError(err instanceof Error ? err.message : 'Could not load admin overview.'); }
     finally { setAdminOverviewLoading(false); }
   }, []);
+  const updateAdminReport = useCallback(async (reportId: string, status: 'REVIEWED' | 'DISMISSED') => {
+    setAdminReportBusy(reportId); setError('');
+    try {
+      await api('/api/mobile/admin/reports/' + encodeURIComponent(reportId), { method: 'PATCH', body: JSON.stringify({ status }) });
+      setAdminReportAction('');
+      await loadAdminOverview();
+      setScreenNotice(status === 'REVIEWED' ? 'Report marked as reviewed.' : 'Report dismissed.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not update report.'); }
+    finally { setAdminReportBusy(''); }
+  }, [loadAdminOverview]);
 
 
   useEffect(() => {
@@ -1015,7 +1027,7 @@ export default function App() {
               </View>
               <View style={styles.applicantRow}>
                 <SectionTitle title="Open reports" detail={String(adminOverview.reports.length) + ' shown'} />
-                {adminOverview.reports.length ? adminOverview.reports.map((report) => <View key={report.id} style={styles.notificationRow}><View style={{flex:1}}><Text style={styles.offerTitle}>{report.offerTitle || report.orgName || 'Platform report'}</Text><Text style={styles.offerMeta}>{report.reason}</Text><Text style={styles.offerMeta}>{new Date(report.createdAt).toLocaleString()}</Text></View></View>) : <EmptyState text="No open reports."/>}
+                {adminOverview.reports.length ? adminOverview.reports.map((report) => <View key={report.id} style={styles.applicantRow}><Text style={styles.offerTitle}>{report.offerTitle || report.orgName || 'Platform report'}</Text><Text style={styles.offerMeta}>{report.reason}</Text><Text style={styles.offerMeta}>{new Date(report.createdAt).toLocaleString()}</Text>{adminReportAction === report.id ? <View style={styles.invitePanel}><Text style={styles.offerMeta}>Choose how to resolve this report.</Text><View style={styles.actionRow}><Pressable disabled={adminReportBusy === report.id} onPress={() => void updateAdminReport(report.id,'REVIEWED')} style={styles.primarySmall}><Text style={styles.primarySmallText}>{adminReportBusy === report.id ? 'Saving…' : 'Mark reviewed'}</Text></Pressable><Pressable disabled={adminReportBusy === report.id} onPress={() => void updateAdminReport(report.id,'DISMISSED')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Dismiss</Text></Pressable><Pressable onPress={() => setAdminReportAction('')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Cancel</Text></Pressable></View></View> : <View style={styles.actionRow}><Pressable onPress={() => setAdminReportAction(report.id)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Resolve report</Text></Pressable><Pressable onPress={() => openWeb('/admin?tab=reports')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Open details</Text></Pressable></View>}</View>) : <EmptyState text="No open reports."/>}
                 <Pressable onPress={() => openWeb('/admin?tab=reports')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Review reports</Text></Pressable>
               </View>
               <View style={styles.applicantRow}>
