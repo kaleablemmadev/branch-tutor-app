@@ -29,3 +29,20 @@ export const GET = withApiErrorHandling(async (_request: Request, { params }: { 
     },
   });
 }, '-id-');
+
+
+export const DELETE = withApiErrorHandling(async (_request: Request, { params }: { params: Promise<{ id: string }> }) => {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
+  const { id } = await params;
+  const { rows } = await pool.query<{ id: string }>(
+    `UPDATE "TutorDocument" d SET "deletedAt" = now()
+     FROM "TelegramSubscriber" s
+     WHERE d.id = $1 AND d."subscriberId" = s.id AND s."telegramId" = $2
+       AND d."deletedAt" IS NULL
+     RETURNING d.id`,
+    [id, Number(session.telegramId)],
+  );
+  if (!rows[0]) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  return NextResponse.json({ ok: true });
+}, 'document-delete');
