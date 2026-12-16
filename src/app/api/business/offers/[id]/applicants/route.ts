@@ -22,5 +22,17 @@ export const GET = withApiErrorHandling(async (_request: Request, { params }: { 
      WHERE a."offerId" = $1 ORDER BY a."createdAt" DESC LIMIT 200`,
     [id],
   );
-  return NextResponse.json({ applicants: rows }, { headers: { 'Cache-Control': 'no-store' } });
+  const { rows: externalRows } = await pool.query(
+    `SELECT id, "fullName" AS name, "subCity", grades, subjects, gender,
+            "phoneNumber" AS phone, experience, message, "pipelineStage" AS stage,
+            "pipelineStage" AS status, "createdAt", "ownerNote"
+     FROM "ExternalTutorApplication" WHERE "offerId" = $1
+     ORDER BY "createdAt" DESC LIMIT 200`,
+    [id],
+  );
+  const applicants = [
+    ...rows.map((row) => ({ ...row, source: 'REGISTERED' as const })),
+    ...externalRows.map((row) => ({ ...row, source: 'EXTERNAL' as const })),
+  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 300);
+  return NextResponse.json({ applicants }, { headers: { 'Cache-Control': 'no-store' } });
 }, 'mobile-business-applicants');
