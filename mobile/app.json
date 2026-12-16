@@ -9,16 +9,22 @@
     "android": {
       "package": "com.branchtutor.mobile",
       "versionCode": 1,
-      "permissions": []
+      "permissions": [],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/branch-tutor-icon.png",
+        "backgroundColor": "#0b513b"
+      }
     },
     "ios": {
-      "bundleIdentifier": "com.branchtutor.mobile"
+      "bundleIdentifier": "com.branchtutor.mobile",
+      "icon": "./assets/branch-tutor-icon.png"
     },
     "extra": {
       "apiUrl": "https://branch-tutor-app.vercel.app"
     },
     "plugins": [
       "expo-secure-store"
-    ]
+    ],
+    "icon": "./assets/branch-tutor-icon.png"
   }
 }
