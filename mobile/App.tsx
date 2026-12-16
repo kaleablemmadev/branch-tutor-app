@@ -256,6 +256,7 @@ export default function App() {
     return (
       <View style={styles.loginScreen}>
         <StatusBar barStyle="dark-content" />
+        {/* eslint-disable-next-line @typescript-eslint/no-require-imports, jsx-a11y/alt-text */}
         <Image accessibilityLabel="Branch Tutor logo" source={require("../public/icon-512.png")} style={styles.brandLogo} resizeMode="contain" />
         <Text style={styles.brand}>Branch Tutor</Text>
         <Text style={styles.loginTitle}>Your tutoring journey, in one place.</Text>
@@ -272,6 +273,7 @@ export default function App() {
   const tutor = dashboard.tutor;
   const business = dashboard.business;
   const parent = dashboard.parent;
+  const openWeb = (path: string) => { void Linking.openURL(`${API_URL}${path}`).catch(() => setError('Could not open the workspace. Check your connection and try again.')); };
 
   return (
     <View style={styles.screen}>
@@ -355,22 +357,35 @@ export default function App() {
             <View style={styles.hero}>
               <Text style={styles.heroKicker}>BUSINESS WORKSPACE</Text>
               <Text style={styles.heroTitle}>{business.organization.name}</Text>
-              <Text style={styles.heroSub}>{business.organization.status.replace('_', ' ')}</Text>
+              <Text style={styles.heroSub}>{business.organization.status.replaceAll('_', ' ')} · {business.organization.isOwner ? 'Owner' : 'Team member'}</Text>
             </View>
             <View style={styles.statsGrid}>
               <Stat label="Total offers" value={business.stats.total} />
               <Stat label="Open offers" value={business.stats.open} />
               <Stat label="Applicants" value={business.stats.applicants} />
             </View>
+            <SectionTitle title="Business actions" detail="Workspace" />
+            <View style={styles.actionGrid}>
+              <WorkspaceAction title="Create offer" detail="Publish a tutoring opportunity" onPress={() => openWeb('/business/offers/new')} />
+              <WorkspaceAction title="Analytics" detail="Review business performance" onPress={() => openWeb('/business/analytics')} />
+              <WorkspaceAction title="Team" detail="Manage staff and permissions" onPress={() => openWeb('/business/team')} />
+              <WorkspaceAction title="Subscription" detail="Plan and billing details" onPress={() => openWeb('/business/subscription')} />
+              <WorkspaceAction title="Parent requests" detail="Review family tutoring requests" onPress={() => openWeb('/business/parent-requests')} />
+              <WorkspaceAction title="Offer templates" detail="Reuse saved offer templates" onPress={() => openWeb('/business/template')} />
+            </View>
             <SectionTitle title="Your offers" detail={`${business.offers.length} recent`} />
-            {business.offers.length === 0 ? <EmptyState text="No offers have been created yet." /> : business.offers.map((offer) => (
+            {business.offers.length === 0 ? <EmptyState text="No offers have been created yet. Create your first offer to start receiving tutor applications." /> : business.offers.map((offer) => (
               <View key={offer.id} style={styles.card}>
                 <Text style={styles.offerTitle}>{offer.title}</Text>
                 <Text style={styles.offerAgency}>{offer.subCity} · {offer.status.toLowerCase()}</Text>
                 <Text style={styles.offerMeta}>{offer.applicants} applicants</Text>
+                <View style={styles.actionRow}>
+                  <Pressable onPress={() => openWeb(`/business/offers/${encodeURIComponent(offer.id)}`)} style={styles.primarySmall}><Text style={styles.primarySmallText}>Review applicants</Text></Pressable>
+                  <Pressable onPress={() => openWeb(`/business/offers/${encodeURIComponent(offer.id)}/edit`)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Edit offer</Text></Pressable>
+                </View>
               </View>
             ))}
-            <Text style={styles.helperText}>Offer creation and applicant management are coming in the next mobile release. They remain available in the web workspace.</Text>
+            <Text style={styles.helperText}>Sensitive offer changes, applicant decisions, invitations and team permissions open the authenticated Branch Tutor workspace.</Text>
           </>
         ) : null}
 
@@ -386,15 +401,23 @@ export default function App() {
               <Stat label="Open" value={parent.stats.open} />
               <Stat label="Closed" value={parent.stats.closed} />
             </View>
+            <SectionTitle title="Family actions" detail="Workspace" />
+            <View style={styles.actionGrid}>
+              <WorkspaceAction title="New request" detail="Find tutoring support" onPress={() => openWeb('/register/parent')} />
+              <WorkspaceAction title="Children" detail="Manage family profiles" onPress={() => openWeb('/parent/children')} />
+              <WorkspaceAction title="Notifications" detail="Read agency and tutor updates" onPress={() => openWeb('/parent/notifications')} />
+              <WorkspaceAction title="Settings" detail="Contact details and help" onPress={() => openWeb('/parent/settings')} />
+            </View>
             <SectionTitle title="Recent requests" detail={`${parent.requests.length} total`} />
-            {parent.requests.length === 0 ? <EmptyState text="You have not created a tutoring request yet." /> : parent.requests.map((request) => (
+            {parent.requests.length === 0 ? <EmptyState text="You have not created a tutoring request yet. Start with a new request or add a child profile." /> : parent.requests.map((request) => (
               <View key={request.id} style={styles.card}>
                 <Text style={styles.offerTitle}>{request.childName ? `${request.childName} · ` : ''}{request.gradeLevel}</Text>
                 <Text style={styles.offerAgency}>{request.subCity} · {request.status.toLowerCase()}</Text>
                 <Text style={styles.offerMeta}>{request.sessionsPerWeek} sessions per week · {request.budgetEtb == null ? 'Budget not set' : `${Number(request.budgetEtb).toLocaleString()} ETB`}</Text>
+                <Pressable onPress={() => openWeb(`/parent/${encodeURIComponent(request.id)}`)} style={styles.primarySmall}><Text style={styles.primarySmallText}>View progress and responses</Text></Pressable>
               </View>
             ))}
-            <Text style={styles.helperText}>Request creation and tutor introductions are coming in the next mobile release. They remain available in the web workspace.</Text>
+            <Text style={styles.helperText}>Request creation, child-profile editing, tutor introductions, progress history and feedback use the authenticated parent workspace.</Text>
           </>
         ) : null}
 
@@ -402,10 +425,22 @@ export default function App() {
           <>
             <View style={styles.hero}>
               <Text style={styles.heroKicker}>ADMIN WORKSPACE</Text>
-              <Text style={styles.heroTitle}>Platform overview.</Text>
-              <Text style={styles.heroSub}>Administrative tools will be added in a later mobile release.</Text>
+              <Text style={styles.heroTitle}>Platform operations.</Text>
+              <Text style={styles.heroSub}>Monitor the service and open the correct moderation workspace.</Text>
             </View>
-            <EmptyState text="For now, use the secure web admin workspace for moderation and platform management." />
+            <SectionTitle title="Administration" detail="Secure tools" />
+            <View style={styles.actionGrid}>
+              <WorkspaceAction title="Overview" detail="Platform status and activity" onPress={() => openWeb('/admin')} />
+              <WorkspaceAction title="Records" detail="Review platform records" onPress={() => openWeb('/admin/records')} />
+              <WorkspaceAction title="Parents" detail="Parent requests and records" onPress={() => openWeb('/admin/parents')} />
+              <WorkspaceAction title="Direct offers" detail="Manage platform offers" onPress={() => openWeb('/admin/direct-offers')} />
+              <WorkspaceAction title="Sefer locations" detail="Review location records" onPress={() => openWeb('/admin/sefers')} />
+              <WorkspaceAction title="Documents" detail="Check submitted documents" onPress={() => openWeb('/admin/documents')} />
+              <WorkspaceAction title="Broadcasts" detail="Send platform announcements" onPress={() => openWeb('/admin/broadcast')} />
+              <WorkspaceAction title="Outbox" detail="Inspect pending notifications" onPress={() => openWeb('/admin/outbox')} />
+              <WorkspaceAction title="Feature flags" detail="Platform feature controls" onPress={() => openWeb('/admin/flags')} />
+            </View>
+            <Text style={styles.helperText}>Administrative pages retain server-side authorization and confirmation for sensitive actions. This app only opens them for accounts recognized as administrators.</Text>
           </>
         ) : null}
         <Text style={styles.footer}>Branch Tutor · Built to connect learning communities.</Text>
@@ -422,6 +457,9 @@ function SectionTitle({ title, detail }: { title: string; detail: string }) {
 }
 function EmptyState({ text }: { text: string }) {
   return <View style={styles.empty}><Text style={styles.emptyText}>{text}</Text></View>;
+}
+function WorkspaceAction({ title, detail, onPress }: { title: string; detail: string; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.workspaceAction, pressed && styles.pressed]}><Text style={styles.workspaceActionTitle}>{title}</Text><Text style={styles.workspaceActionDetail}>{detail}</Text></Pressable>;
 }
 
 const styles = StyleSheet.create({
@@ -458,6 +496,10 @@ const styles = StyleSheet.create({
   sectionHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 8, rowGap: 4, marginTop: 3 },
   sectionTitle: { color: INK, fontSize: 19, fontWeight: '800' },
   sectionDetail: { color: MUTED, fontSize: 12 },
+  actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
+  workspaceAction: { width: '48%', flexGrow: 1, minHeight: 78, backgroundColor: SURFACE, borderWidth: 1, borderColor: BORDER, borderRadius: 15, padding: 13, justifyContent: 'center', gap: 5 },
+  workspaceActionTitle: { color: INK, fontSize: 13, fontWeight: '800' },
+  workspaceActionDetail: { color: MUTED, fontSize: 11, lineHeight: 16 },
   card: { backgroundColor: SURFACE, borderWidth: 1, borderColor: BORDER, borderRadius: 18, padding: 16, gap: 8 },
   offerTitle: { color: INK, fontSize: 16, fontWeight: '800', lineHeight: 22 },
   offerAgency: { color: MUTED, fontSize: 12 },
