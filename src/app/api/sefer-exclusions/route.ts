@@ -21,7 +21,7 @@ export async function POST(request: Request) {
      WHERE s."telegramId" = $1
        AND s."subCity" IS NOT NULL
        AND (
-         s."seferId" IS NULL
+         (s."seferId" IS NULL AND t."subCity" = s."subCity")
          OR t."seferId" = s."seferId"
          OR EXISTS (
            SELECT 1 FROM "SeferNeighbour" n
