@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - feat/sefer-based-offer-matching
 
 permissions:
@@ -31,9 +32,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Use Maven mirror to avoid Central rate limits
+        working-directory: android
+        run: |
+          find . -type f \\( -name '*.gradle' -o -name '*.gradle.kts' \\) -print0 | xargs -0 sed -i 's#mavenCentral()#maven { url "https://maven.aliyun.com/repository/central" }#g'
       - name: Build debug APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon && exit 0
+            echo "Gradle build attempt $attempt failed; retrying after cooldown..."
+            sleep 30
+          done
+          exit 1
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
