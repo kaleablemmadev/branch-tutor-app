@@ -1,10 +1,11 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 
 // "Too far" is a tutor-level decision for the entire sefer, not just one offer.
-export async function POST(request: Request) {
+export const POST = withApiErrorHandling(async (request: Request) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
 
@@ -44,4 +45,4 @@ export async function POST(request: Request) {
   revalidatePath('/tutor');
   revalidatePath('/tutor/offers/' + offerId);
   return NextResponse.json({ ok: true, seferId: match.seferId });
-}
+}, 'sefer-exclusions');
