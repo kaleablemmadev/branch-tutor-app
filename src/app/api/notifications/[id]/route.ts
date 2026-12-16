@@ -1,3 +1,4 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
 import { pool } from '@/lib/db';
@@ -5,7 +6,7 @@ import { answerNotification } from '@/lib/notification-queue';
 import { applyToOffer } from '@/lib/apply';
 
 // The tutor answer and its business effects commit or roll back together.
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const POST = withApiErrorHandling(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
   const { id } = await params;
@@ -36,4 +37,4 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   } finally {
     client.release();
   }
-}
+}, 'notification-answer');
