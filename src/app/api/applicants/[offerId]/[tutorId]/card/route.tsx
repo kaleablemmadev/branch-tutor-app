@@ -37,7 +37,7 @@ export const GET = withApiErrorHandling(async (_req: Request, { params }: { para
         <div style={{ display: 'flex', alignItems: 'center', gap: 32 }}>
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} width={220} height={220} style={{ borderRadius: 32, objectFit: 'cover' }} />
+            <img src={photo} alt="" width={220} height={220} style={{ borderRadius: 32, objectFit: 'cover' }} />
           ) : (
             <div style={{ width: 220, height: 220, borderRadius: 32, background: '#047857', color: 'white', fontSize: 96, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {a.name.charAt(0).toUpperCase()}
