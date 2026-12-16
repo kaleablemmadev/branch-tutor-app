@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import ServiceWorkerRegistration from '@/components/ServiceWorkerRegistration';
-import WorkspaceNavigation from '@/components/WorkspaceNavigation';
+import WorkspaceNavigationBoundary from '@/components/WorkspaceNavigationBoundary';
 
 export const metadata: Metadata = {
   title: 'Branch Tutor',
@@ -27,7 +27,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className="font-sans antialiased">
         <ServiceWorkerRegistration />
-        <WorkspaceNavigation root="/" label="Branch Tutor" />
+        <WorkspaceNavigationBoundary root="/" label="Branch Tutor" />
         <div className="mx-auto min-h-dvh w-full px-4 pb-20 pt-6 sm:px-6 sm:pt-8 [&_main]:mx-auto [&_main]:max-w-md [&_main.wide]:max-w-6xl">
           {children}
         </div>

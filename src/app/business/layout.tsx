@@ -1,8 +1,8 @@
 import { Suspense } from 'react';
-import WorkspaceNavigation from '@/components/WorkspaceNavigation';
+import WorkspaceNavigationBoundary from '@/components/WorkspaceNavigationBoundary';
 import BusinessMobileNav from './BusinessMobileNav';
 import PullToRefresh from '../tutor/PullToRefresh';
 
 export default function BusinessLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <><WorkspaceNavigation root="/business" label="Business workspace" /><PullToRefresh>{children}</PullToRefresh><Suspense fallback={null}><BusinessMobileNav/></Suspense></>;
+  return <><WorkspaceNavigationBoundary root="/business" label="Business workspace" /><PullToRefresh>{children}</PullToRefresh><Suspense fallback={null}><BusinessMobileNav/></Suspense></>;
 }
