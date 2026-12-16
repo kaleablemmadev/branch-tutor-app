@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Home } from 'lucide-react';
 
-type Props = { root: '/tutor' | '/business' | '/parent' | '/admin'; label: string };
+type Props = { root: '/' | '/tutor' | '/business' | '/parent' | '/admin'; label: string };
 type NavigationState = { entries: string[]; index: number };
 
 export default function WorkspaceNavigation({ root, label }: Props) {
@@ -25,7 +25,7 @@ export default function WorkspaceNavigation({ root, label }: Props) {
     try {
       const stored = JSON.parse(sessionStorage.getItem(key) || 'null') as NavigationState | null;
       const entries = Array.isArray(stored?.entries)
-        ? stored.entries.filter((path) => typeof path === 'string' && (path === root || path.startsWith(root + '/')))
+        ? stored.entries.filter((path) => typeof path === 'string' && (root === '/' || path === root || path.startsWith(root + '/')))
         : [];
       const index = Math.min(Math.max(stored?.index ?? entries.length - 1, -1), entries.length - 1);
       const current = entries[index];
@@ -55,6 +55,8 @@ export default function WorkspaceNavigation({ root, label }: Props) {
       router.push(root);
     }
   }, [navigation, root, router]);
+
+  if (root === '/' && ['/tutor', '/business', '/parent', '/admin'].some((prefix) => pathname === prefix || pathname.startsWith(prefix + '/'))) return null;
 
   const canGoBack = navigation.index > 0 || pathname !== root;
   const canGoForward = navigation.index >= 0 && navigation.index < navigation.entries.length - 1;
