@@ -1,5 +1,5 @@
-const CACHE_NAME = 'branch-tutor-shell-v2';
-const SHELL = ['/offline.html', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg'];
+const CACHE_NAME = 'branch-tutor-shell-v3';
+const SHELL = ['/offline.html', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png'];
 
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
@@ -49,8 +49,8 @@ self.addEventListener('push', (event) => {
     body: data.body || 'Open Branch Tutor to see it.',
     tag: 'branch-tutor-offers',
     renotify: true,
-    icon: '/icon-192.svg',
-    badge: '/icon-192.svg',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
     data: { url: data.url || '/tutor' },
   }));
 });

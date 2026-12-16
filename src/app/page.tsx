@@ -30,6 +30,8 @@ async function HomeContent() {
         <div className="pointer-events-none absolute -right-16 -top-20 -z-10 h-80 w-80 rounded-full border border-white/10" />
         <div className="pointer-events-none absolute -right-2 -top-6 -z-10 h-56 w-56 rounded-full border border-white/10" />
         <div className="max-w-3xl space-y-5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.jpg" alt="Branch Tutor logo" width={64} height={64} className="h-16 w-16 rounded-2xl bg-white/90 object-cover shadow-lg ring-1 ring-white/30" />
           <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-emerald-50"><BookOpenCheck className="h-3.5 w-3.5" /> A better way to learn together</span>
           <h1 className="text-4xl font-semibold leading-[1.12] tracking-tight sm:text-5xl lg:text-6xl">Great learning starts with the <span className="text-emerald-200">right connection.</span></h1>
           <p className="max-w-2xl text-base leading-7 text-emerald-50/80 sm:text-lg">Branch Tutor brings tutors, families and tutoring businesses into one connected learning community.</p>
