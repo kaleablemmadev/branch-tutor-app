@@ -1,0 +1,405 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+
+const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://branch-tutor-app.vercel.app').replace(/\/$/, '');
+const GREEN = '#0b513b';
+const INK = '#17231e';
+const MUTED = '#68756e';
+const BORDER = '#e2e9e4';
+const SURFACE = '#ffffff';
+const BACKGROUND = '#f5f8f5';
+
+type Offer = {
+  id: string;
+  title: string;
+  agencyName: string;
+  subCity: string;
+  locationDetail: string | null;
+  gradeLevels: string[];
+  subjects: string[];
+  sessionsPerWeek: number;
+  salaryUnit: string;
+  salaryAmountEtb: number | null;
+  monthlySalaryEtb: number;
+  requirements: string | null;
+  postedAt: string;
+};
+type RequestItem = {
+  id: string;
+  childName: string | null;
+  gradeLevel: string;
+  subCity: string;
+  status: string;
+  sessionsPerWeek: number;
+  budgetEtb: number | null;
+  createdAt: string;
+};
+type Dashboard = {
+  user: { displayName: string; roles: string[] };
+  tutor: null | {
+    profile: { firstName: string | null; subCity: string | null; grades: string[]; subjects: string[]; gender: string | null; phoneNumber: string | null; seferName: string | null };
+    stats: { applications: number; saved: number; availableDays: number; appliedIds: string[]; savedIds: string[] };
+    offers: Offer[];
+  };
+  business: null | {
+    organization: { name: string; status: string; isOwner: boolean; permissions: string[] };
+    offers: { id: string; title: string; status: string; subCity: string; postedAt: string; applicants: number }[];
+    stats: { total: number; open: number; applicants: number };
+  };
+  parent: null | {
+    requests: RequestItem[];
+    stats: { total: number; open: number; closed: number };
+  };
+  admin: boolean;
+};
+
+function money(offer: Offer) {
+  const amount = offer.salaryUnit === 'HOUR' ? offer.salaryAmountEtb : offer.monthlySalaryEtb;
+  return amount == null ? 'Pay not specified' : `${Number(amount).toLocaleString()} ETB / ${offer.salaryUnit === 'HOUR' ? 'hour' : 'month'}`;
+}
+
+async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(`${API_URL}${path}`, {
+    ...init,
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...init.headers },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = typeof data.message === 'string' ? data.message : typeof data.error === 'string' ? data.error : 'Something went wrong.';
+    throw new Error(message);
+  }
+  return data as T;
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export default function App() {
+  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
+  const [error, setError] = useState('');
+  const [activeRole, setActiveRole] = useState('tutor');
+  const [busyOffer, setBusyOffer] = useState('');
+
+  const loadDashboard = useCallback(async () => {
+    const data = await api<Dashboard>('/api/mobile/bootstrap');
+    setDashboard(data);
+    setActiveRole((current) => data.user.roles.includes(current) ? current : data.user.roles[0] || 'tutor');
+  }, []);
+
+  useEffect(() => {
+    loadDashboard()
+      .catch((err: unknown) => {
+        if (err instanceof Error && !err.message.toLowerCase().includes('signin')) setError(err.message);
+      })
+      .finally(() => setLoading(false));
+  }, [loadDashboard]);
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    setError('');
+    try {
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not refresh.');
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadDashboard]);
+
+  const signIn = useCallback(async () => {
+    setSigningIn(true);
+    setError('');
+    try {
+      const result = await api<{ token: string; telegramUrl: string; expiresInMinutes: number }>('/api/auth/start', { method: 'POST' });
+      await Linking.openURL(result.telegramUrl);
+      for (let attempt = 0; attempt < result.expiresInMinutes * 30; attempt += 1) {
+        await sleep(2000);
+        const status = await api<{ status: string }>(`/api/auth/poll?token=${encodeURIComponent(result.token)}`);
+        if (status.status === 'signed_in') {
+          await loadDashboard();
+          setError('');
+          return;
+        }
+        if (status.status === 'expired' || status.status === 'invalid') {
+          throw new Error('This sign-in link expired. Please try again.');
+        }
+      }
+      throw new Error('Sign-in timed out. Please try again.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to sign in.');
+    } finally {
+      setSigningIn(false);
+    }
+  }, [loadDashboard]);
+
+  const signOut = useCallback(async () => {
+    try {
+      await api('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Local state is cleared even if the network is temporarily unavailable.
+    }
+    setDashboard(null);
+    setActiveRole('tutor');
+  }, []);
+
+  const apply = useCallback(async (offerId: string) => {
+    setBusyOffer(offerId);
+    setError('');
+    try {
+      await api('/api/applications', { method: 'POST', body: JSON.stringify({ offerId }) });
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not submit application.');
+    } finally {
+      setBusyOffer('');
+    }
+  }, [loadDashboard]);
+
+  const toggleSaved = useCallback(async (offerId: string, saved: boolean) => {
+    setBusyOffer(offerId);
+    setError('');
+    try {
+      await api('/api/saved-offers', { method: saved ? 'DELETE' : 'POST', body: JSON.stringify({ offerId }) });
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update saved offers.');
+    } finally {
+      setBusyOffer('');
+    }
+  }, [loadDashboard]);
+
+  const roles = useMemo(() => dashboard?.user.roles ?? [], [dashboard]);
+
+  if (loading) {
+    return <View style={styles.center}><StatusBar barStyle="dark-content" /><ActivityIndicator size="large" color={GREEN} /><Text style={styles.muted}>Loading Branch Tutor…</Text></View>;
+  }
+
+  if (!dashboard) {
+    return (
+      <View style={styles.loginScreen}>
+        <StatusBar barStyle="dark-content" backgroundColor={BACKGROUND} />
+        <View style={styles.brandMark}><Text style={styles.brandMarkText}>BT</Text></View>
+        <Text style={styles.brand}>Branch Tutor</Text>
+        <Text style={styles.loginTitle}>Your tutoring journey, in one place.</Text>
+        <Text style={styles.loginDescription}>Sign in securely with the Telegram account connected to your Branch Tutor profile.</Text>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <Pressable accessibilityRole="button" disabled={signingIn} onPress={signIn} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, signingIn && styles.disabled]}>
+          {signingIn ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryButtonText}>Continue with Telegram</Text>}
+        </Pressable>
+        <Text style={styles.loginFootnote}>A confirmation message will open in Telegram. Return here after confirming.</Text>
+      </View>
+    );
+  }
+
+  const tutor = dashboard.tutor;
+  const business = dashboard.business;
+  const parent = dashboard.parent;
+
+  return (
+    <View style={styles.screen}>
+      <StatusBar barStyle="dark-content" backgroundColor={BACKGROUND} />
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={GREEN} />}
+      >
+        <View style={styles.topBar}>
+          <View>
+            <Text style={styles.eyebrow}>BRANCH TUTOR</Text>
+            <Text style={styles.greeting}>Hello, {dashboard.user.displayName.split(' ')[0]}</Text>
+          </View>
+          <Pressable onPress={signOut} style={styles.signOutButton}><Text style={styles.signOutText}>Sign out</Text></Pressable>
+        </View>
+
+        {roles.length > 1 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roleTabs}>
+            {roles.map((role) => (
+              <Pressable key={role} onPress={() => setActiveRole(role)} style={[styles.roleTab, activeRole === role && styles.roleTabActive]}>
+                <Text style={[styles.roleTabText, activeRole === role && styles.roleTabTextActive]}>{role.charAt(0).toUpperCase() + role.slice(1)}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : null}
+
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+
+        {activeRole === 'tutor' && tutor ? (
+          <>
+            <View style={styles.hero}>
+              <Text style={styles.heroKicker}>TUTOR WORKSPACE</Text>
+              <Text style={styles.heroTitle}>Find your next opportunity.</Text>
+              <Text style={styles.heroSub}>{tutor.profile.subCity || 'Complete your location'}{tutor.profile.seferName ? ` · ${tutor.profile.seferName}` : ''}</Text>
+            </View>
+            <View style={styles.statsGrid}>
+              <Stat label="Applications" value={tutor.stats.applications} />
+              <Stat label="Saved offers" value={tutor.stats.saved} />
+              <Stat label="Available days" value={`${tutor.stats.availableDays}/7`} />
+            </View>
+            <SectionTitle title="Matching opportunities" detail={`${tutor.offers.length} available`} />
+            {tutor.offers.length === 0 ? <EmptyState text="No matching offers right now. Pull down to refresh." /> : tutor.offers.map((offer) => {
+              const applied = tutor.stats.appliedIds.includes(offer.id);
+              const saved = tutor.stats.savedIds.includes(offer.id);
+              const busy = busyOffer === offer.id;
+              return (
+                <View key={offer.id} style={styles.card}>
+                  <Text style={styles.offerTitle}>{offer.title}</Text>
+                  <Text style={styles.offerAgency}>{offer.agencyName} · {offer.subCity}</Text>
+                  <Text style={styles.offerPay}>{money(offer)}</Text>
+                  <Text style={styles.offerMeta}>{offer.gradeLevels.join(', ')} · {offer.subjects.join(', ')}</Text>
+                  <Text style={styles.offerMeta}>{offer.sessionsPerWeek} sessions per week</Text>
+                  {offer.requirements ? <Text style={styles.offerMeta}>{offer.requirements}</Text> : null}
+                  <View style={styles.actionRow}>
+                    <Pressable disabled={busy || applied} onPress={() => apply(offer.id)} style={[styles.primarySmall, (busy || applied) && styles.disabled]}>
+                      {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.primarySmallText}>{applied ? 'Applied' : 'Apply'}</Text>}
+                    </Pressable>
+                    <Pressable disabled={busy} onPress={() => toggleSaved(offer.id, saved)} style={styles.secondarySmall}>
+                      <Text style={styles.secondarySmallText}>{saved ? 'Saved' : 'Save offer'}</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              );
+            })}
+          </>
+        ) : null}
+
+        {activeRole === 'business' && business ? (
+          <>
+            <View style={styles.hero}>
+              <Text style={styles.heroKicker}>BUSINESS WORKSPACE</Text>
+              <Text style={styles.heroTitle}>{business.organization.name}</Text>
+              <Text style={styles.heroSub}>{business.organization.status.replace('_', ' ')}</Text>
+            </View>
+            <View style={styles.statsGrid}>
+              <Stat label="Total offers" value={business.stats.total} />
+              <Stat label="Open offers" value={business.stats.open} />
+              <Stat label="Applicants" value={business.stats.applicants} />
+            </View>
+            <SectionTitle title="Your offers" detail={`${business.offers.length} recent`} />
+            {business.offers.length === 0 ? <EmptyState text="No offers have been created yet." /> : business.offers.map((offer) => (
+              <View key={offer.id} style={styles.card}>
+                <Text style={styles.offerTitle}>{offer.title}</Text>
+                <Text style={styles.offerAgency}>{offer.subCity} · {offer.status.toLowerCase()}</Text>
+                <Text style={styles.offerMeta}>{offer.applicants} applicants</Text>
+              </View>
+            ))}
+            <Text style={styles.helperText}>Offer creation and applicant management are coming in the next mobile release. They remain available in the web workspace.</Text>
+          </>
+        ) : null}
+
+        {activeRole === 'parent' && parent ? (
+          <>
+            <View style={styles.hero}>
+              <Text style={styles.heroKicker}>PARENT WORKSPACE</Text>
+              <Text style={styles.heroTitle}>Your tutoring requests.</Text>
+              <Text style={styles.heroSub}>Keep track of the support your family needs.</Text>
+            </View>
+            <View style={styles.statsGrid}>
+              <Stat label="Requests" value={parent.stats.total} />
+              <Stat label="Open" value={parent.stats.open} />
+              <Stat label="Closed" value={parent.stats.closed} />
+            </View>
+            <SectionTitle title="Recent requests" detail={`${parent.requests.length} total`} />
+            {parent.requests.length === 0 ? <EmptyState text="You have not created a tutoring request yet." /> : parent.requests.map((request) => (
+              <View key={request.id} style={styles.card}>
+                <Text style={styles.offerTitle}>{request.childName ? `${request.childName} · ` : ''}{request.gradeLevel}</Text>
+                <Text style={styles.offerAgency}>{request.subCity} · {request.status.toLowerCase()}</Text>
+                <Text style={styles.offerMeta}>{request.sessionsPerWeek} sessions per week · {request.budgetEtb == null ? 'Budget not set' : `${Number(request.budgetEtb).toLocaleString()} ETB`}</Text>
+              </View>
+            ))}
+            <Text style={styles.helperText}>Request creation and tutor introductions are coming in the next mobile release. They remain available in the web workspace.</Text>
+          </>
+        ) : null}
+
+        {activeRole === 'admin' && dashboard.admin ? (
+          <>
+            <View style={styles.hero}>
+              <Text style={styles.heroKicker}>ADMIN WORKSPACE</Text>
+              <Text style={styles.heroTitle}>Platform overview.</Text>
+              <Text style={styles.heroSub}>Administrative tools will be added in a later mobile release.</Text>
+            </View>
+            <EmptyState text="For now, use the secure web admin workspace for moderation and platform management." />
+          </>
+        ) : null}
+        <Text style={styles.footer}>Branch Tutor · Built to connect learning communities.</Text>
+      </ScrollView>
+    </View>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return <View style={styles.statCard}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>;
+}
+function SectionTitle({ title, detail }: { title: string; detail: string }) {
+  return <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>{title}</Text><Text style={styles.sectionDetail}>{detail}</Text></View>;
+}
+function EmptyState({ text }: { text: string }) {
+  return <View style={styles.empty}><Text style={styles.emptyText}>{text}</Text></View>;
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: BACKGROUND },
+  content: { paddingHorizontal: 20, paddingTop: (StatusBar.currentHeight || 0) + 18, paddingBottom: 42, gap: 18 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: BACKGROUND, gap: 12 },
+  muted: { color: MUTED, fontSize: 14 },
+  loginScreen: { flex: 1, justifyContent: 'center', padding: 28, backgroundColor: BACKGROUND },
+  brandMark: { width: 58, height: 58, borderRadius: 19, backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  brandMarkText: { color: '#fff', fontWeight: '800', fontSize: 20 },
+  brand: { color: GREEN, fontSize: 15, fontWeight: '800', letterSpacing: 1.4, textTransform: 'uppercase' },
+  loginTitle: { color: INK, fontSize: 32, fontWeight: '800', lineHeight: 39, marginTop: 16 },
+  loginDescription: { color: MUTED, fontSize: 15, lineHeight: 23, marginTop: 12, marginBottom: 22 },
+  loginFootnote: { color: MUTED, fontSize: 12, lineHeight: 18, marginTop: 14, textAlign: 'center' },
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 },
+  eyebrow: { color: GREEN, fontSize: 11, fontWeight: '800', letterSpacing: 1.6 },
+  greeting: { color: INK, fontSize: 26, fontWeight: '800', marginTop: 5 },
+  signOutButton: { paddingHorizontal: 13, paddingVertical: 9, borderWidth: 1, borderColor: BORDER, borderRadius: 12, backgroundColor: SURFACE },
+  signOutText: { color: MUTED, fontSize: 12, fontWeight: '700' },
+  roleTabs: { gap: 8, paddingVertical: 2 },
+  roleTab: { borderWidth: 1, borderColor: BORDER, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9, backgroundColor: SURFACE },
+  roleTabActive: { backgroundColor: GREEN, borderColor: GREEN },
+  roleTabText: { color: MUTED, fontSize: 13, fontWeight: '700' },
+  roleTabTextActive: { color: '#fff' },
+  hero: { backgroundColor: GREEN, borderRadius: 24, padding: 22, gap: 8 },
+  heroKicker: { color: '#bde4cf', fontSize: 10, fontWeight: '800', letterSpacing: 1.5 },
+  heroTitle: { color: '#fff', fontSize: 25, fontWeight: '800', lineHeight: 31 },
+  heroSub: { color: '#e0f1e7', fontSize: 13, lineHeight: 19 },
+  statsGrid: { flexDirection: 'row', gap: 9 },
+  statCard: { flex: 1, backgroundColor: SURFACE, borderRadius: 16, paddingVertical: 15, paddingHorizontal: 10, borderWidth: 1, borderColor: BORDER },
+  statValue: { color: INK, fontSize: 22, fontWeight: '800', textAlign: 'center' },
+  statLabel: { color: MUTED, fontSize: 10, fontWeight: '600', textAlign: 'center', marginTop: 4 },
+  sectionHeading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 3 },
+  sectionTitle: { color: INK, fontSize: 19, fontWeight: '800' },
+  sectionDetail: { color: MUTED, fontSize: 12 },
+  card: { backgroundColor: SURFACE, borderWidth: 1, borderColor: BORDER, borderRadius: 18, padding: 16, gap: 8 },
+  offerTitle: { color: INK, fontSize: 16, fontWeight: '800', lineHeight: 22 },
+  offerAgency: { color: MUTED, fontSize: 12 },
+  offerPay: { color: GREEN, fontSize: 14, fontWeight: '800', marginTop: 2 },
+  offerMeta: { color: MUTED, fontSize: 12, lineHeight: 18 },
+  actionRow: { flexDirection: 'row', gap: 9, marginTop: 7 },
+  primaryButton: { minHeight: 52, borderRadius: 15, backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
+  primaryButtonText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  primarySmall: { flex: 1, minHeight: 42, borderRadius: 12, backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center' },
+  primarySmallText: { color: '#fff', fontSize: 13, fontWeight: '800' },
+  secondarySmall: { flex: 1, minHeight: 42, borderRadius: 12, borderWidth: 1, borderColor: BORDER, alignItems: 'center', justifyContent: 'center' },
+  secondarySmallText: { color: INK, fontSize: 13, fontWeight: '700' },
+  disabled: { opacity: 0.55 },
+  pressed: { opacity: 0.8 },
+  error: { color: '#a52a2a', backgroundColor: '#fff0f0', borderColor: '#f0caca', borderWidth: 1, borderRadius: 12, padding: 12, fontSize: 13, lineHeight: 19 },
+  empty: { padding: 22, borderRadius: 16, borderWidth: 1, borderColor: BORDER, backgroundColor: SURFACE },
+  emptyText: { color: MUTED, textAlign: 'center', fontSize: 13, lineHeight: 20 },
+  helperText: { color: MUTED, fontSize: 12, lineHeight: 18, paddingHorizontal: 2 },
+  footer: { color: '#87938c', fontSize: 11, textAlign: 'center', paddingTop: 14 },
+});
