@@ -222,9 +222,9 @@ export default function App() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={GREEN} />}
       >
         <View style={styles.topBar}>
-          <View>
+          <View style={styles.topBarIdentity}>
             <Text style={styles.eyebrow}>BRANCH TUTOR</Text>
-            <Text style={styles.greeting}>Hello, {dashboard.user.displayName.split(' ')[0]}</Text>
+            <Text style={styles.greeting} numberOfLines={1} ellipsizeMode="tail">Hello, {dashboard.user.displayName.split(' ')[0]}</Text>
           </View>
           <Pressable onPress={signOut} style={styles.signOutButton}><Text style={styles.signOutText}>Sign out</Text></Pressable>
         </View>
@@ -346,7 +346,7 @@ export default function App() {
 }
 
 function Stat({ label, value }: { label: string; value: string | number }) {
-  return <View style={styles.statCard}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>;
+  return <View style={styles.statCard}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel} numberOfLines={2}>{label}</Text></View>;
 }
 function SectionTitle({ title, detail }: { title: string; detail: string }) {
   return <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>{title}</Text><Text style={styles.sectionDetail}>{detail}</Text></View>;
@@ -367,10 +367,11 @@ const styles = StyleSheet.create({
   loginTitle: { color: INK, fontSize: 32, fontWeight: '800', lineHeight: 39, marginTop: 16 },
   loginDescription: { color: MUTED, fontSize: 15, lineHeight: 23, marginTop: 12, marginBottom: 22 },
   loginFootnote: { color: MUTED, fontSize: 12, lineHeight: 18, marginTop: 14, textAlign: 'center' },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 },
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 2 },
+  topBarIdentity: { flex: 1, minWidth: 0 },
   eyebrow: { color: GREEN, fontSize: 11, fontWeight: '800', letterSpacing: 1.6 },
   greeting: { color: INK, fontSize: 26, fontWeight: '800', marginTop: 5 },
-  signOutButton: { paddingHorizontal: 13, paddingVertical: 9, borderWidth: 1, borderColor: BORDER, borderRadius: 12, backgroundColor: SURFACE },
+  signOutButton: { flexShrink: 0, paddingHorizontal: 13, paddingVertical: 9, borderWidth: 1, borderColor: BORDER, borderRadius: 12, backgroundColor: SURFACE },
   signOutText: { color: MUTED, fontSize: 12, fontWeight: '700' },
   roleTabs: { gap: 8, paddingVertical: 2 },
   roleTab: { borderWidth: 1, borderColor: BORDER, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9, backgroundColor: SURFACE },
@@ -382,10 +383,10 @@ const styles = StyleSheet.create({
   heroTitle: { color: '#fff', fontSize: 25, fontWeight: '800', lineHeight: 31 },
   heroSub: { color: '#e0f1e7', fontSize: 13, lineHeight: 19 },
   statsGrid: { flexDirection: 'row', gap: 9 },
-  statCard: { flex: 1, backgroundColor: SURFACE, borderRadius: 16, paddingVertical: 15, paddingHorizontal: 10, borderWidth: 1, borderColor: BORDER },
+  statCard: { flex: 1, minWidth: 0, backgroundColor: SURFACE, borderRadius: 16, paddingVertical: 15, paddingHorizontal: 8, borderWidth: 1, borderColor: BORDER },
   statValue: { color: INK, fontSize: 22, fontWeight: '800', textAlign: 'center' },
   statLabel: { color: MUTED, fontSize: 10, fontWeight: '600', textAlign: 'center', marginTop: 4 },
-  sectionHeading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 3 },
+  sectionHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 8, rowGap: 4, marginTop: 3 },
   sectionTitle: { color: INK, fontSize: 19, fontWeight: '800' },
   sectionDetail: { color: MUTED, fontSize: 12 },
   card: { backgroundColor: SURFACE, borderWidth: 1, borderColor: BORDER, borderRadius: 18, padding: 16, gap: 8 },
