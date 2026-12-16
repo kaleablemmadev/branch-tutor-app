@@ -1,10 +1,11 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { NextResponse } from 'next/server';
 import { get } from '@vercel/blob';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 
 // Streams one of the signed-in tutor's own documents. Nothing is public.
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = withApiErrorHandling(async (_request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const session = await getSession();
   if (!session) return new NextResponse('Sign in first.', { status: 401 });
   const { id } = await params;
@@ -27,4 +28,4 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       'X-Content-Type-Options': 'nosniff',
     },
   });
-}
+}, '-id-');
