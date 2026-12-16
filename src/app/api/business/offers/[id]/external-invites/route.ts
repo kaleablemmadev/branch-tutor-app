@@ -1,3 +1,4 @@
+import { withApiErrorHandling } from '@/lib/api-handler';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
@@ -14,7 +15,7 @@ async function accessibleOffer(offerId: string, telegramId: number) {
   return rows[0] ?? null;
 }
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = withApiErrorHandling(async (_request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
   const { id } = await params;
@@ -26,9 +27,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     [id],
   );
   return NextResponse.json({ invites: rows });
-}
+}, 'external-invites');
 
-export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const POST = withApiErrorHandling(async (_request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
   const { id } = await params;
@@ -48,9 +49,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   await recordOfferAuditEvent(Number(session.telegramId), id, 'EXTERNAL_TUTOR_INVITE_CREATED', { inviteId });
   const origin = new URL(_request.url).origin;
   return NextResponse.json({ invite: rows[0], url: `${origin}/apply/${token}` });
-}
+}, 'external-invites');
 
-export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const DELETE = withApiErrorHandling(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
   const { id } = await params;
@@ -65,4 +66,4 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   );
   if (result.rowCount) await recordOfferAuditEvent(Number(session.telegramId), id, 'EXTERNAL_TUTOR_INVITE_REVOKED', { inviteId });
   return NextResponse.json({ ok: true, revoked: Boolean(result.rowCount) });
-}
+}, 'external-invites');
