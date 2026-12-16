@@ -34,7 +34,7 @@ export const GET = withApiErrorHandling(async (_request: Request, { params }: { 
      WHERE ps."requestId" = $1 ORDER BY ps."createdAt" DESC LIMIT 30`,
     [id],
   );
-  return NextResponse.json({ request: rows[0], assignments, tutorShares }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json({ request: rows[0], options: { grades: GRADES, subCities: SUB_CITIES, sessionsPerWeek: SESSION_OPTIONS, budgetMin: BUDGET_MIN, budgetMax: BUDGET_MAX }, assignments, tutorShares }, { headers: { 'Cache-Control': 'no-store' } });
 }, 'mobile-parent-request-detail');
 
 export const PATCH = withApiErrorHandling(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
