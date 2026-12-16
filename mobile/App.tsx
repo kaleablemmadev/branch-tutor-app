@@ -1054,7 +1054,7 @@ export default function App() {
       <View style={styles.loginScreen}>
         <StatusBar barStyle="dark-content" />
         {/* eslint-disable-next-line @typescript-eslint/no-require-imports, jsx-a11y/alt-text */}
-        <Image accessibilityLabel="Branch Tutor logo" source={require("../public/icon-512.png")} style={styles.brandLogo} resizeMode="contain" />
+        <Image accessibilityLabel="Branch Tutor logo" source={{ uri: "https://branch-tutor-app.vercel.app/icon-512.png" }} style={styles.brandLogo} resizeMode="contain" />
         <Text style={styles.brand}>Branch Tutor</Text>
         <Text style={styles.loginTitle}>Your tutoring journey, in one place.</Text>
         <Text style={styles.loginDescription}>Sign in securely with the Telegram account connected to your Branch Tutor profile.</Text>
