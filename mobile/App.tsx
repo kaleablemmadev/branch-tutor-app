@@ -86,6 +86,8 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   let lastError: Error = new Error('We couldn’t connect. Check your internet and try again.');
 
   for (let attempt = 0; attempt < (canRetry ? 3 : 1); attempt += 1) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
     try {
       const response = await fetch(`${API_URL}${path}`, {
         ...init,
@@ -95,7 +97,7 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
           ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
           ...init.headers,
         },
-        signal: init.signal || AbortSignal.timeout(12000),
+        signal: init.signal || controller.signal,
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -116,6 +118,8 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
         throw lastError;
       }
       await sleep(500 * (2 ** attempt));
+    } finally {
+      clearTimeout(timeout);
     }
   }
   throw lastError;
