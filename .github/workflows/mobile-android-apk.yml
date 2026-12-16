@@ -36,6 +36,10 @@ jobs:
         run: npx expo config --type public
       - name: Generate Android native project
         run: npx expo prebuild --platform android --non-interactive --no-install
+      - name: Use installed JDK without remote toolchain resolver
+        run: |
+          sed -i '/foojay-resolver-convention/d' node_modules/@react-native/gradle-plugin/settings.gradle.kts
+          cat node_modules/@react-native/gradle-plugin/settings.gradle.kts
       - name: Build installable debug APK
         working-directory: mobile/android
         run: ./gradlew assembleDebug --no-daemon
