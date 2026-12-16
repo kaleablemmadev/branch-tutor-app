@@ -295,6 +295,13 @@ export default function App() {
     setDashboard(data);
     setActiveRole((current) => data.user.roles.includes(current) ? current : data.user.roles[0] || 'tutor');
   }, []);
+  const loadAdminOverview = useCallback(async () => {
+    setAdminOverviewLoading(true);
+    try { setAdminOverview(await api<AdminOverview>('/api/mobile/admin/overview')); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Could not load admin overview.'); }
+    finally { setAdminOverviewLoading(false); }
+  }, []);
+
   const updateAdminSefer = useCallback(async (id: string, status: 'APPROVED' | 'REJECTED') => {
     setApplicantBusy(id); setError('');
     try {
@@ -304,12 +311,6 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not update sefer proposal.'); }
     finally { setApplicantBusy(''); }
   }, [loadAdminOverview]);
-  const loadAdminOverview = useCallback(async () => {
-    setAdminOverviewLoading(true);
-    try { setAdminOverview(await api<AdminOverview>('/api/mobile/admin/overview')); }
-    catch (err) { setError(err instanceof Error ? err.message : 'Could not load admin overview.'); }
-    finally { setAdminOverviewLoading(false); }
-  }, []);
   const updateAdminReport = useCallback(async (reportId: string, status: 'REVIEWED' | 'DISMISSED') => {
     setAdminReportBusy(reportId); setError('');
     try {
