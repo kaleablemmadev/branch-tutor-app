@@ -1,10 +1,11 @@
-name: Build native Android APK
+name: Build standalone Android release APK
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - feature/react-native-mobile-app
+      - main
+      - fix/android-standalone-release-apk
     paths:
       - 'mobile/**'
       - '.github/workflows/mobile-android-apk.yml'
@@ -17,23 +18,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
       - name: Install mobile dependencies
         working-directory: mobile
-        run: npm install
+        run: npm ci
       - name: Generate Android native project
         working-directory: mobile
         run: npx expo prebuild --platform android --non-interactive --no-install
-      - name: Build installable debug APK
+      - name: Build standalone release APK with embedded JavaScript bundle
         working-directory: mobile/android
-        run: ./gradlew assembleDebug
-      - name: Upload APK
+        run: ./gradlew --no-daemon assembleRelease
+      - name: Upload standalone APK
         uses: actions/upload-artifact@v4
         with:
-          name: branch-tutor-native-debug-apk
-          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: branch-tutor-native-release-apk
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
