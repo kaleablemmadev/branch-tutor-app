@@ -80,6 +80,7 @@ const BUSINESS_PERMISSION_OPTIONS = [
 type BusinessParentAssignment = { assignmentId: string; requestId: string; gradeLevel: string; subCity: string; locationDetail: string | null; weakSubjects: string | null; sessionsPerWeek: number; budgetEtb: number | null; preferredTutorGender: string | null; status: string; sentAt: string; tutors: BusinessParentTutor[]; shares: BusinessParentShare[] };
 type TutorMobileProfile = { subCity: string; grades: string[]; subjects: string[]; gender: string | null; phoneNumber: string | null; minSalaryEtb: number | null };
 type TutorProfileOptions = { subCities: string[]; grades: string[]; salaries: number[] };
+type TutorApplicationPage = { applications: TutorApplication[]; nextCursor: { before: string; beforeOfferId: string } | null };
 type TutorApplication = { offerId: string; title: string; subCity: string; salaryUnit: string; salaryAmountEtb: number; monthlySalaryEtb: number; status: string; pipelineStage: string; appliedAt: string; decidedAt: string | null; ownerNote: string | null; tutorReply: string | null; tutorConfirmedAt: string | null; ownerConfirmedAt: string | null; lastReminderAt: string | null; organizationName: string };
 type TutorMobileSettings = { status: string; pausedUntil: string | null; quietFromHour: number | null; quietToHour: number | null; offerAlerts: boolean; offerList: boolean };
 type TutorDocument = { id: string; kind: string; mimeType: string | null; sizeBytes: number | null; createdAt: string };
@@ -193,6 +194,8 @@ export default function App() {
   const [adminOverviewLoading, setAdminOverviewLoading] = useState(false);
   const [tutorApplications, setTutorApplications] = useState<TutorApplication[]>([]);
   const [tutorApplicationsLoading, setTutorApplicationsLoading] = useState(false);
+  const [tutorApplicationsMoreLoading, setTutorApplicationsMoreLoading] = useState(false);
+  const [tutorApplicationsCursor, setTutorApplicationsCursor] = useState<{ before: string; beforeOfferId: string } | null>(null);
   const [tutorApplicationQuery, setTutorApplicationQuery] = useState('');
   const [tutorApplicationStatus, setTutorApplicationStatus] = useState('ALL');
   const [adminReportAction, setAdminReportAction] = useState('');
@@ -478,11 +481,23 @@ export default function App() {
   const loadTutorApplications = useCallback(async () => {
     setTutorApplicationsLoading(true);
     try {
-      const result = await api<{ applications: TutorApplication[] }>('/api/mobile/tutor/applications');
+      const result = await api<TutorApplicationPage>('/api/mobile/tutor/applications');
       setTutorApplications(result.applications);
+      setTutorApplicationsCursor(result.nextCursor);
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not load applications.'); }
     finally { setTutorApplicationsLoading(false); }
   }, []);
+  const loadMoreTutorApplications = useCallback(async () => {
+    if (!tutorApplicationsCursor || tutorApplicationsMoreLoading) return;
+    setTutorApplicationsMoreLoading(true); setError('');
+    try {
+      const params = new URLSearchParams(tutorApplicationsCursor);
+      const result = await api<TutorApplicationPage>('/api/mobile/tutor/applications?' + params.toString());
+      setTutorApplications((current) => [...current, ...result.applications]);
+      setTutorApplicationsCursor(result.nextCursor);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not load older applications.'); }
+    finally { setTutorApplicationsMoreLoading(false); }
+  }, [tutorApplicationsCursor, tutorApplicationsMoreLoading]);
 
   const apply = useCallback(async (offerId: string) => {
     setBusyOffer(offerId);
@@ -1099,7 +1114,8 @@ export default function App() {
                 {item.ownerNote ? <View style={styles.invitePanel}><Text style={styles.offerMeta}>Message from business</Text><Text style={styles.offerMeta}>{item.ownerNote}</Text>{item.tutorReply ? <Text style={styles.offerMeta}>Your reply: {item.tutorReply}</Text> : null}</View> : null}
                 {item.status === 'ACCEPTED' ? <View style={styles.invitePanel}><Text style={styles.offerMeta}>{item.tutorConfirmedAt ? item.ownerConfirmedAt ? 'Placement confirmed by both sides.' : 'You confirmed. Waiting for the business.' : 'The business accepted your application. Confirm the placement in the full workspace.'}</Text><Pressable onPress={() => openWeb('/tutor/applications')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Open placement details</Text></Pressable></View> : null}
               </View>)}
-              <Pressable disabled={tutorApplicationsLoading} onPress={() => void loadTutorApplications()} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Refresh applications</Text></Pressable>
+              {tutorApplicationsCursor ? <Pressable disabled={tutorApplicationsMoreLoading || tutorApplicationsLoading} onPress={() => void loadMoreTutorApplications()} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>{tutorApplicationsMoreLoading ? 'Loading older applications…' : 'Load older applications'}</Text></Pressable> : null}
+              <Pressable disabled={tutorApplicationsLoading || tutorApplicationsMoreLoading} onPress={() => void loadTutorApplications()} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>{tutorApplicationsLoading ? 'Refreshing…' : 'Refresh applications'}</Text></Pressable>
             </View> : null}
             {(activeTab === "discover" ? visibleOffers : activeTab === "saved" ? savedOffers : []).length === 0 && ['discover','saved'].includes(activeTab) ? <EmptyState text={activeTab === "discover" ? "No matching offers. Try another search or clear the grade filter." : "You have not saved any matching offers yet."} /> : ['discover','saved'].includes(activeTab) ? (activeTab === "discover" ? visibleOffers : savedOffers).map((offer) => {
               const applied = tutor.stats.appliedIds.includes(offer.id);

@@ -3,10 +3,16 @@ import { withApiErrorHandling } from '@/lib/api-handler';
 import { getSession } from '@/lib/session';
 import { pool } from '@/lib/db';
 
-export const GET = withApiErrorHandling(async () => {
+export const GET = withApiErrorHandling(async (request: Request) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
   const telegramId = Number(session.telegramId);
+  const params = new URL(request.url).searchParams;
+  const before = params.get('before');
+  const beforeOfferId = params.get('beforeOfferId');
+  if ((before && !Number.isFinite(Date.parse(before))) || (before && !beforeOfferId) || (!before && beforeOfferId)) {
+    return NextResponse.json({ error: 'invalid_cursor' }, { status: 400 });
+  }
   const { rows } = await pool.query<{
     offerId: string; title: string; subCity: string; salaryUnit: string; salaryAmountEtb: number;
     monthlySalaryEtb: number; status: string; pipelineStage: string; appliedAt: Date;
@@ -34,8 +40,13 @@ export const GET = withApiErrorHandling(async () => {
      JOIN "Organization" o ON o.id = t."organizationId"
      LEFT JOIN "PlacementOutcome" p ON p."subscriberId" = s.id AND p."offerId" = a."offerId"
      WHERE s."telegramId" = $1
-     ORDER BY a."appliedAt" DESC LIMIT 100`,
-    [telegramId],
+       AND ($2::timestamptz IS NULL OR (a."appliedAt", t.id) < ($2::timestamptz, $3::uuid))
+     ORDER BY a."appliedAt" DESC, t.id DESC LIMIT 51`,
+    [telegramId, before, beforeOfferId],
   );
-  return NextResponse.json({ applications: rows }, { headers: { 'Cache-Control': 'no-store' } });
+  const hasMore = rows.length > 50;
+  const applications = hasMore ? rows.slice(0, 50) : rows;
+  const last = applications[applications.length - 1];
+  const nextCursor = hasMore && last ? { before: new Date(last.appliedAt).toISOString(), beforeOfferId: last.offerId } : null;
+  return NextResponse.json({ applications, nextCursor }, { headers: { 'Cache-Control': 'no-store' } });
 }, 'mobile-tutor-applications');
