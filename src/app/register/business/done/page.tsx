@@ -22,7 +22,16 @@ const REASONS: Record<string, string> = {
   sample: 'Please write the sample offer, between 20 and 3000 characters.',
 };
 
-async function Verify({ error, chat }: { error?: string; chat?: string }) {
+type Failure = { kind: string; reason: string; detail: string };
+function parseFailures(raw?: string): Failure[] {
+  if (!raw) return [];
+  return raw.split('|').map((part) => {
+    const [kind = '', reason = '', ...rest] = part.split(':');
+    return { kind, reason, detail: rest.join(':') };
+  }).filter((f) => f.reason);
+}
+
+async function Verify({ error, failures }: { error?: string; failures: Failure[] }) {
   const session = await getSession();
   if (!session) redirect('/signin?next=/register/business');
 
@@ -34,6 +43,7 @@ async function Verify({ error, chat }: { error?: string; chat?: string }) {
 
   const allVerified = chats.every((c) => c.verified);
   const message = error && REASONS[error] ? REASONS[error] : null;
+  const byKind = Object.fromEntries(failures.map((f) => [f.kind, f]));
 
   return (
     <main className="space-y-8">
@@ -44,9 +54,7 @@ async function Verify({ error, chat }: { error?: string; chat?: string }) {
           Add @{BOT} to each group or channel as an admin with permission to post. You must also be an admin there. We check Telegram directly, so there are no codes to enter.
         </p>
         {message ? (
-          <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-            {chat ? `${chat === 'GROUP' ? 'Group' : 'Channel'}: ` : ''}{message}
-          </p>
+          <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{message}</p>
         ) : null}
       </header>
 
@@ -58,6 +66,12 @@ async function Verify({ error, chat }: { error?: string; chat?: string }) {
               <div className="min-w-0 flex-1">
                 <p className="font-medium">@{c.username}</p>
                 <p className="text-xs text-muted-foreground">{c.kind === 'GROUP' ? 'Group' : 'Channel'}</p>
+                {!c.verified && byKind[c.kind] ? (
+                  <p className="mt-1 text-xs text-red-700 dark:text-red-300">
+                    {REASONS[byKind[c.kind].reason] ?? 'Not confirmed.'}
+                    {byKind[c.kind].detail ? ` (${byKind[c.kind].detail})` : ''}
+                  </p>
+                ) : null}
               </div>
               {c.verified
                 ? <Badge variant="success" className="gap-1"><CheckCircle2 className="h-3 w-3" /> Confirmed</Badge>
@@ -93,7 +107,7 @@ async function Verify({ error, chat }: { error?: string; chat?: string }) {
   );
 }
 
-export default function BusinessDone({ searchParams }: { searchParams: Promise<{ error?: string; chat?: string }> }) {
+export default function BusinessDone({ searchParams }: { searchParams: Promise<{ error?: string; r?: string }> }) {
   return (
     <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">Loading…</p>}>
       <VerifyWithParams searchParams={searchParams} />
@@ -101,7 +115,7 @@ export default function BusinessDone({ searchParams }: { searchParams: Promise<{
   );
 }
 
-async function VerifyWithParams({ searchParams }: { searchParams: Promise<{ error?: string; chat?: string }> }) {
-  const { error, chat } = await searchParams;
-  return <Verify error={error} chat={chat} />;
+async function VerifyWithParams({ searchParams }: { searchParams: Promise<{ error?: string; r?: string }> }) {
+  const { error, r } = await searchParams;
+  return <Verify error={error} failures={parseFailures(r)} />;
 }

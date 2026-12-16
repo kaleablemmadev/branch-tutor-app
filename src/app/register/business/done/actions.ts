@@ -5,7 +5,12 @@ import { redirect } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { notifyAdmin } from '@/lib/telegram';
-import { verifyPendingChats } from '@/lib/business-chat-verify';
+import { verifyPendingChats, type ChatFailure } from '@/lib/business-chat-verify';
+
+function failureParam(failures: ChatFailure[]): string {
+  return encodeURIComponent(failures.map((f) => [f.kind, f.reason, f.detail ?? ''].join(':')).join('|'));
+}
+
 
 // Submits the business for approval once every group or channel is confirmed by Telegram.
 // The same record the bot's own flow creates.
@@ -26,8 +31,8 @@ export async function verifyBusinessCodes(formData: FormData) {
   await pool.query(`UPDATE "BusinessSignup" SET "sampleOffer" = $2 WHERE "telegramId" = $1`, [telegramId, sample]);
 
   // Every chat must be confirmed by Telegram before submitting. Re-check any that are still pending.
-  const failure = chats.some((c) => !c.verified) ? await verifyPendingChats(telegramId) : null;
-  if (failure || chats.some((c) => !c.verified)) redirect(`/register/business/done?error=${failure?.reason ?? 'not_added'}&chat=${failure?.kind ?? ''}`);
+  const failures = chats.some((c) => !c.verified) ? await verifyPendingChats(telegramId) : [];
+  if (failures.length || chats.some((c) => !c.verified)) redirect(failures.length ? `/register/business/done?r=${failureParam(failures)}` : '/register/business/done?error=not_added');
 
   const { rows: signupRows } = await pool.query<{ businessName: string; telegramUsername: string; ownerUsername: string; destination: string }>(
     `SELECT "businessName", "telegramUsername", "ownerUsername", destination FROM "BusinessSignup" WHERE "telegramId" = $1`,
@@ -75,7 +80,7 @@ export async function verifyBusinessCodes(formData: FormData) {
 export async function recheckBusinessChats() {
   const session = await getSession();
   if (!session) redirect('/signin?next=/register/business');
-  const failure = await verifyPendingChats(Number(session.telegramId));
-  if (failure) redirect(`/register/business/done?error=${failure.reason}&chat=${failure.kind}`);
+  const failures = await verifyPendingChats(Number(session.telegramId));
+  if (failures.length) redirect(`/register/business/done?r=${failureParam(failures)}`);
   redirect('/register/business/done');
 }

@@ -3,20 +3,22 @@ import { pool } from '@/lib/db';
 import { checkBusinessChat, type ChatCheckReason, type ChatKind } from '@/lib/telegram-chat-check';
 
 // Checks every pending chat for one business signup and records the ones that pass.
-// Returns the first failure so the page can say exactly what to fix.
-export async function verifyPendingChats(telegramId: number): Promise<{ kind: ChatKind; reason: ChatCheckReason } | null> {
+// Returns every failure so the page can say what to fix for each chat.
+export type ChatFailure = { kind: ChatKind; reason: ChatCheckReason; detail?: string };
+
+export async function verifyPendingChats(telegramId: number): Promise<ChatFailure[]> {
   const { rows: chats } = await pool.query<{ kind: ChatKind; username: string; verified: boolean }>(
     `SELECT kind, username, verified FROM "SignupChat" WHERE "telegramId" = $1 ORDER BY kind`,
     [telegramId],
   );
 
-  let firstFailure: { kind: ChatKind; reason: ChatCheckReason } | null = null;
+  const failures: ChatFailure[] = [];
   for (const c of chats) {
     if (c.verified) continue;
 
     const result = await checkBusinessChat(c.kind, c.username, telegramId);
     if (!result.ok) {
-      firstFailure ??= { kind: c.kind, reason: result.reason };
+      failures.push({ kind: c.kind, reason: result.reason, detail: result.detail });
       continue;
     }
 
@@ -26,7 +28,7 @@ export async function verifyPendingChats(telegramId: number): Promise<{ kind: Ch
       [result.chatId],
     );
     if (used.length > 0) {
-      firstFailure ??= { kind: c.kind, reason: 'already_registered' };
+      failures.push({ kind: c.kind, reason: 'already_registered' });
       continue;
     }
 
@@ -35,5 +37,5 @@ export async function verifyPendingChats(telegramId: number): Promise<{ kind: Ch
       [telegramId, c.kind, result.chatId],
     );
   }
-  return firstFailure;
+  return failures;
 }

@@ -14,7 +14,7 @@ export type ChatCheckReason =
 
 export type ChatCheck =
   | { ok: true; chatId: string; title: string }
-  | { ok: false; reason: ChatCheckReason };
+  | { ok: false; reason: ChatCheckReason; detail?: string };
 
 type ApiResult<T> = { ok: true; result: T } | { ok: false; code: number };
 
@@ -74,7 +74,10 @@ export async function checkBusinessChat(kind: ChatKind, username: string, ownerT
   if (isChannel && botMember.result.can_post_messages === false) return { ok: false, reason: 'bot_not_admin' };
 
   const owner = await callApi<Member>('getChatMember', { chat_id: chat.result.id, user_id: ownerTelegramId });
-  if (!owner.ok || !ADMIN_STATUSES.includes(owner.result.status)) return { ok: false, reason: 'owner_not_admin' };
+  if (!owner.ok) return { ok: false, reason: 'owner_not_admin', detail: 'not a member of this chat' };
+  if (!ADMIN_STATUSES.includes(owner.result.status)) {
+    return { ok: false, reason: 'owner_not_admin', detail: `Telegram reports your status as "${owner.result.status}"` };
+  }
 
   return { ok: true, chatId: String(chat.result.id), title: chat.result.title ?? username };
 }
