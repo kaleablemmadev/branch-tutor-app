@@ -325,6 +325,7 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
       </CardContent></Card>
       </>) : null}
       {tab === 'operations' ? (<>
+        <Card><CardContent className="flex flex-wrap items-center justify-between gap-3 p-5"><div><p className="font-semibold">Records</p><p className="text-sm text-muted-foreground">Paused offers, feedback and the audit log.</p></div><Link href="/admin/records" className="rounded-full border px-4 py-2 text-sm font-medium hover:bg-muted">Open</Link></CardContent></Card>
         <Card><CardContent className="flex flex-wrap items-center justify-between gap-3 p-5"><div><p className="font-semibold">Parents</p><p className="text-sm text-muted-foreground">Search parents and see their requests and placements.</p></div><Link href="/admin/parents" className="rounded-full border px-4 py-2 text-sm font-medium hover:bg-muted">Open</Link></CardContent></Card>
         <Card><CardContent className="flex flex-wrap items-center justify-between gap-3 p-5"><div><p className="font-semibold">Broadcast message</p><p className="text-sm text-muted-foreground">Send one message to businesses, tutors, parents or everyone.</p></div><Link href="/admin/broadcast" className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Compose</Link></CardContent></Card>
       <Card><CardContent className="space-y-4 p-5">
