@@ -16,7 +16,7 @@ npm install
 npx expo start
 ```
 
-Set `EXPO_PUBLIC_API_URL` when testing against another backend environment. The default API is the production Branch Tutor deployment.
+Set `EXPO_PUBLIC_API_URL` when testing against another backend environment. The default API is the production Branch Tutor deployment. For example, in PowerShell run `$env:EXPO_PUBLIC_API_URL="https://your-preview-url"` before `npx expo start`.
 
 ## Build an installable APK
 
