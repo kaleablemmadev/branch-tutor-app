@@ -5,9 +5,10 @@ import { redirect } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { notifyAdmin } from '@/lib/telegram';
+import { verifyPendingChats } from '@/lib/business-chat-verify';
 
-// Checks the setup codes the bot made for each group or channel. When all are right,
-// the business is saved for admin approval, the same record the bot's own flow creates.
+// Submits the business for approval once every group or channel is confirmed by Telegram.
+// The same record the bot's own flow creates.
 export async function verifyBusinessCodes(formData: FormData) {
   const session = await getSession();
   if (!session) redirect('/signin?next=/register/business');
@@ -24,12 +25,9 @@ export async function verifyBusinessCodes(formData: FormData) {
   if (sample.length < 20 || sample.length > 3000) redirect('/register/business/done?error=sample');
   await pool.query(`UPDATE "BusinessSignup" SET "sampleOffer" = $2 WHERE "telegramId" = $1`, [telegramId, sample]);
 
-  const pending = chats.filter((c) => !c.verified);
-  for (const c of pending) {
-    if (!c.chatId || !c.code) redirect('/register/business/done?error=not_added');
-    const typed = String(formData.get(`code_${c.kind}`) ?? '').trim();
-    if (typed !== c.code) redirect('/register/business/done?error=wrong_code');
-  }
+  // Every chat must be confirmed by Telegram before submitting. Re-check any that are still pending.
+  const failure = chats.some((c) => !c.verified) ? await verifyPendingChats(telegramId) : null;
+  if (failure || chats.some((c) => !c.verified)) redirect(`/register/business/done?error=${failure?.reason ?? 'not_added'}&chat=${failure?.kind ?? ''}`);
 
   const { rows: signupRows } = await pool.query<{ businessName: string; telegramUsername: string; ownerUsername: string; destination: string }>(
     `SELECT "businessName", "telegramUsername", "ownerUsername", destination FROM "BusinessSignup" WHERE "telegramId" = $1`,
@@ -71,4 +69,13 @@ export async function verifyBusinessCodes(formData: FormData) {
 
   await notifyAdmin(`New business waiting for approval\n\nName: ${signup.businessName}\nOwner: @${signup.ownerUsername}\n\nSample offer:\n${sample}\n\nReview it with /signups in the bot. Approving asks for the template.`);
   redirect('/register/business');
+}
+
+// Re-checks the chats still waiting, for example after the owner has added the bot as admin.
+export async function recheckBusinessChats() {
+  const session = await getSession();
+  if (!session) redirect('/signin?next=/register/business');
+  const failure = await verifyPendingChats(Number(session.telegramId));
+  if (failure) redirect(`/register/business/done?error=${failure.reason}&chat=${failure.kind}`);
+  redirect('/register/business/done');
 }

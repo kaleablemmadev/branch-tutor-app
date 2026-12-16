@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { pool } from '@/lib/db';
 import { getSession } from '@/lib/session';
 import { getAccount } from '@/lib/account';
+import { verifyPendingChats } from '@/lib/business-chat-verify';
 
 const DESTINATIONS = ['GROUP', 'CHANNEL', 'BOTH'] as const;
 
@@ -66,5 +67,8 @@ export async function saveBusiness(formData: FormData) {
     client.release();
   }
 
+  // Check the chats now: a chat where the bot is already an admin is recognised straight away.
+  const failure = await verifyPendingChats(telegramId);
+  if (failure) redirect(`/register/business/done?error=${failure.reason}&chat=${failure.kind}`);
   redirect('/register/business/done');
 }
