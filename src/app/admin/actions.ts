@@ -160,8 +160,9 @@ export async function approveBusinessLeaveRequest(formData: FormData) {
       groupChatId: string | null; groupMessageId: string | null;
       channelChatId: string | null; channelMessageId: string | null; status: string;
     }>(
-      `SELECT "groupChatId", "groupMessageId", "channelChatId", "channelMessageId", status
-       FROM "TutoringOffer" WHERE "organizationId" = $1 FOR UPDATE`,
+      `SELECT o."groupChatId", t."groupMessageId", o."channelChatId", t."channelMessageId", t.status
+       FROM "TutoringOffer" t JOIN "Organization" o ON o.id = t."organizationId"
+       WHERE t."organizationId" = $1 FOR UPDATE OF t`,
       [org.id],
     );
     await client.query(
