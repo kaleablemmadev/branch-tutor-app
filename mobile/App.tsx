@@ -86,6 +86,7 @@ type AdminOverview = {
   reports: { id: string; reason: string; createdAt: string; orgName: string | null; offerTitle: string | null }[];
   pendingBusinesses: { id: string; name: string; createdAt: string; telegramUsername: string | null }[];
   seferProposals: { id: string; name: string; subCity: string; createdAt: string }[];
+  businessesForVerification: { id: string; name: string; verified: boolean }[];
   audit: { action: string; actorType: string; entityType: string | null; createdAt: string }[];
 };
 const DOCUMENT_OPTIONS = [
@@ -309,6 +310,15 @@ export default function App() {
       await loadAdminOverview();
       setScreenNotice(status === 'APPROVED' ? 'Sefer proposal approved.' : 'Sefer proposal rejected.');
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not update sefer proposal.'); }
+    finally { setApplicantBusy(''); }
+  }, [loadAdminOverview]);
+  const updateAdminBusinessVerification = useCallback(async (id: string, verified: boolean) => {
+    setApplicantBusy(id); setError('');
+    try {
+      await api('/api/mobile/admin/businesses/' + encodeURIComponent(id) + '/verification', { method: 'PATCH', body: JSON.stringify({ verified }) });
+      await loadAdminOverview();
+      setScreenNotice(verified ? 'Business verified.' : 'Business verification removed.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not update business verification.'); }
     finally { setApplicantBusy(''); }
   }, [loadAdminOverview]);
   const updateAdminReport = useCallback(async (reportId: string, status: 'REVIEWED' | 'DISMISSED') => {
@@ -1173,6 +1183,8 @@ export default function App() {
                 <Pressable onPress={() => openWeb('/admin')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Review approvals</Text></Pressable>
               </View>
               <View style={styles.applicantRow}>
+                <SectionTitle title="Business verification" detail={String(adminOverview.businessesForVerification.length) + ' active businesses'} />
+                {adminOverview.businessesForVerification.length ? adminOverview.businessesForVerification.map((business) => <View key={business.id} style={styles.notificationRow}><View style={{flex:1}}><Text style={styles.offerTitle}>{business.name}</Text><Text style={styles.offerMeta}>{business.verified ? 'Verified business' : 'Not verified'}</Text></View><Pressable disabled={applicantBusy === business.id} onPress={() => void updateAdminBusinessVerification(business.id,!business.verified)} style={business.verified ? styles.secondarySmall : styles.primarySmall}><Text style={business.verified ? styles.secondarySmallText : styles.primarySmallText}>{business.verified ? 'Remove badge' : 'Verify'}</Text></Pressable></View>) : <EmptyState text="No active businesses are available for verification."/>}
                 <SectionTitle title="Pending sefer proposals" detail={String(adminOverview.seferProposals.length) + ' shown'} />
                 {adminOverview.seferProposals.length ? adminOverview.seferProposals.map((sefer) => <View key={sefer.id} style={styles.notificationRow}><View style={{flex:1}}><Text style={styles.offerTitle}>{sefer.name}</Text><Text style={styles.offerMeta}>{sefer.subCity} · {new Date(sefer.createdAt).toLocaleDateString()}</Text></View><View style={styles.stageButtons}><Pressable disabled={applicantBusy === sefer.id} onPress={() => void updateAdminSefer(sefer.id,'APPROVED')} style={styles.primarySmall}><Text style={styles.primarySmallText}>Approve</Text></Pressable><Pressable disabled={applicantBusy === sefer.id} onPress={() => void updateAdminSefer(sefer.id,'REJECTED')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Reject</Text></Pressable></View></View>) : <EmptyState text="No sefer proposals are waiting for review."/>}
                 <SectionTitle title="Open reports" detail={String(adminOverview.reports.length) + ' shown'} />
