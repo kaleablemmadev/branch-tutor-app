@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { withApiErrorHandling } from '@/lib/api-handler';
 import { getSession } from '@/lib/session';
 import { pool } from '@/lib/db';
+import { parseTutorNotificationFilters } from '@/lib/mobile-notification-filters';
 
 export const GET = withApiErrorHandling(async (request: Request) => {
   const session = await getSession();
@@ -15,20 +16,11 @@ export const GET = withApiErrorHandling(async (request: Request) => {
     (before && (!beforeId || beforeId.trim().length > 128)) ||
     (!before && beforeId)
   ) return NextResponse.json({ error: 'invalid_cursor' }, { status: 400 });
-  const statusRaw = params.get('status') ?? 'ALL';
-  const status = ['ALL', 'QUEUED', 'SENT', 'ANSWERED'].includes(statusRaw) ? statusRaw : 'ALL';
-  const query = (params.get('q') ?? '').trim().slice(0, 80);
-  const minPayRaw = Number(params.get('minPay') ?? 0);
-  const minPay = Number.isFinite(minPayRaw) && minPayRaw > 0 ? Math.min(Math.floor(minPayRaw), 1000000) : 0;
-  const maxPayRaw = Number(params.get('maxPay') ?? 0);
-  const maxPay = Number.isFinite(maxPayRaw) && maxPayRaw > 0 ? Math.min(Math.floor(maxPayRaw), 1000000) : 0;
-  const typeRaw = params.get('type') ?? 'ALL';
-  const type = ['ALL', 'OFFER', 'PARENT_INTRODUCTION'].includes(typeRaw) ? typeRaw : 'ALL';
-  const sinceRaw = params.get('since') ?? 'ALL';
-  const sinceDays = ['7','30','90'].includes(sinceRaw) ? Number(sinceRaw) : 0;
-  if (minPay > 0 && maxPay > 0 && maxPay < minPay) {
-    return NextResponse.json({ error: 'invalid_pay_range' }, { status: 400 });
-  }
+
+  const parsedFilters = parseTutorNotificationFilters(params);
+  if (!parsedFilters.ok) return NextResponse.json({ error: parsedFilters.error }, { status: 400 });
+  const { status, query, minPay, maxPay, type, sinceDays } = parsedFilters.filters;
+
   const { rows } = await pool.query(
     `SELECT n.id, n.type, n.payload->>'offerId' AS "offerId",
             n.payload->>'gradeLevel' AS "gradeLevel",
