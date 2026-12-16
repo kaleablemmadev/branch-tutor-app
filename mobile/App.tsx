@@ -196,6 +196,7 @@ export default function App() {
   const [adminBusinessTemplates, setAdminBusinessTemplates] = useState<Record<string, string>>({});
   const [adminTutorQuery, setAdminTutorQuery] = useState('');
   const [adminTutorStatusFilter, setAdminTutorStatusFilter] = useState<'ALL' | 'ACTIVE' | 'PAUSED'>('ALL');
+  const [adminBusinessRejectConfirmId, setAdminBusinessRejectConfirmId] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
@@ -340,6 +341,7 @@ export default function App() {
         body: JSON.stringify({ decision, template }),
       });
       setAdminBusinessTemplates((current) => { const next = { ...current }; delete next[id]; return next; });
+      setAdminBusinessRejectConfirmId('');
       await loadAdminOverview();
       setScreenNotice(decision === 'APPROVE' ? 'Business signup approved.' : 'Business signup rejected.');
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not decide business signup.'); }
@@ -1288,7 +1290,7 @@ export default function App() {
                   <TextInput multiline value={adminBusinessTemplates[business.id] ?? DEFAULT_ADMIN_OFFER_TEMPLATE} onChangeText={(value) => setAdminBusinessTemplates((current) => ({ ...current, [business.id]: value.slice(0,4000) }))} maxLength={4000} textAlignVertical="top" style={styles.searchInput} />
                   <View style={styles.actionRow}>
                     <Pressable disabled={applicantBusy === business.id} onPress={() => void decideAdminBusiness(business.id,'APPROVE')} style={styles.primarySmall}><Text style={styles.primarySmallText}>{applicantBusy === business.id ? 'Saving…' : 'Approve with template'}</Text></Pressable>
-                    <Pressable disabled={applicantBusy === business.id} onPress={() => void decideAdminBusiness(business.id,'REJECT')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Reject signup</Text></Pressable>
+                    {adminBusinessRejectConfirmId === business.id ? <><Pressable disabled={applicantBusy === business.id} onPress={() => void decideAdminBusiness(business.id,'REJECT')} style={styles.primarySmall}><Text style={styles.primarySmallText}>Confirm rejection</Text></Pressable><Pressable onPress={() => setAdminBusinessRejectConfirmId('')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Cancel</Text></Pressable></> : <Pressable disabled={applicantBusy === business.id} onPress={() => setAdminBusinessRejectConfirmId(business.id)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Reject signup</Text></Pressable>}
                   </View>
                 </View>) : <EmptyState text="No pending business signups."/>}
               </View>
