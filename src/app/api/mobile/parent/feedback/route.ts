@@ -67,7 +67,7 @@ export const POST = withApiErrorHandling(async (request: Request) => {
   if (recipient?.ownerTelegramId) {
     const label = category.toLowerCase().replaceAll('_', ' ');
     await sendTelegramMessage(Number(recipient.ownerTelegramId),
-      `New parent feedback for ${recipient.gradeLevel} tutoring in ${recipient.subCity}: ${rating}/5 for ${label}.${comment ? '\\nParent comment: ' + comment : ''}\\nOpen your Branch Tutor workspace to review the feedback.`)
+      `New parent feedback for ${recipient.gradeLevel} tutoring in ${recipient.subCity}: ${rating}/5 for ${label}.${comment ? '\nParent comment: ' + comment : ''}\nOpen your Branch Tutor workspace to review the feedback.`)
       .catch((error) => console.error('Feedback was saved, but the business notification failed:', error));
   }
   return NextResponse.json({ ok: true });
