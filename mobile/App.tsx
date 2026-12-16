@@ -1017,7 +1017,7 @@ export default function App() {
               <View style={styles.applicantRow}>
                 <SectionTitle title="Notification health" detail="Today" />
                 <Text style={styles.offerMeta}>{adminOverview.notifications.sentToday} sent · {adminOverview.notifications.answeredToday} answered · {adminOverview.notifications.queued} queued</Text>
-                {adminOverview.notifications.staleQueued > 0 ? <Text style={styles.errorText}>{adminOverview.notifications.staleQueued} notifications have been queued for over 15 minutes.</Text> : <Text style={styles.offerMeta}>No stale queued notifications.</Text>}
+                {adminOverview.notifications.staleQueued > 0 ? <Text style={styles.offerMeta}>{adminOverview.notifications.staleQueued} notifications have been queued for over 15 minutes.</Text> : <Text style={styles.offerMeta}>No stale queued notifications.</Text>}
                 <Pressable onPress={() => openWeb('/admin/outbox')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Open delivery outbox</Text></Pressable>
               </View>
               <View style={styles.applicantRow}>
