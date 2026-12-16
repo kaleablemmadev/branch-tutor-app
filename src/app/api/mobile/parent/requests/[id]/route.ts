@@ -74,15 +74,15 @@ export const PATCH = withApiErrorHandling(async (request: Request, { params }: {
       return NextResponse.json({ ok: true, status });
     }
 
-    const childName = typeof body.childName === 'string' ? body.childName.trim().replace(/\\s+/g, ' ').slice(0, 60) || null : null;
+    const childName = typeof body.childName === 'string' ? body.childName.trim().replace(/\s+/g, ' ').slice(0, 60) || null : null;
     const gradeLevel = String(body.gradeLevel ?? '');
     const subCity = String(body.subCity ?? '');
     const sessions = Number(body.sessionsPerWeek);
     const budget = body.budgetEtb === '' || body.budgetEtb == null ? null : Number(body.budgetEtb);
     const genderRaw = String(body.preferredTutorGender ?? 'ANY');
     const gender = genderRaw === 'MALE' || genderRaw === 'FEMALE' ? genderRaw : null;
-    const location = typeof body.locationDetail === 'string' ? body.locationDetail.trim().replace(/\\s+/g, ' ').slice(0, 200) || null : null;
-    const weakSubjects = typeof body.weakSubjects === 'string' ? body.weakSubjects.trim().replace(/\\s+/g, ' ').slice(0, 300) || null : null;
+    const location = typeof body.locationDetail === 'string' ? body.locationDetail.trim().replace(/\s+/g, ' ').slice(0, 200) || null : null;
+    const weakSubjects = typeof body.weakSubjects === 'string' ? body.weakSubjects.trim().replace(/\s+/g, ' ').slice(0, 300) || null : null;
     const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 500) || null : null;
     if (!(GRADES as readonly string[]).includes(gradeLevel) || !(SUB_CITIES as readonly string[]).includes(subCity) ||
         !(SESSION_OPTIONS as readonly number[]).includes(sessions) ||

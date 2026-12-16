@@ -21,7 +21,7 @@ export const POST = withApiErrorHandling(async (request: Request) => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
   const body = await request.json().catch(() => null) as { name?: unknown } | null;
-  const name = typeof body?.name === 'string' ? body.name.trim().replace(/\\s+/g, ' ').slice(0, 60) : '';
+  const name = typeof body?.name === 'string' ? body.name.trim().replace(/\s+/g, ' ').slice(0, 60) : '';
   if (!name) return NextResponse.json({ error: 'name' }, { status: 400 });
   const client = await pool.connect();
   try {
