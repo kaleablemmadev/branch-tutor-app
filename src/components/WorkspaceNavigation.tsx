@@ -3,41 +3,47 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Home } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Home } from 'lucide-react';
 
 type Props = { root: '/tutor' | '/business' | '/parent' | '/admin'; label: string };
+type NavigationState = { entries: string[]; index: number };
 
 export default function WorkspaceNavigation({ root, label }: Props) {
   const pathname = usePathname();
   const router = useRouter();
-  const [history, setHistory] = useState<string[]>([]);
+  const [navigation, setNavigation] = useState<NavigationState>({ entries: [], index: -1 });
 
   useEffect(() => {
+    const key = `workspace-navigation:${root}`;
     try {
-      const key = `workspace-navigation:${root}`;
-      const stored = JSON.parse(sessionStorage.getItem(key) || '[]') as string[];
-      const valid = Array.isArray(stored) ? stored.filter((path) => typeof path === 'string' && (path === root || path.startsWith(root + '/'))) : [];
-      const next = valid[valid.length - 1] === pathname ? valid : [...valid, pathname];
-      const trimmed = next.slice(-40);
-      sessionStorage.setItem(key, JSON.stringify(trimmed));
-      setHistory(trimmed);
+      const stored = JSON.parse(sessionStorage.getItem(key) || 'null') as NavigationState | null;
+      const entries = Array.isArray(stored?.entries)
+        ? stored.entries.filter((path) => typeof path === 'string' && (path === root || path.startsWith(root + '/')))
+        : [];
+      const index = Math.min(Math.max(stored?.index ?? entries.length - 1, -1), entries.length - 1);
+      const current = entries[index];
+      const next = current === pathname
+        ? { entries, index }
+        : { entries: [...entries.slice(0, index + 1), pathname].slice(-40), index: Math.min(index + 1, 39) };
+      sessionStorage.setItem(key, JSON.stringify(next));
+      setNavigation(next);
     } catch {
-      setHistory([pathname]);
+      setNavigation({ entries: [pathname], index: 0 });
     }
   }, [pathname, root]);
 
-  const goBack = useCallback(() => {
-    const currentIndex = history.lastIndexOf(pathname);
-    const previous = currentIndex > 0 ? history[currentIndex - 1] : null;
-    if (previous && previous !== pathname) {
-      const next = history.slice(0, currentIndex);
-      setHistory(next);
+  const move = useCallback((direction: -1 | 1) => {
+    const targetIndex = navigation.index + direction;
+    const target = navigation.entries[targetIndex];
+    if (target) {
+      const next = { ...navigation, index: targetIndex };
+      setNavigation(next);
       try { sessionStorage.setItem(`workspace-navigation:${root}`, JSON.stringify(next)); } catch {}
-      router.push(previous);
-      return;
+      router.push(target);
+    } else if (direction === -1) {
+      router.push(root);
     }
-    router.push(root);
-  }, [history, pathname, root, router]);
+  }, [navigation, root, router]);
 
   if (pathname === root) return null;
 
@@ -46,13 +52,16 @@ export default function WorkspaceNavigation({ root, label }: Props) {
 
   return (
     <div className="sticky top-0 z-30 border-b border-border/70 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-      <div className="mx-auto flex min-h-12 w-full max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
+      <div className="mx-auto flex min-h-12 w-full max-w-7xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
         <div className="flex min-w-0 items-center gap-2 text-sm">
-          <button type="button" onClick={goBack} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-3 font-medium text-foreground shadow-sm transition hover:border-primary/50 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Go to previous page">
-            <ArrowLeft className="h-4 w-4" /> <span>Back</span>
+          <button type="button" onClick={() => move(-1)} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-3 font-medium text-foreground shadow-sm transition hover:border-primary/50 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Go to previous page">
+            <ArrowLeft className="h-4 w-4" /><span>Back</span>
           </button>
-          <span className="truncate text-muted-foreground">{label}</span>
-          <span aria-hidden="true" className="text-muted-foreground">/</span>
+          <button type="button" onClick={() => move(1)} disabled={navigation.index < 0 || navigation.index >= navigation.entries.length - 1} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-3 font-medium text-foreground shadow-sm transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Go forward">
+            <span className="hidden sm:inline">Forward</span><ArrowRight className="h-4 w-4" />
+          </button>
+          <span className="hidden truncate text-muted-foreground sm:inline">{label}</span>
+          <span aria-hidden="true" className="hidden text-muted-foreground sm:inline">/</span>
           <span className="truncate font-semibold text-foreground" aria-current="page">{current}</span>
         </div>
         <Link href={root} aria-label={`Go to ${label} home`} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-primary transition hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
