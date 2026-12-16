@@ -9,9 +9,12 @@ export const GET = withApiErrorHandling(async (request: Request) => {
   const params = new URL(request.url).searchParams;
   const before = params.get('before');
   const beforeId = params.get('beforeId');
-  if ((before && !Number.isFinite(Date.parse(before))) || (before && !beforeId) || (!before && beforeId)) {
-    return NextResponse.json({ error: 'invalid_cursor' }, { status: 400 });
-  }
+  const parsedBefore = before ? new Date(before) : null;
+  if (
+    (before && (!parsedBefore || !Number.isFinite(parsedBefore.getTime()) || parsedBefore.toISOString() !== before)) ||
+    (before && (!beforeId || beforeId.trim().length > 128)) ||
+    (!before && beforeId)
+  ) return NextResponse.json({ error: 'invalid_cursor' }, { status: 400 });
   const statusRaw = params.get('status') ?? 'ALL';
   const status = ['ALL', 'QUEUED', 'SENT', 'ANSWERED'].includes(statusRaw) ? statusRaw : 'ALL';
   const query = (params.get('q') ?? '').trim().slice(0, 80);
@@ -23,6 +26,9 @@ export const GET = withApiErrorHandling(async (request: Request) => {
   const type = ['ALL', 'OFFER', 'PARENT_INTRODUCTION'].includes(typeRaw) ? typeRaw : 'ALL';
   const sinceRaw = params.get('since') ?? 'ALL';
   const sinceDays = ['7','30','90'].includes(sinceRaw) ? Number(sinceRaw) : 0;
+  if (minPay > 0 && maxPay > 0 && maxPay < minPay) {
+    return NextResponse.json({ error: 'invalid_pay_range' }, { status: 400 });
+  }
   const { rows } = await pool.query(
     `SELECT n.id, n.type, n.payload->>'offerId' AS "offerId",
             n.payload->>'gradeLevel' AS "gradeLevel",

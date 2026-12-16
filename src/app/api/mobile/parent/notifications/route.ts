@@ -9,7 +9,12 @@ export const GET = withApiErrorHandling(async (request: Request) => {
   const params = new URL(request.url).searchParams;
   const before = params.get('before');
   const beforeId = params.get('beforeId');
-  if ((before && !Number.isFinite(Date.parse(before))) || (before && !beforeId) || (!before && beforeId)) return NextResponse.json({ error: 'invalid_cursor' }, { status: 400 });
+  const parsedBefore = before ? new Date(before) : null;
+  if (
+    (before && (!parsedBefore || !Number.isFinite(parsedBefore.getTime()) || parsedBefore.toISOString() !== before)) ||
+    (before && (!beforeId || beforeId.trim().length > 128)) ||
+    (!before && beforeId)
+  ) return NextResponse.json({ error: 'invalid_cursor' }, { status: 400 });
   const { rows: parents } = await pool.query<{ id: string }>('SELECT id FROM "Parent" WHERE "telegramId" = $1 LIMIT 1', [Number(session.telegramId)]);
   if (!parents[0]) return NextResponse.json({ error: 'not_registered' }, { status: 403 });
   const { rows } = await pool.query(
@@ -34,12 +39,12 @@ export const PATCH = withApiErrorHandling(async (request: Request) => {
   if (!parents[0]) return NextResponse.json({ error: 'not_registered' }, { status: 403 });
   if (body?.all === true) {
     await pool.query('UPDATE "ParentNotification" SET "readAt" = now() WHERE "parentId" = $1 AND "readAt" IS NULL', [parents[0].id]);
-  } else if (typeof body?.id === 'string' && body.id.length <= 100) {
+  } else if (typeof body?.id === 'string' && body.id.trim().length > 0 && body.id.trim().length <= 100) {
     const result = await pool.query(
       'UPDATE "ParentNotification" SET "readAt" = now() WHERE id = $1 AND "parentId" = $2 AND "readAt" IS NULL',
-      [body.id, parents[0].id],
+      [body.id.trim(), parents[0].id],
     );
     if (!result.rowCount) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   } else return NextResponse.json({ error: 'invalid' }, { status: 400 });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
 }, 'mobile-parent-notifications-update');
