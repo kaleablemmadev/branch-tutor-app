@@ -275,7 +275,7 @@ export default function App() {
           </ScrollView>
         ) : null}
 
-        {error ? <View style={styles.errorBox}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={refresh} disabled={refreshing} style={styles.retryButton}><Text style={styles.retryButtonText}>{refreshing ? 'Refreshing…' : 'Refresh dashboard'}</Text></Pressable></View>}
+        {error ? <View style={styles.errorBox}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={refresh} disabled={refreshing} style={styles.retryButton}><Text style={styles.retryButtonText}>{refreshing ? 'Refreshing…' : 'Refresh dashboard'}</Text></Pressable></View> : null}
         {roles.length === 0 ? <EmptyState text="This Telegram account is signed in but does not have a registered Branch Tutor workspace yet. Complete registration on the web app, then return here." /> : null}
 
         {activeRole === 'tutor' && tutor ? (
