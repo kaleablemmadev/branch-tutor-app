@@ -10,7 +10,7 @@ export const GET = withApiErrorHandling(async () => {
     return NextResponse.json({ error: 'Not found.' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
 
-  const [metricsResult, notificationResult, reportsResult, businessesResult, seferResult, verificationResult, auditResult] = await Promise.all([
+  const [metricsResult, notificationResult, reportsResult, businessesResult, seferResult, verificationResult, tutorAccountsResult, auditResult] = await Promise.all([
     pool.query(`
       SELECT
         (SELECT count(*)::int FROM "TelegramSubscriber") AS tutors,
@@ -51,6 +51,12 @@ export const GET = withApiErrorHandling(async () => {
       WHERE status IN ('ACTIVE','TRIAL') ORDER BY "createdAt" DESC LIMIT 12
     `),
     pool.query(`
+      SELECT id, COALESCE(NULLIF("firstName", ''), 'Tutor') AS name, username, "subCity",
+             status::text AS status, "createdAt"
+      FROM "TelegramSubscriber" WHERE status IN ('ACTIVE','PAUSED')
+      ORDER BY CASE WHEN status = 'PAUSED' THEN 0 ELSE 1 END, "createdAt" DESC LIMIT 40
+    `),
+    pool.query(`
       SELECT action, "actorType", "entityType", "createdAt"
       FROM "AuditEvent" ORDER BY "createdAt" DESC LIMIT 8
     `),
@@ -63,6 +69,7 @@ export const GET = withApiErrorHandling(async () => {
     pendingBusinesses: businessesResult.rows,
     seferProposals: seferResult.rows,
     businessesForVerification: verificationResult.rows,
+    tutorAccounts: tutorAccountsResult.rows,
     audit: auditResult.rows,
   }, { headers: { 'Cache-Control': 'no-store' } });
 }, 'mobile-admin-overview');

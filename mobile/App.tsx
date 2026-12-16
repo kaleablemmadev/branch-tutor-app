@@ -87,6 +87,7 @@ type AdminOverview = {
   pendingBusinesses: { id: string; name: string; createdAt: string; telegramUsername: string | null }[];
   seferProposals: { id: string; name: string; subCity: string; createdAt: string }[];
   businessesForVerification: { id: string; name: string; verified: boolean }[];
+  tutorAccounts: { id: string; name: string; username: string | null; subCity: string | null; status: string; createdAt: string }[];
   audit: { action: string; actorType: string; entityType: string | null; createdAt: string }[];
 };
 const DOCUMENT_OPTIONS = [
@@ -188,6 +189,7 @@ export default function App() {
   const [adminOverviewLoading, setAdminOverviewLoading] = useState(false);
   const [adminReportAction, setAdminReportAction] = useState('');
   const [adminReportBusy, setAdminReportBusy] = useState('');
+  const [adminTutorReason, setAdminTutorReason] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
@@ -313,6 +315,24 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not update sefer proposal.'); }
     finally { setApplicantBusy(''); }
   }, [loadAdminOverview]);
+  const updateAdminTutorStatus = useCallback(async (id: string, status: 'ACTIVE' | 'PAUSED') => {
+    const reason = (adminTutorReason[id] ?? '').trim();
+    if (status === 'PAUSED' && reason.length < 5) {
+      setError('Enter a reason of at least 5 characters before pausing this tutor.');
+      return;
+    }
+    setApplicantBusy(id); setError('');
+    try {
+      await api('/api/mobile/admin/tutors/' + encodeURIComponent(id), {
+        method: 'PATCH',
+        body: JSON.stringify({ status, reason }),
+      });
+      setAdminTutorReason((current) => ({ ...current, [id]: '' }));
+      await loadAdminOverview();
+      setScreenNotice(status === 'PAUSED' ? 'Tutor account paused.' : 'Tutor account reactivated.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not update tutor account.'); }
+    finally { setApplicantBusy(''); }
+  }, [adminTutorReason, loadAdminOverview]);
   const updateAdminBusinessVerification = useCallback(async (id: string, verified: boolean) => {
     setApplicantBusy(id); setError('');
     try {
@@ -1182,6 +1202,19 @@ export default function App() {
                 <SectionTitle title="Pending agency approvals" detail={String(adminOverview.pendingBusinesses.length) + ' shown'} />
                 {adminOverview.pendingBusinesses.length ? adminOverview.pendingBusinesses.map((business) => <View key={business.id} style={styles.notificationRow}><View style={{flex:1}}><Text style={styles.offerTitle}>{business.name}</Text><Text style={styles.offerMeta}>{business.telegramUsername ? '@' + business.telegramUsername : 'No Telegram username'} · {new Date(business.createdAt).toLocaleDateString()}</Text></View></View>) : <EmptyState text="No agencies are waiting for approval."/>}
                 <Pressable onPress={() => openWeb('/admin')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Review approvals</Text></Pressable>
+              </View>
+              <View style={styles.applicantRow}>
+                <SectionTitle title="Tutor account controls" detail={String(adminOverview.tutorAccounts.length) + ' shown'} />
+                <Text style={styles.offerMeta}>Pause or reactivate tutor accounts. Paused accounts can be reactivated; stopped accounts are excluded. Every change is audited.</Text>
+                {adminOverview.tutorAccounts.length ? adminOverview.tutorAccounts.map((tutor) => <View key={tutor.id} style={styles.applicantRow}>
+                  <Text style={styles.offerTitle}>{tutor.name}{tutor.username ? ' · @' + tutor.username : ''}</Text>
+                  <Text style={styles.offerMeta}>{tutor.subCity || 'Location not set'} · {tutor.status.toLowerCase()} · Joined {new Date(tutor.createdAt).toLocaleDateString()}</Text>
+                  {tutor.status === 'ACTIVE' ? <TextInput value={adminTutorReason[tutor.id] ?? ''} onChangeText={(value) => setAdminTutorReason((current) => ({ ...current, [tutor.id]: value.slice(0,250) }))} placeholder="Reason for pausing (required)" maxLength={250} style={styles.textInput} /> : null}
+                  <Pressable disabled={applicantBusy === tutor.id || !['ACTIVE','PAUSED'].includes(tutor.status)} onPress={() => void updateAdminTutorStatus(tutor.id,tutor.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE')} style={tutor.status === 'ACTIVE' ? styles.secondarySmall : styles.primarySmall}>
+                    <Text style={tutor.status === 'ACTIVE' ? styles.secondarySmallText : styles.primarySmallText}>{applicantBusy === tutor.id ? 'Saving…' : tutor.status === 'ACTIVE' ? 'Pause account' : tutor.status === 'PAUSED' ? 'Reactivate' : 'Unavailable'}</Text>
+                  </Pressable>
+                </View>) : <EmptyState text="No active or paused tutor accounts."/>}
+                <Pressable onPress={() => openWeb('/admin?tab=tutors')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Open full tutor controls</Text></Pressable>
               </View>
               <View style={styles.applicantRow}>
                 <SectionTitle title="Business verification" detail={String(adminOverview.businessesForVerification.length) + ' active businesses'} />
