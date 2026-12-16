@@ -38,9 +38,12 @@ export const GET = withApiErrorHandling(async () => {
       WHERE r.status = 'OPEN' ORDER BY r."createdAt" DESC LIMIT 8
     `),
     pool.query(`
-      SELECT id, name, "createdAt", "telegramUsername"
-      FROM "Organization" WHERE status = 'PENDING_APPROVAL'
-      ORDER BY "createdAt" ASC LIMIT 8
+      SELECT o.id, o.name, o."createdAt", o."telegramUsername", o."ownerUsername",
+             o."postDestination", o."postTemplate",
+             (SELECT max(e."createdAt") FROM "AuditEvent" e
+              WHERE e.action = 'BUSINESS_APPROVAL_REMINDER_SENT' AND e."entityRef" = o."auditRef") AS "lastReminderAt"
+      FROM "Organization" o WHERE o.status = 'PENDING_APPROVAL'
+      ORDER BY o."createdAt" ASC LIMIT 12
     `),
     pool.query(`
       SELECT id, name, "subCity", "createdAt" FROM "Sefer"

@@ -24,6 +24,8 @@ const MUTED = '#68756e';
 const BORDER = '#e2e9e4';
 const SURFACE = '#ffffff';
 const BACKGROUND = '#f5f8f5';
+const DEFAULT_ADMIN_OFFER_TEMPLATE = `📢 NEW TUTORING OPPORTUNITY!\n\n🎓 Grades: {GRADES}\n📍 Area: {SUB_CITY}\n📌 Location: {LOCATION}\n\n📅 Sessions: {SESSIONS_PER_WEEK} days/week\n⏰ Hours per session: {HOURS_PER_SESSION}\n\n💵 Monthly salary: {MONTHLY_SALARY}\n💰 Hourly salary: {HOURLY_SALARY}\n👩‍🏫 Tutor gender: {GENDER}\n\n📝 Requirements: {REQUIREMENTS}\n\n📩 Contact: {CONTACT}\n\nShare this opportunity!`;
+
 
 type DayAvailability = { dayOfWeek: number; startTime: string; endTime: string };
 type MobileNotification = { notificationId: string; offerId: string; title: string; subCity: string; locationDetail: string; salaryLabel: string; requirements: string | null; seferName: string | null; remaining: number };
@@ -84,7 +86,7 @@ type AdminOverview = {
   metrics: { tutors: number; tutorsActive: number; businessesPending: number; businessesActive: number; offersOpen: number; applicationsPending: number; requestsThisWeek: number };
   notifications: { queued: number; sentToday: number; answeredToday: number; staleQueued: number };
   reports: { id: string; reason: string; createdAt: string; orgName: string | null; offerTitle: string | null }[];
-  pendingBusinesses: { id: string; name: string; createdAt: string; telegramUsername: string | null }[];
+  pendingBusinesses: { id: string; name: string; createdAt: string; telegramUsername: string | null; ownerUsername: string | null; postDestination: string; postTemplate: string | null; lastReminderAt: string | null }[];
   seferProposals: { id: string; name: string; subCity: string; createdAt: string }[];
   businessesForVerification: { id: string; name: string; verified: boolean }[];
   tutorAccounts: { id: string; name: string; username: string | null; subCity: string | null; status: string; createdAt: string }[];
@@ -190,6 +192,7 @@ export default function App() {
   const [adminReportAction, setAdminReportAction] = useState('');
   const [adminReportBusy, setAdminReportBusy] = useState('');
   const [adminTutorReason, setAdminTutorReason] = useState<Record<string, string>>({});
+  const [adminBusinessTemplates, setAdminBusinessTemplates] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
@@ -315,6 +318,21 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not update sefer proposal.'); }
     finally { setApplicantBusy(''); }
   }, [loadAdminOverview]);
+  const decideAdminBusiness = useCallback(async (id: string, decision: 'APPROVE' | 'REJECT') => {
+    const template = (adminBusinessTemplates[id] ?? DEFAULT_ADMIN_OFFER_TEMPLATE).trim();
+    if (decision === 'APPROVE' && !template) { setError('An offer template is required to approve a business.'); return; }
+    setApplicantBusy(id); setError('');
+    try {
+      await api('/api/mobile/admin/businesses/' + encodeURIComponent(id), {
+        method: 'PATCH',
+        body: JSON.stringify({ decision, template }),
+      });
+      setAdminBusinessTemplates((current) => { const next = { ...current }; delete next[id]; return next; });
+      await loadAdminOverview();
+      setScreenNotice(decision === 'APPROVE' ? 'Business signup approved.' : 'Business signup rejected.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not decide business signup.'); }
+    finally { setApplicantBusy(''); }
+  }, [adminBusinessTemplates, loadAdminOverview]);
   const updateAdminTutorStatus = useCallback(async (id: string, status: 'ACTIVE' | 'PAUSED') => {
     const reason = (adminTutorReason[id] ?? '').trim();
     if (status === 'PAUSED' && reason.length < 5) {
@@ -1215,6 +1233,21 @@ export default function App() {
                   </Pressable>
                 </View>) : <EmptyState text="No active or paused tutor accounts."/>}
                 <Pressable onPress={() => openWeb('/admin?tab=tutors')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Open full tutor controls</Text></Pressable>
+              </View>
+              <View style={styles.applicantRow}>
+                <SectionTitle title="Business signups awaiting approval" detail={String(adminOverview.pendingBusinesses.length) + ' pending'} />
+                <Text style={styles.offerMeta}>Review the sample offer and configure the reusable posting template before approval.</Text>
+                {adminOverview.pendingBusinesses.length ? adminOverview.pendingBusinesses.map((business) => <View key={business.id} style={styles.applicantRow}>
+                  <Text style={styles.offerTitle}>{business.name}</Text>
+                  <Text style={styles.offerMeta}>@{business.telegramUsername || 'unknown'} · Owner: {business.ownerUsername ? '@' + business.ownerUsername : 'not listed'} · {business.postDestination} · Submitted {new Date(business.createdAt).toLocaleDateString()}</Text>
+                  {business.postTemplate ? <View style={styles.inviteLink}><Text style={styles.offerMeta}>Current sample offer</Text><Text style={styles.offerMeta}>{business.postTemplate}</Text></View> : null}
+                  <Text style={styles.offerMeta}>Supported placeholders: {'{TITLE}'}, {'{SUBJECT}'}, {'{GRADES}'}, {'{SUB_CITY}'}, {'{LOCATION}'}, {'{SESSIONS_PER_WEEK}'}, {'{HOURS_PER_SESSION}'}, {'{MONTHLY_SALARY}'}, {'{HOURLY_SALARY}'}, {'{SALARY}'}, {'{GENDER}'}, {'{REQUIREMENTS}'}, {'{CONTACT}'}, {'{AGENCY_NAME}'}, {'{STATUS}'}.</Text>
+                  <TextInput multiline value={adminBusinessTemplates[business.id] ?? DEFAULT_ADMIN_OFFER_TEMPLATE} onChangeText={(value) => setAdminBusinessTemplates((current) => ({ ...current, [business.id]: value.slice(0,4000) }))} maxLength={4000} textAlignVertical="top" style={styles.searchInput} />
+                  <View style={styles.actionRow}>
+                    <Pressable disabled={applicantBusy === business.id} onPress={() => void decideAdminBusiness(business.id,'APPROVE')} style={styles.primarySmall}><Text style={styles.primarySmallText}>{applicantBusy === business.id ? 'Saving…' : 'Approve with template'}</Text></Pressable>
+                    <Pressable disabled={applicantBusy === business.id} onPress={() => void decideAdminBusiness(business.id,'REJECT')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Reject signup</Text></Pressable>
+                  </View>
+                </View>) : <EmptyState text="No pending business signups."/>}
               </View>
               <View style={styles.applicantRow}>
                 <SectionTitle title="Business verification" detail={String(adminOverview.businessesForVerification.length) + ' active businesses'} />
