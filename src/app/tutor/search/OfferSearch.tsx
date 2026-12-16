@@ -296,7 +296,11 @@ export default function OfferSearch({ t, offers, grades, areas, appliedIds, save
     }
   }
 
-  function hideSefer(seferId: string) {\n    setOfferList((current) => current.filter((offer) => offer.seferId !== seferId));\n  }\n\n  function rememberOffer(id: string) {
+  function hideSefer(seferId: string) {
+    setOfferList((current) => current.filter((offer) => offer.seferId !== seferId));
+  }
+
+  function rememberOffer(id: string) {
     setRecentIds((current) => {
       const next = [id, ...current.filter((item) => item !== id)].slice(0, 8);
       try { window.localStorage.setItem('bt_recent_offers', JSON.stringify(next)); } catch { /* storage is optional */ }
