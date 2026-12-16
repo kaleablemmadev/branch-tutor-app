@@ -12,9 +12,11 @@ export const GET = withApiErrorHandling(async (_request: Request, { params }: { 
   if (!allowed) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   const { rows } = await pool.query(
     `SELECT s."telegramId"::text AS id, COALESCE(s."firstName", 'Tutor') AS name,
-            s."subCity", a."pipelineStage" AS stage, a.status, a."createdAt"
+            s."subCity", a."pipelineStage" AS stage, a.status, a."createdAt",
+            a."ownerNote", p."ownerConfirmedAt", p."tutorConfirmedAt"
      FROM "OfferApplication" a
      JOIN "TelegramSubscriber" s ON s.id = a."subscriberId"
+     LEFT JOIN "PlacementOutcome" p ON p."subscriberId" = a."subscriberId" AND p."offerId" = a."offerId"
      WHERE a."offerId" = $1 ORDER BY a."createdAt" DESC LIMIT 200`,
     [id],
   );

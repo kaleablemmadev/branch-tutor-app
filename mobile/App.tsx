@@ -7,6 +7,7 @@ import {
   TextInput,
   Pressable,
   RefreshControl,
+  Share,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -54,7 +55,8 @@ type ParentChild = { id: string; name: string; requestCount: number };
 type ParentSettings = { profile: { contactName: string | null; contactHandle: string | null }; preferences: Record<string, boolean> };
 type ParentNotification = { id: string; category: string; title: string; message: string; href: string; createdAt: string; readAt: string | null };
 type ParentRequestDetail = { request: { id: string; childName: string | null; gradeLevel: string; subCity: string; locationDetail: string | null; weakSubjects: string | null; sessionsPerWeek: number; budgetEtb: number | null; preferredTutorGender: string | null; notes: string | null; editable: boolean }; assignments: { id: string; status: string; agencyName: string; rating: number | null; category: string | null; comment: string | null }[] };
-type BusinessApplicant = { id: string; name: string; subCity: string | null; stage: string; status: string; createdAt: string };
+type BusinessApplicant = { id: string; name: string; subCity: string | null; stage: string; status: string; createdAt: string; ownerNote?: string | null; ownerConfirmedAt?: string | null; tutorConfirmedAt?: string | null };
+type BusinessInvite = { id: string; createdAt: string; expiresAt: string; revokedAt: string | null; usedAt: string | null };
 type Dashboard = {
   user: { displayName: string; roles: string[] };
   tutor: null | {
@@ -168,6 +170,12 @@ export default function App() {
   const [businessApplicants, setBusinessApplicants] = useState<BusinessApplicant[]>([]);
   const [applicantsLoading, setApplicantsLoading] = useState(false);
   const [applicantBusy, setApplicantBusy] = useState('');
+  const [businessInvites, setBusinessInvites] = useState<BusinessInvite[]>([]);
+  const [invitesOpened, setInvitesOpened] = useState(false);
+  const [invitesLoading, setInvitesLoading] = useState(false);
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [createdInviteUrl, setCreatedInviteUrl] = useState('');
+  const [ownerNoteDrafts, setOwnerNoteDrafts] = useState<Record<string, string>>({});
   const [parentSettings, setParentSettings] = useState<ParentSettings | null>(null);
   const [settingsOpened, setSettingsOpened] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
@@ -356,6 +364,55 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not update request.'); }
     finally { setApplicantBusy(''); }
   }, [loadDashboard]);
+  const loadBusinessInvites = useCallback(async (offerId: string) => {
+    setInvitesLoading(true); setError('');
+    try {
+      const result = await api<{ invites: BusinessInvite[] }>('/api/business/offers/' + encodeURIComponent(offerId) + '/external-invites');
+      setBusinessInvites(result.invites); setInvitesOpened(true);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not load invitations.'); }
+    finally { setInvitesLoading(false); }
+  }, []);
+  const createBusinessInvite = useCallback(async () => {
+    if (!activeBusinessOfferId) return;
+    setInviteBusy(true); setError('');
+    try {
+      const result = await api<{ invite: BusinessInvite; url: string }>('/api/business/offers/' + encodeURIComponent(activeBusinessOfferId) + '/external-invites', { method: 'POST' });
+      setCreatedInviteUrl(result.url); await loadBusinessInvites(activeBusinessOfferId);
+      setScreenNotice('A 14-day tutor invitation link was created.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not create invitation.'); }
+    finally { setInviteBusy(false); }
+  }, [activeBusinessOfferId, loadBusinessInvites]);
+  const revokeBusinessInvite = useCallback(async (inviteId: string) => {
+    if (!activeBusinessOfferId) return;
+    setInviteBusy(true); setError('');
+    try {
+      await api('/api/business/offers/' + encodeURIComponent(activeBusinessOfferId) + '/external-invites', { method: 'DELETE', body: JSON.stringify({ inviteId }) });
+      await loadBusinessInvites(activeBusinessOfferId); setScreenNotice('Invitation revoked.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not revoke invitation.'); }
+    finally { setInviteBusy(false); }
+  }, [activeBusinessOfferId, loadBusinessInvites]);
+  const saveBusinessOwnerNote = useCallback(async (tutorId: string) => {
+    if (!activeBusinessOfferId) return;
+    setApplicantBusy(tutorId); setError('');
+    try {
+      const note = ownerNoteDrafts[tutorId] ?? '';
+      await api('/api/business/offers/' + encodeURIComponent(activeBusinessOfferId) + '/applicants/' + encodeURIComponent(tutorId), { method: 'PATCH', body: JSON.stringify({ ownerNote: note }) });
+      const result = await api<{ applicants: BusinessApplicant[] }>('/api/business/offers/' + encodeURIComponent(activeBusinessOfferId) + '/applicants');
+      setBusinessApplicants(result.applicants); setScreenNotice('Applicant note saved.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not save note.'); }
+    finally { setApplicantBusy(''); }
+  }, [activeBusinessOfferId, ownerNoteDrafts]);
+  const businessPlacementAction = useCallback(async (tutorId: string, action: 'confirm' | 'remind') => {
+    if (!activeBusinessOfferId) return;
+    setApplicantBusy(tutorId); setError('');
+    try {
+      await api('/api/business/offers/' + encodeURIComponent(activeBusinessOfferId) + '/placement', { method: 'POST', body: JSON.stringify({ tutorId, action }) });
+      const result = await api<{ applicants: BusinessApplicant[] }>('/api/business/offers/' + encodeURIComponent(activeBusinessOfferId) + '/applicants');
+      setBusinessApplicants(result.applicants);
+      setScreenNotice(action === 'confirm' ? 'Placement confirmation recorded.' : 'Placement reminder sent.');
+    } catch (err) { setError(err instanceof Error ? err.message : action === 'confirm' ? 'Could not confirm placement.' : 'Could not send reminder.'); }
+    finally { setApplicantBusy(''); }
+  }, [activeBusinessOfferId]);
   const loadBusinessApplicants = useCallback(async (offerId: string) => {
     setActiveBusinessOfferId(offerId); setApplicantsLoading(true); setError('');
     try { const result = await api<{ applicants: BusinessApplicant[] }>('/api/business/offers/' + encodeURIComponent(offerId) + '/applicants'); setBusinessApplicants(result.applicants); }
@@ -547,7 +604,7 @@ export default function App() {
               <WorkspaceAction title="Parent requests" detail="Review family tutoring requests" onPress={() => openWeb('/business/parent-requests')} />
               <WorkspaceAction title="Offer templates" detail="Reuse saved offer templates" onPress={() => openWeb('/business/template')} />
             </View>
-            {activeBusinessOfferId ? <View style={styles.card}><View style={styles.actionRow}><Text style={styles.sectionTitle}>Applicant review</Text><Pressable onPress={() => { setActiveBusinessOfferId(''); setBusinessApplicants([]); }}><Text style={styles.retryButtonText}>Close</Text></Pressable></View>{applicantsLoading ? <ActivityIndicator color={GREEN}/> : businessApplicants.length === 0 ? <EmptyState text="No registered applicants are available for this offer."/> : businessApplicants.map((applicant) => <View key={applicant.id} style={styles.applicantRow}><Text style={styles.offerTitle}>{applicant.name}</Text><Text style={styles.offerMeta}>{applicant.subCity || 'Location not set'} · {applicant.stage.toLowerCase().replaceAll('_',' ')}</Text><View style={styles.stageButtons}>{(['REVIEWING','SHORTLISTED','ACCEPTED','REJECTED'] as const).map((stage) => <Pressable key={stage} disabled={applicantBusy === applicant.id || applicant.stage === stage} onPress={() => void updateBusinessApplicant(applicant.id, stage)} style={[styles.stageButton,(applicant.stage === stage || applicantBusy === applicant.id) && styles.disabled]}><Text style={styles.stageButtonText}>{stage === 'REVIEWING' ? 'Review' : stage === 'SHORTLISTED' ? 'Shortlist' : stage === 'ACCEPTED' ? 'Accept' : 'Reject'}</Text></Pressable>)}</View></View>)}</View> : null}
+            {activeBusinessOfferId ? <View style={styles.card}><View style={styles.actionRow}><Text style={styles.sectionTitle}>Applicant review</Text><View style={styles.actionRow}><Pressable onPress={() => void loadBusinessInvites(activeBusinessOfferId)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Invitations</Text></Pressable><Pressable onPress={() => { setActiveBusinessOfferId(''); setBusinessApplicants([]); setInvitesOpened(false); setCreatedInviteUrl(''); }}><Text style={styles.retryButtonText}>Close</Text></Pressable></View></View>{invitesOpened ? <View style={styles.invitePanel}><View style={styles.actionRow}><Text style={styles.offerTitle}>External tutor invitations</Text><Pressable onPress={() => setInvitesOpened(false)}><Text style={styles.retryButtonText}>Close</Text></Pressable></View><Text style={styles.offerMeta}>Links expire after 14 days. Revoke unused links whenever needed.</Text><Pressable disabled={inviteBusy} onPress={() => void createBusinessInvite()} style={[styles.primarySmall,inviteBusy && styles.disabled]}><Text style={styles.primarySmallText}>{inviteBusy ? 'Working…' : 'Create invitation link'}</Text></Pressable>{createdInviteUrl ? <View style={styles.inviteLink}><Text selectable style={styles.offerMeta}>{createdInviteUrl}</Text><Pressable onPress={() => void Share.share({message:createdInviteUrl})} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Share link</Text></Pressable></View> : null}{invitesLoading ? <ActivityIndicator color={GREEN}/> : businessInvites.map((invite) => <View key={invite.id} style={styles.inviteRow}><View style={{flex:1}}><Text style={styles.offerMeta}>Created {new Date(invite.createdAt).toLocaleDateString()}</Text><Text style={styles.offerMeta}>Expires {new Date(invite.expiresAt).toLocaleDateString()}</Text><Text style={styles.offerMeta}>{invite.revokedAt ? 'Revoked' : invite.usedAt ? 'Used' : Date.parse(invite.expiresAt) < Date.now() ? 'Expired' : 'Active'}</Text></View>{!invite.revokedAt && !invite.usedAt && Date.parse(invite.expiresAt) >= Date.now() ? <Pressable disabled={inviteBusy} onPress={() => void revokeBusinessInvite(invite.id)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Revoke</Text></Pressable> : null}</View>)}</View> : null}{applicantsLoading ? <ActivityIndicator color={GREEN}/> : businessApplicants.length === 0 ? <EmptyState text="No registered applicants are available for this offer."/> : businessApplicants.map((applicant) => <View key={applicant.id} style={styles.applicantRow}><Text style={styles.offerTitle}>{applicant.name}</Text><Text style={styles.offerMeta}>{applicant.subCity || 'Location not set'} · {applicant.stage.toLowerCase().replaceAll('_',' ')}</Text><View style={styles.stageButtons}>{(['REVIEWING','SHORTLISTED','ACCEPTED','REJECTED'] as const).map((stage) => <Pressable key={stage} disabled={applicantBusy === applicant.id || applicant.stage === stage} onPress={() => void updateBusinessApplicant(applicant.id, stage)} style={[styles.stageButton,(applicant.stage === stage || applicantBusy === applicant.id) && styles.disabled]}><Text style={styles.stageButtonText}>{stage === 'REVIEWING' ? 'Review' : stage === 'SHORTLISTED' ? 'Shortlist' : stage === 'ACCEPTED' ? 'Accept' : 'Reject'}</Text></Pressable>)}</View><TextInput value={ownerNoteDrafts[applicant.id] ?? applicant.ownerNote ?? ''} onChangeText={(value) => setOwnerNoteDrafts((current) => ({...current,[applicant.id]:value}))} maxLength={500} multiline placeholder="Private note for this applicant" style={styles.searchInput}/><Pressable disabled={applicantBusy === applicant.id} onPress={() => void saveBusinessOwnerNote(applicant.id)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>{applicantBusy === applicant.id ? 'Saving…' : 'Save note'}</Text></Pressable>{applicant.stage === 'ACCEPTED' ? <View style={styles.placementActions}>{applicant.ownerConfirmedAt ? <Text style={styles.offerMeta}>{applicant.tutorConfirmedAt ? 'Placement confirmed by both sides' : 'You confirmed · waiting for tutor'}</Text> : <Pressable disabled={applicantBusy === applicant.id} onPress={() => void businessPlacementAction(applicant.id,'confirm')} style={styles.primarySmall}><Text style={styles.primarySmallText}>Confirm placement</Text></Pressable>}{applicant.ownerConfirmedAt && !applicant.tutorConfirmedAt ? <Pressable disabled={applicantBusy === applicant.id} onPress={() => void businessPlacementAction(applicant.id,'remind')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Remind tutor</Text></Pressable> : null}</View> : null}</View>)}</View> : null}
             <SectionTitle title="Your offers" detail={`${business.offers.length} recent`} />
             {business.offers.length === 0 ? <EmptyState text="No offers have been created yet. Create your first offer to start receiving tutor applications." /> : business.offers.map((offer) => (
               <View key={offer.id} style={styles.card}>
@@ -710,5 +767,9 @@ const styles = StyleSheet.create({
   childRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: BORDER, paddingTop: 9 },
   preferenceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: 1, borderTopColor: BORDER },
   preferenceValue: { color: GREEN, fontWeight: '800', fontSize: 12 },
+  placementActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 },
+  invitePanel: { marginTop: 12, padding: 12, backgroundColor: BACKGROUND, borderRadius: 12, gap: 10 },
+  inviteRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTopWidth: 1, borderTopColor: BORDER, paddingTop: 8 },
+  inviteLink: { padding: 10, backgroundColor: SURFACE, borderRadius: 10, gap: 8 },
   footer: { color: '#87938c', fontSize: 11, textAlign: 'center', paddingTop: 14 },
 });

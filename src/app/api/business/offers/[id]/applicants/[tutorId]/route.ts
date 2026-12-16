@@ -11,13 +11,34 @@ export const PATCH = withApiErrorHandling(async (request: Request, { params }: {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
   const { id, tutorId } = await params;
-  const body = await request.json().catch(() => null) as { stage?: unknown } | null;
-  const stage = body?.stage;
-  if (!/^\d+$/.test(tutorId) || typeof stage !== 'string' || !allowedStages.includes(stage as typeof allowedStages[number])) {
-    return NextResponse.json({ error: 'invalid' }, { status: 400 });
-  }
+  const body = await request.json().catch(() => null) as { stage?: unknown; ownerNote?: unknown } | null;
+  if (!/^\\d+$/.test(tutorId)) return NextResponse.json({ error: 'invalid' }, { status: 400 });
   if (!(await hasBusinessPermissionForOffer(id, Number(session.telegramId), 'applicants:manage'))) {
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  }
+  if (body && Object.prototype.hasOwnProperty.call(body, 'ownerNote')) {
+    if (typeof body.ownerNote !== 'string' || body.ownerNote.length > 500) {
+      return NextResponse.json({ error: 'invalid_note' }, { status: 400 });
+    }
+    const note = body.ownerNote.trim().slice(0, 500) || null;
+    const { rows } = await pool.query<{ title: string; organizationName: string }>(
+      `UPDATE "OfferApplication" a SET "ownerNote" = $3
+       FROM "TelegramSubscriber" s, "TutoringOffer" t, "Organization" o
+       WHERE s.id = a."subscriberId" AND s."telegramId" = $2 AND a."offerId" = $1
+         AND t.id = a."offerId" AND o.id = t."organizationId"
+       RETURNING t.title, o.name AS "organizationName"`,
+      [id, Number(tutorId), note],
+    );
+    if (!rows[0]) return NextResponse.json({ error: 'applicant_not_found' }, { status: 404 });
+    await recordOfferAuditEvent(Number(session.telegramId), id, 'APPLICANT_NOTE_SAVED', { targetTutorTelegramId: Number(tutorId), notePresent: Boolean(note) });
+    if (note) await sendTelegramMessage(Number(tutorId),
+      `${rows[0].organizationName} left a note on your application for "${rows[0].title}":\\n\\n${note}\\n\\nOpen My applications in Branch Tutor to follow up.`)
+      .catch((error) => console.error('Could not notify tutor about applicant note:', error));
+    return NextResponse.json({ ok: true, ownerNote: note });
+  }
+  const stage = body?.stage;
+  if (typeof stage !== 'string' || !allowedStages.includes(stage as typeof allowedStages[number])) {
+    return NextResponse.json({ error: 'invalid' }, { status: 400 });
   }
   const status = stage === 'ACCEPTED' ? 'ACCEPTED' : stage === 'REJECTED' ? 'REJECTED' : 'PENDING';
   const client = await pool.connect();
