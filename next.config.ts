@@ -5,7 +5,16 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   poweredByHeader: false,
   async headers() {
-    return [{
+    return [
+      {
+        source: "/api/mobile/:path*",
+        headers: [
+          { key: "Cache-Control", value: "no-store, max-age=0" },
+          { key: "Pragma", value: "no-cache" },
+          { key: "Expires", value: "0" },
+        ],
+      },
+      {
       source: "/:path*",
       headers: [
         { key: "X-Content-Type-Options", value: "nosniff" },
@@ -15,7 +24,8 @@ const nextConfig: NextConfig = {
         { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
         { key: "X-DNS-Prefetch-Control", value: "off" }
       ]
-    }];
+      },
+    ];
   },
   turbopack: {
     rules: {
