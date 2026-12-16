@@ -232,6 +232,7 @@ export default function App() {
   const [businessOfferEditGrades, setBusinessOfferEditGrades] = useState<string[]>([]);
   const [businessOfferEditGradeOptions, setBusinessOfferEditGradeOptions] = useState<string[]>([]);
   const [businessOfferEditBusy, setBusinessOfferEditBusy] = useState(false);
+  const [businessOfferStatusBusy, setBusinessOfferStatusBusy] = useState('');
   const [businessApplicants, setBusinessApplicants] = useState<BusinessApplicant[]>([]);
   const [applicantsLoading, setApplicantsLoading] = useState(false);
   const [businessApplicantQuery, setBusinessApplicantQuery] = useState('');
@@ -598,6 +599,17 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not load offer details.'); }
     finally { setBusinessOfferLoading(false); }
   }, []);
+  const setBusinessOfferStatus = useCallback(async (offerId: string, status: 'OPEN' | 'CLOSED') => {
+    setBusinessOfferStatusBusy(offerId); setError('');
+    try {
+      await api('/api/mobile/business/offers/' + encodeURIComponent(offerId) + '/status', {
+        method: 'PATCH', body: JSON.stringify({ status }),
+      });
+      await loadDashboard();
+      setScreenNotice(status === 'CLOSED' ? 'Offer closed. Pending applicants have been notified.' : 'Offer reopened successfully.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not update offer status.'); }
+    finally { setBusinessOfferStatusBusy(''); }
+  }, [loadDashboard]);
   const saveBusinessOfferEdit = useCallback(async () => {
     if (!editingBusinessOffer) return;
     setBusinessOfferEditBusy(true); setError('');
@@ -1065,7 +1077,10 @@ export default function App() {
                 <Text style={styles.offerMeta}>{offer.applicants} applicants</Text>
                 <View style={styles.actionRow}>
                   <Pressable onPress={() => void loadBusinessApplicants(offer.id)} style={styles.primarySmall}><Text style={styles.primarySmallText}>Review applicants</Text></Pressable>
-                  <Pressable onPress={() => void loadBusinessOfferEdit(offer.id)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Edit offer</Text></Pressable>
+                  {business.organization.permissions.includes('offers:edit') ? <>
+                    <Pressable disabled={businessOfferStatusBusy === offer.id} onPress={() => void setBusinessOfferStatus(offer.id, offer.status === 'OPEN' ? 'CLOSED' : 'OPEN')} style={[styles.secondarySmall, businessOfferStatusBusy === offer.id && styles.disabled]}><Text style={styles.secondarySmallText}>{businessOfferStatusBusy === offer.id ? 'Updating…' : offer.status === 'OPEN' ? 'Close offer' : 'Reopen offer'}</Text></Pressable>
+                    <Pressable onPress={() => void loadBusinessOfferEdit(offer.id)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Edit offer</Text></Pressable>
+                  </> : null}
                 </View>
               </View>
             ))}
