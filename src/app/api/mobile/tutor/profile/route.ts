@@ -39,10 +39,10 @@ export const PATCH = withApiErrorHandling(async (request: Request) => {
   if (salary !== null && !SALARY_VALUES.includes(salary)) return NextResponse.json({ error: 'salary' }, { status: 400 });
 
   const result = await pool.query(
-    \`UPDATE "TelegramSubscriber"
+    `UPDATE "TelegramSubscriber"
      SET "subCity" = $2, grades = $3::text[], subjects = $4::text[], gender = $5,
          "phoneNumber" = $6, "minSalaryEtb" = $7
-     WHERE "telegramId" = $1 AND "subCity" IS NOT NULL RETURNING id\`,
+     WHERE "telegramId" = $1 AND "subCity" IS NOT NULL RETURNING id`,
     [Number(session.telegramId), body.subCity, grades, parsedSubjects.values, gender, phone || null, salary],
   );
   if (!result.rowCount) return NextResponse.json({ error: 'not_registered' }, { status: 403 });

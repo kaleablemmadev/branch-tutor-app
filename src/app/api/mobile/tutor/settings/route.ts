@@ -7,14 +7,14 @@ export const GET = withApiErrorHandling(async () => {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'signin' }, { status: 401 });
   const { rows } = await pool.query(
-    `SELECT s.id, s.status, s."pausedUntil", s."quietFromHour", s."quietToHour",
+    `SELECT s.status, s."pausedUntil", s."quietFromHour", s."quietToHour",
        COALESCE((SELECT p.enabled FROM "NotificationPreference" p WHERE p."subscriberId" = s.id AND p.category = 'OFFER_ALERTS'), true) AS "offerAlerts",
        COALESCE((SELECT p.enabled FROM "NotificationPreference" p WHERE p."subscriberId" = s.id AND p.category = 'OFFER_LIST'), false) AS "offerList"
      FROM "TelegramSubscriber" s WHERE s."telegramId" = $1 AND s."subCity" IS NOT NULL LIMIT 1`,
     [Number(session.telegramId)],
   );
   if (!rows[0]) return NextResponse.json({ error: 'not_registered' }, { status: 403 });
-  const { id: _id, ...settings } = rows[0];
+  const settings = rows[0];
   return NextResponse.json({ settings }, { headers: { 'Cache-Control': 'no-store' } });
 }, 'mobile-tutor-settings');
 

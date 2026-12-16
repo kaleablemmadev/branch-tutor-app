@@ -65,11 +65,11 @@ export const POST = withApiErrorHandling(async (request: Request) => {
     }
     for (const grade of [...new Set(body.grades as string[])]) {
       const { rows } = await client.query<{ id: string }>(
-        \`INSERT INTO "ParentRequest"
+        `INSERT INTO "ParentRequest"
          (id, "parentId", "createdBy", "childId", "childName", "gradeLevel", "subCity", "locationDetail",
           "weakSubjects", "sessionsPerWeek", "budgetEtb", "preferredTutorGender", notes, status, "createdAt")
          VALUES (gen_random_uuid()::text, $1, 'PARENT', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'OPEN', now())
-         RETURNING id\`,
+         RETURNING id`,
         [parent.id, selectedChildId, selectedChildName, grade, body.subCity,
           typeof body.locationDetail === 'string' ? body.locationDetail.trim().slice(0, 200) || null : null,
           typeof body.weakSubjects === 'string' ? body.weakSubjects.trim().slice(0, 300) || null : null,
@@ -78,8 +78,8 @@ export const POST = withApiErrorHandling(async (request: Request) => {
       );
       requestIds.push(rows[0].id);
       await client.query(
-        \`INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
-         VALUES ($1, 'PARENT', 'REQUEST_CREATED', 'PARENT_REQUEST', $2)\`,
+        `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
+         VALUES ($1, 'PARENT', 'REQUEST_CREATED', 'PARENT_REQUEST', $2)`,
         [parent.auditRef, rows[0].id],
       );
     }

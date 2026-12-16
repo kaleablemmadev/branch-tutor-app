@@ -366,7 +366,7 @@ export default function App() {
       setScreenNotice('Placement feedback saved.');
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not submit feedback.'); }
     finally { setRequestDetailBusy(false); }
-  }, [feedbackRating, feedbackComment, loadParentRequestDetail]);
+  }, [feedbackRating, feedbackCategory, feedbackComment, loadParentRequestDetail]);
   const createParentRequest = useCallback(async () => {
     setParentRequestBusy(true); setError('');
     try {
