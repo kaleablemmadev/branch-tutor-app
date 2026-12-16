@@ -137,6 +137,7 @@ export default function App() {
   const [error, setError] = useState('');
   const [activeRole, setActiveRole] = useState('tutor');
   const [busyOffer, setBusyOffer] = useState('');
+  const [retryAction, setRetryAction] = useState<(() => Promise<void>) | null>(null);
 
   const loadDashboard = useCallback(async () => {
     const data = await api<Dashboard>('/api/mobile/bootstrap');
@@ -200,10 +201,12 @@ export default function App() {
   const apply = useCallback(async (offerId: string) => {
     setBusyOffer(offerId);
     setError('');
+    setRetryAction(null);
     try {
       await api('/api/applications', { method: 'POST', body: JSON.stringify({ offerId }) });
       await loadDashboard();
     } catch (err) {
+      setRetryAction(() => () => apply(offerId));
       setError(err instanceof Error ? err.message : 'Could not submit application.');
     } finally {
       setBusyOffer('');
@@ -213,10 +216,12 @@ export default function App() {
   const toggleSaved = useCallback(async (offerId: string, saved: boolean) => {
     setBusyOffer(offerId);
     setError('');
+    setRetryAction(null);
     try {
       await api('/api/saved-offers', { method: saved ? 'DELETE' : 'POST', body: JSON.stringify({ offerId }) });
       await loadDashboard();
     } catch (err) {
+      setRetryAction(() => () => toggleSaved(offerId, saved));
       setError(err instanceof Error ? err.message : 'Could not update saved offers.');
     } finally {
       setBusyOffer('');
@@ -275,7 +280,7 @@ export default function App() {
           </ScrollView>
         ) : null}
 
-        {error ? <View style={styles.errorBox}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={refresh} disabled={refreshing} style={styles.retryButton}><Text style={styles.retryButtonText}>{refreshing ? 'Refreshing…' : 'Refresh dashboard'}</Text></Pressable></View> : null}
+        {error ? <View style={styles.errorBox}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable onPress={() => retryAction ? retryAction() : refresh()} disabled={refreshing || Boolean(busyOffer)} style={styles.retryButton}><Text style={styles.retryButtonText}>{refreshing || busyOffer ? 'Please wait…' : retryAction ? 'Try again' : 'Refresh dashboard'}</Text></Pressable></View> : null}
         {roles.length === 0 ? <EmptyState text="This Telegram account is signed in but does not have a registered Branch Tutor workspace yet. Complete registration on the web app, then return here." /> : null}
 
         {activeRole === 'tutor' && tutor ? (
