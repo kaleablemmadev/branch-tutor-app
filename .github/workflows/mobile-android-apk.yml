@@ -1,4 +1,4 @@
-name: Build standalone Android release APK
+name: Build optimized standalone Android APK
 
 on:
   workflow_dispatch:
@@ -18,25 +18,50 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: mobile/package-lock.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
       - name: Install mobile dependencies
         working-directory: mobile
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: Generate Android native project
         working-directory: mobile
         run: npx expo prebuild --platform android --non-interactive --no-install
-      - name: Build standalone release APK with embedded JavaScript bundle
+      - name: Configure Android release size optimizations
+        working-directory: mobile/android
+        shell: bash
+        run: |
+          cat >> gradle.properties <<'EOF'
+          # Keep only physical-device ABIs; omit emulator architectures from the APK.
+          reactNativeArchitectures=arm64-v8a,armeabi-v7a
+          # Enable R8 code shrinking, resource shrinking and PNG crunching for release.
+          android.enableProguardInReleaseBuilds=true
+          android.enableShrinkResourcesInReleaseBuilds=true
+          android.enablePngCrunchInReleaseBuilds=true
+          EOF
+      - name: Build optimized standalone release APK
         working-directory: mobile/android
         run: ./gradlew --no-daemon assembleRelease
-      - name: Upload standalone APK
+      - name: Verify embedded JavaScript and report APK contents
+        working-directory: mobile/android
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -E 'assets/index.android.bundle$'
+          echo "APK_SIZE_BYTES=$(stat -c%s "$APK")"
+          echo "APK_SIZE_MIB=$(du -m "$APK" | cut -f1)"
+          echo "PACKAGED_ABIS:"
+          unzip -l "$APK" | grep -oE 'lib/(arm64-v8a|armeabi-v7a|x86|x86_64)/' | sort -u
+          if unzip -l "$APK" | grep -qE 'lib/(x86|x86_64)/'; then
+            echo "Unexpected emulator ABI found in APK"
+            exit 1
+          fi
+      - name: Upload optimized standalone APK
         uses: actions/upload-artifact@v4
         with:
-          name: branch-tutor-native-release-apk
+          name: branch-tutor-optimized-release-apk
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
