@@ -61,6 +61,9 @@ type BusinessInvite = { id: string; createdAt: string; expiresAt: string; revoke
 type BusinessParentTutor = { id: string; name: string; subCity: string | null; grades: string[]; subjects: string[]; gender: string | null; matchScore: number; matchSummary: string };
 type BusinessParentShare = { id: string; assignmentId: string; subscriberId: string; tutorName: string; responseStatus: string; responseNote: string | null; respondedAt: string | null; expiresAt: string; revokedAt: string | null };
 type BusinessTeamMember = { id: string; telegramUserId: string; displayName: string; username: string | null; permissions: string[]; createdAt: string; revokedAt: string | null };
+type BusinessOfferOptions = { grades: string[]; subCities: string[]; sessionsPerWeek: number[]; salary: { MONTH: { min: number; max: number }; HOUR: { min: number; max: number } }; sefers: { id: string; name: string; subCity: string }[] };
+type BusinessOfferDraft = { grades: string[]; subjects: string; subCity: string; seferId: string; locationDetail: string; sessionsPerWeek: number; sessionHours: string; salaryUnit: 'MONTH' | 'HOUR'; salaryAmountEtb: string; preferredTutorGender: 'ANY' | 'MALE' | 'FEMALE'; requirements: string };
+const EMPTY_BUSINESS_OFFER: BusinessOfferDraft = { grades: [], subjects: '', subCity: '', seferId: '', locationDetail: '', sessionsPerWeek: 3, sessionHours: '2', salaryUnit: 'MONTH', salaryAmountEtb: '', preferredTutorGender: 'ANY', requirements: '' };
 const BUSINESS_PERMISSION_OPTIONS = [
   { key: 'offers:view', label: 'View offers' },
   { key: 'offers:create', label: 'Create offers' },
@@ -115,6 +118,8 @@ function money(offer: Offer) {
 function friendlyApiError(status: number, code: unknown, serverMessage: unknown): string {
   if (status === 401 || code === 'signin') return 'Your session has expired. Please sign in again.';
   if (status === 429 || code === 'rate_limited') return 'Too many attempts. Please wait a little, then try again.';
+  if (code === 'similar') return 'A similar open offer already exists. Review the warning and confirm only if this is a separate opportunity.';
+  if (code === 'trial_limit') return 'Your trial account has reached its five-offer limit.';
   if (status >= 500 || code === 'server_error') return 'Branch Tutor is temporarily unavailable. Please try again.';
   if (code === 'unavailable' || code === 'gone') return 'This item is no longer available. Refresh to see the latest updates.';
   if (code === 'contact_required') return 'Add a phone number or Telegram username in Parent settings before submitting a request.';
@@ -213,6 +218,12 @@ export default function App() {
   const [childrenOpened, setChildrenOpened] = useState(false);
   const [childrenBusy, setChildrenBusy] = useState(false);
   const [activeBusinessOfferId, setActiveBusinessOfferId] = useState('');
+  const [businessOfferOptions, setBusinessOfferOptions] = useState<BusinessOfferOptions | null>(null);
+  const [businessOfferFormOpened, setBusinessOfferFormOpened] = useState(false);
+  const [businessOfferLoading, setBusinessOfferLoading] = useState(false);
+  const [businessOfferBusy, setBusinessOfferBusy] = useState(false);
+  const [businessOfferNeedsSimilarConfirmation, setBusinessOfferNeedsSimilarConfirmation] = useState(false);
+  const [businessOfferDraft, setBusinessOfferDraft] = useState<BusinessOfferDraft>(EMPTY_BUSINESS_OFFER);
   const [businessApplicants, setBusinessApplicants] = useState<BusinessApplicant[]>([]);
   const [applicantsLoading, setApplicantsLoading] = useState(false);
   const [businessApplicantQuery, setBusinessApplicantQuery] = useState('');
@@ -570,7 +581,36 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not revoke introduction.'); }
     finally { setBusinessParentBusy(''); }
   }, [loadBusinessParentRequests]);
-  const loadBusinessInvites = useCallback(async (offerId: string) => {
+  const loadBusinessOfferOptions = useCallback(async () => {
+    setBusinessOfferLoading(true); setError('');
+    try {
+      const result = await api<{ options: BusinessOfferOptions }>('/api/mobile/business/offers');
+      setBusinessOfferOptions(result.options);
+      setBusinessOfferFormOpened(true);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not open offer creation.'); }
+    finally { setBusinessOfferLoading(false); }
+  }, []);
+  const createBusinessOffer = useCallback(async () => {
+    if (!businessOfferOptions) return;
+    if (!businessOfferDraft.grades.length || !businessOfferDraft.subjects.trim() || !businessOfferDraft.subCity || businessOfferDraft.locationDetail.trim().length < 2 || !businessOfferDraft.salaryAmountEtb.trim()) {
+      setError('Complete grades, subjects, area, location and salary before publishing.'); return;
+    }
+    setBusinessOfferBusy(true); setError('');
+    try {
+      const result = await api<{ offerId: string; locationPending: boolean }>('/api/mobile/business/offers', {
+        method: 'POST',
+        body: JSON.stringify({ ...businessOfferDraft, salaryAmountEtb: Number(businessOfferDraft.salaryAmountEtb), sessionHours: Number(businessOfferDraft.sessionHours), confirmSimilar: businessOfferNeedsSimilarConfirmation }),
+      });
+      setBusinessOfferDraft(EMPTY_BUSINESS_OFFER); setBusinessOfferNeedsSimilarConfirmation(false); setBusinessOfferFormOpened(false);
+      await loadDashboard();
+      setScreenNotice(result.locationPending ? 'Offer published. Its new location is awaiting review.' : 'Tutoring offer published successfully.');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not publish offer.';
+      if (message.toLowerCase().includes('similar')) setBusinessOfferNeedsSimilarConfirmation(true);
+      setError(message);
+    } finally { setBusinessOfferBusy(false); }
+  }, [businessOfferOptions, businessOfferDraft, businessOfferNeedsSimilarConfirmation, loadDashboard]);
+    const loadBusinessInvites = useCallback(async (offerId: string) => {
     setInvitesLoading(true); setError('');
     try {
       const result = await api<{ invites: BusinessInvite[] }>('/api/business/offers/' + encodeURIComponent(offerId) + '/external-invites');
@@ -927,9 +967,33 @@ export default function App() {
               <Stat label="Open offers" value={business.stats.open} />
               <Stat label="Applicants" value={business.stats.applicants} />
             </View>
+            {businessOfferFormOpened ? <View style={styles.card}>
+              <View style={styles.actionRow}><Text style={styles.sectionTitle}>Create tutoring offer</Text><Pressable onPress={() => {setBusinessOfferFormOpened(false);setBusinessOfferNeedsSimilarConfirmation(false);setError('');}}><Text style={styles.retryButtonText}>Close</Text></Pressable></View>
+              {businessOfferLoading || !businessOfferOptions ? <ActivityIndicator color={GREEN}/> : <>
+                <Text style={styles.offerMeta}>Select grades</Text>
+                <View style={styles.stageButtons}>{businessOfferOptions.grades.map((grade) => <Pressable key={grade} onPress={() => setBusinessOfferDraft((d) => ({...d,grades:d.grades.includes(grade) ? d.grades.filter((g) => g !== grade) : [...d.grades,grade]}))} style={[styles.stageButton,businessOfferDraft.grades.includes(grade) && styles.roleTabActive]}><Text style={styles.stageButtonText}>{grade}</Text></Pressable>)}</View>
+                <TextInput value={businessOfferDraft.subjects} onChangeText={(v) => setBusinessOfferDraft((d) => ({...d,subjects:v}))} placeholder="Subjects, separated by commas" maxLength={720} style={styles.searchInput}/>
+                <Text style={styles.offerMeta}>Sub-city</Text>
+                <View style={styles.stageButtons}>{businessOfferOptions.subCities.map((area) => <Pressable key={area} onPress={() => setBusinessOfferDraft((d) => ({...d,subCity:area,seferId:''}))} style={[styles.stageButton,businessOfferDraft.subCity === area && styles.roleTabActive]}><Text style={styles.stageButtonText}>{area}</Text></Pressable>)}</View>
+                <TextInput value={businessOfferDraft.locationDetail} onChangeText={(v) => setBusinessOfferDraft((d) => ({...d,locationDetail:v}))} placeholder="Specific location (e.g. Megenagna)" maxLength={40} style={styles.searchInput}/>
+                <Text style={styles.offerMeta}>Sefer (optional)</Text>
+                <View style={styles.stageButtons}><Pressable onPress={() => setBusinessOfferDraft((d) => ({...d,seferId:''}))} style={[styles.stageButton,!businessOfferDraft.seferId && styles.roleTabActive]}><Text style={styles.stageButtonText}>No sefer</Text></Pressable>{businessOfferOptions.sefers.filter((s) => s.subCity === businessOfferDraft.subCity).map((s) => <Pressable key={s.id} onPress={() => setBusinessOfferDraft((d) => ({...d,seferId:s.id}))} style={[styles.stageButton,businessOfferDraft.seferId === s.id && styles.roleTabActive]}><Text style={styles.stageButtonText}>{s.name}</Text></Pressable>)}</View>
+                <Text style={styles.offerMeta}>Sessions per week</Text>
+                <View style={styles.stageButtons}>{businessOfferOptions.sessionsPerWeek.map((n) => <Pressable key={n} onPress={() => setBusinessOfferDraft((d) => ({...d,sessionsPerWeek:n}))} style={[styles.stageButton,businessOfferDraft.sessionsPerWeek === n && styles.roleTabActive]}><Text style={styles.stageButtonText}>{n}</Text></Pressable>)}</View>
+                <TextInput value={businessOfferDraft.sessionHours} onChangeText={(v) => setBusinessOfferDraft((d) => ({...d,sessionHours:v}))} keyboardType="decimal-pad" placeholder="Hours per session (1–8)" style={styles.searchInput}/>
+                <Text style={styles.offerMeta}>Salary basis</Text>
+                <View style={styles.stageButtons}>{(['MONTH','HOUR'] as const).map((unit) => <Pressable key={unit} onPress={() => setBusinessOfferDraft((d) => ({...d,salaryUnit:unit,salaryAmountEtb:''}))} style={[styles.stageButton,businessOfferDraft.salaryUnit === unit && styles.roleTabActive]}><Text style={styles.stageButtonText}>{unit === 'MONTH' ? 'Monthly' : 'Hourly'}</Text></Pressable>)}</View>
+                <TextInput value={businessOfferDraft.salaryAmountEtb} onChangeText={(v) => setBusinessOfferDraft((d) => ({...d,salaryAmountEtb:v.replace(/[^0-9]/g,'' )}))} keyboardType="number-pad" placeholder={businessOfferDraft.salaryUnit === 'MONTH' ? 'Monthly ETB (500–20,000)' : 'Hourly ETB (50–5,000)'} style={styles.searchInput}/>
+                <Text style={styles.offerMeta}>Preferred tutor gender</Text>
+                <View style={styles.stageButtons}>{([{value:'ANY',label:'Any'},{value:'MALE',label:'Male'},{value:'FEMALE',label:'Female'}] as const).map((g) => <Pressable key={g.value} onPress={() => setBusinessOfferDraft((d) => ({...d,preferredTutorGender:g.value}))} style={[styles.stageButton,businessOfferDraft.preferredTutorGender === g.value && styles.roleTabActive]}><Text style={styles.stageButtonText}>{g.label}</Text></Pressable>)}</View>
+                <TextInput value={businessOfferDraft.requirements} onChangeText={(v) => setBusinessOfferDraft((d) => ({...d,requirements:v}))} placeholder="Requirements or expectations (optional)" maxLength={200} multiline style={styles.searchInput}/>
+                {businessOfferNeedsSimilarConfirmation ? <View style={styles.invitePanel}><Text style={styles.offerMeta}>A similar open offer already exists for this location, grade and subject combination. Confirm only if this is a genuinely separate opportunity.</Text><Pressable onPress={() => setBusinessOfferNeedsSimilarConfirmation(false)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Cancel confirmation</Text></Pressable></View> : null}
+                <Pressable disabled={businessOfferBusy} onPress={() => void createBusinessOffer()} style={[styles.primaryButton,businessOfferBusy && styles.disabled]}>{businessOfferBusy ? <ActivityIndicator color="#fff"/> : <Text style={styles.primaryButtonText}>{businessOfferNeedsSimilarConfirmation ? 'Confirm separate offer and publish' : 'Publish offer'}</Text>}</Pressable>
+              </>}
+            </View> : null}
             <SectionTitle title="Business actions" detail="Workspace" />
             <View style={styles.actionGrid}>
-              <WorkspaceAction title="Create offer" detail="Publish a tutoring opportunity" onPress={() => openWeb('/business/offers/new')} />
+              <WorkspaceAction title="Create offer" detail="Publish a tutoring opportunity" onPress={() => void loadBusinessOfferOptions()} />
               <WorkspaceAction title="Analytics" detail="Review business performance" onPress={() => openWeb('/business/analytics')} />
               <WorkspaceAction title="Team" detail="Manage staff and permissions" onPress={() => void loadBusinessTeam()} />
               <WorkspaceAction title="Subscription" detail="Plan and billing details" onPress={() => openWeb('/business/subscription')} />
