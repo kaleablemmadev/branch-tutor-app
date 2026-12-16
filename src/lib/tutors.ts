@@ -63,6 +63,7 @@ export type OfferFilters = {
   tutorGender: string | null;
   // The tutor's Telegram ID. Offers from sefers the tutor marked "Too far" are never shown again.
   tutorTelegramId?: number | null;
+  tutorSeferId?: string | null;
 };
 
 // Mirrors the bot's /search query (bot/src/search.ts), so both show the same offers.
@@ -80,6 +81,15 @@ export async function searchOffers(f: OfferFilters, limit = 20): Promise<OpenOff
        AND (cardinality($1::text[]) = 0 OR t."gradeLevels" && $1::text[])
        AND (cardinality($2::text[]) = 0 OR t."subCity" = ANY($2::text[]))
        AND ($3::text IS NULL OR t."preferredTutorGender" IS NULL OR t."preferredTutorGender" = $3::text)
+       -- When a tutor selected a sefer, only that sefer and explicitly adjacent sefers are eligible.
+       AND (
+         $7::text IS NULL
+         OR t."seferId" = $7::text
+         OR EXISTS (
+           SELECT 1 FROM "SeferNeighbour" n
+           WHERE n."seferId" = $7::text AND n."neighbourId" = t."seferId"
+         )
+       )
        -- Never show a tutor an offer that asks for the other gender, whatever the filter says.
        AND (
          t."preferredTutorGender" IS NULL
@@ -94,9 +104,14 @@ export async function searchOffers(f: OfferFilters, limit = 20): Promise<OpenOff
            AND x."seferId" = t."seferId"
            AND x.kind = 'TOO_FAR'
        )
-     ORDER BY t."postedAt" DESC
+     ORDER BY
+       CASE WHEN $7::text IS NOT NULL AND t."seferId" = $7::text THEN 2
+            WHEN $7::text IS NOT NULL AND EXISTS (
+              SELECT 1 FROM "SeferNeighbour" n WHERE n."seferId" = $7::text AND n."neighbourId" = t."seferId"
+            ) THEN 1 ELSE 0 END DESC,
+       t."postedAt" DESC
      LIMIT $4`,
-    [f.grades, f.areas, f.gender, limit, f.tutorGender, f.tutorTelegramId ?? null],
+    [f.grades, f.areas, f.gender, limit, f.tutorGender, f.tutorTelegramId ?? null, f.tutorSeferId ?? null],
   );
   return rows;
 }
