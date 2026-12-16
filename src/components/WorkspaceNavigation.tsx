@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Home } from 'lucide-react';
 
 type Props = { root: '/tutor' | '/business' | '/parent' | '/admin'; label: string };
@@ -12,6 +12,13 @@ export default function WorkspaceNavigation({ root, label }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [navigation, setNavigation] = useState<NavigationState>({ entries: [], index: -1 });
+  const browserHistoryMove = useRef(false);
+
+  useEffect(() => {
+    const markBrowserNavigation = () => { browserHistoryMove.current = true; };
+    window.addEventListener('popstate', markBrowserNavigation);
+    return () => window.removeEventListener('popstate', markBrowserNavigation);
+  }, []);
 
   useEffect(() => {
     const key = `workspace-navigation:${root}`;
@@ -22,9 +29,13 @@ export default function WorkspaceNavigation({ root, label }: Props) {
         : [];
       const index = Math.min(Math.max(stored?.index ?? entries.length - 1, -1), entries.length - 1);
       const current = entries[index];
+      const browserTarget = browserHistoryMove.current ? entries.lastIndexOf(pathname) : -1;
+      browserHistoryMove.current = false;
       const next = current === pathname
         ? { entries, index }
-        : { entries: [...entries.slice(0, index + 1), pathname].slice(-40), index: Math.min(index + 1, 39) };
+        : browserTarget >= 0
+          ? { entries, index: browserTarget }
+          : { entries: [...entries.slice(0, index + 1), pathname].slice(-40), index: Math.min(index + 1, 39) };
       sessionStorage.setItem(key, JSON.stringify(next));
       setNavigation(next);
     } catch {
