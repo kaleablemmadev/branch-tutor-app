@@ -21,13 +21,20 @@ export const GET = withApiErrorHandling(async (_request: Request, { params }: { 
   );
   if (!rows[0]) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   const { rows: assignments } = await pool.query(
-    `SELECT a.id, a.status, o.name AS "agencyName", f.rating, f.category, f.comment
+    `SELECT a.id, a.status, o.name AS "agencyName", a."sentAt", a."acceptedAt", a."paidAt", a."placedAt", f.rating, f.category, f.comment
      FROM "Assignment" a JOIN "Organization" o ON o.id = a."organizationId"
      LEFT JOIN "ParentFeedback" f ON f."assignmentId" = a.id AND f."parentId" = $2
      WHERE a."requestId" = $1 ORDER BY a."sentAt" DESC`,
     [id, parents[0].id],
   );
-  return NextResponse.json({ request: rows[0], assignments }, { headers: { 'Cache-Control': 'no-store' } });
+  const { rows: tutorShares } = await pool.query(
+    `SELECT ps.id, COALESCE(s."firstName", 'Tutor') AS "tutorName", ps."responseStatus", ps."responseNote",
+            ps."createdAt", ps."respondedAt", ps."expiresAt", ps."revokedAt"
+     FROM "ParentTutorShare" ps JOIN "TelegramSubscriber" s ON s.id = ps."subscriberId"
+     WHERE ps."requestId" = $1 ORDER BY ps."createdAt" DESC LIMIT 30`,
+    [id],
+  );
+  return NextResponse.json({ request: rows[0], assignments, tutorShares }, { headers: { 'Cache-Control': 'no-store' } });
 }, 'mobile-parent-request-detail');
 
 export const PATCH = withApiErrorHandling(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
