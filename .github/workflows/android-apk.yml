@@ -35,7 +35,7 @@ jobs:
       - name: Use Maven mirror to avoid Central rate limits
         working-directory: android
         run: |
-          find . -type f \\( -name '*.gradle' -o -name '*.gradle.kts' \\) -print0 | xargs -0 sed -i 's#mavenCentral()#maven { url "https://maven.aliyun.com/repository/central" }#g'
+          grep -rl --include='*.gradle' --include='*.gradle.kts' 'mavenCentral()' . | xargs -r sed -i 's#mavenCentral()#maven { url "https://maven.aliyun.com/repository/central" }#g'
       - name: Build debug APK
         working-directory: android
         run: |
