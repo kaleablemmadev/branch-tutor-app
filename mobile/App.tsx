@@ -17,6 +17,8 @@ import {
   View,
 } from 'react-native';
 
+import { Onboarding, RoleChooser, type OnboardingRole } from './Onboarding';
+
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://branch-tutor-app.vercel.app').replace(/\/$/, '');
 const SESSION_KEY = 'branch-tutor-session';
 const GREEN = '#0b513b';
@@ -210,6 +212,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
+  const [onboarding, setOnboarding] = useState<OnboardingRole | null>(null);
   const [error, setError] = useState('');
   const [activeRole, setActiveRole] = useState('tutor');
   const [busyOffer, setBusyOffer] = useState('');
@@ -1049,6 +1052,20 @@ export default function App() {
     return <View style={styles.center}><StatusBar barStyle="dark-content" /><ActivityIndicator size="large" color={GREEN} /><Text style={styles.muted}>Loading Branch Tutor…</Text></View>;
   }
 
+  if (onboarding) {
+    return (
+      <Onboarding
+        role={onboarding}
+        api={api}
+        onBack={() => setOnboarding(null)}
+        onDone={async () => {
+          setOnboarding(null);
+          await loadDashboard().catch(() => undefined);
+        }}
+      />
+    );
+  }
+
   if (!dashboard) {
     return (
       <View style={styles.loginScreen}>
@@ -1063,7 +1080,20 @@ export default function App() {
           {signingIn ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryButtonText}>Continue with Telegram</Text>}
         </Pressable>
         <Text style={styles.loginFootnote}>A confirmation message will open in Telegram. Return here after confirming.</Text>
+        <Pressable accessibilityRole="button" onPress={() => setOnboarding('applicant')} style={styles.textButton}>
+          <Text style={styles.textButtonLabel}>I have an invitation link</Text>
+        </Pressable>
       </View>
+    );
+  }
+
+  if (dashboard.user.roles.length === 0) {
+    return (
+      <RoleChooser
+        name={dashboard.user.displayName}
+        onChoose={setOnboarding}
+        onSignOut={signOut}
+      />
     );
   }
 
@@ -1426,6 +1456,8 @@ const styles = StyleSheet.create({
   brand: { color: GREEN, fontSize: 15, fontWeight: '800', letterSpacing: 1.4, textTransform: 'uppercase' },
   loginTitle: { color: INK, fontSize: 32, fontWeight: '800', lineHeight: 39, marginTop: 16 },
   loginDescription: { color: MUTED, fontSize: 15, lineHeight: 23, marginTop: 12, marginBottom: 22 },
+  textButton: { paddingVertical: 10, paddingHorizontal: 4, alignSelf: 'center' },
+  textButtonLabel: { color: GREEN, fontSize: 15, fontWeight: '700' },
   loginFootnote: { color: MUTED, fontSize: 12, lineHeight: 18, marginTop: 14, textAlign: 'center' },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 2 },
   topBarIdentity: { flex: 1, minWidth: 0 },
