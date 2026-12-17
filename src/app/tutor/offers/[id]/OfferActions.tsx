@@ -3,6 +3,7 @@ import type { Strings } from '@/lib/i18n';
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Check, Share2, Image as ImageIcon, Bookmark } from 'lucide-react';
 
@@ -14,6 +15,7 @@ export default function OfferActions({ t, offerId, title, initiallyApplied, init
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const router = useRouter();
 
   async function apply() {
     setBusy(true);
@@ -26,6 +28,24 @@ export default function OfferActions({ t, offerId, title, initiallyApplied, init
     setBusy(false);
     if (res.ok) setApplied(true);
     else setError(t.offerNoLongerOpen);
+  }
+
+  // "Too far" hides the whole sefer from this tutor, the same as the bot and the search list.
+  async function tooFar() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/sefer-exclusions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ offerId }),
+      });
+      if (!res.ok) throw new Error('too far failed');
+      router.push('/tutor');
+    } catch {
+      setError('Could not save this decision. Please try again.');
+      setBusy(false);
+    }
   }
 
   async function toggleSaved() {
@@ -84,6 +104,9 @@ export default function OfferActions({ t, offerId, title, initiallyApplied, init
         <Button asChild variant="outline" size="lg" aria-label="Download card">
           <a href={`/api/offers/${offerId}/card`} download><ImageIcon className="h-4 w-4" /></a>
         </Button>
+        {!applied && isOpen ? (
+          <Button type="button" variant="outline" size="lg" onClick={tooFar} disabled={busy} className="hidden sm:inline-flex">Too far</Button>
+        ) : null}
         {applied ? (
           <span className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700"><Check className="h-4 w-4" /> {t.applied}</span>
         ) : !isOpen ? (

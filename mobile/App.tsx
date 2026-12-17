@@ -524,6 +524,20 @@ export default function App() {
     }
   }, [loadDashboard]);
 
+  // "Too far" hides the sefer's offers from this tutor, the same as the website and the bot.
+  const markTooFar = useCallback(async (offerId: string) => {
+    setBusyOffer(offerId);
+    setError('');
+    try {
+      await api('/api/sefer-exclusions', { method: 'POST', body: JSON.stringify({ offerId }) });
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save this decision.');
+    } finally {
+      setBusyOffer('');
+    }
+  }, [loadDashboard]);
+
   const toggleSaved = useCallback(async (offerId: string, saved: boolean) => {
     setBusyOffer(offerId);
     setError('');
@@ -1194,6 +1208,11 @@ export default function App() {
                     <Pressable accessibilityRole="button" disabled={busy} onPress={() => toggleSaved(offer.id, saved)} style={styles.secondarySmall}>
                       <Text style={styles.secondarySmallText}>{saved ? 'Saved' : 'Save offer'}</Text>
                     </Pressable>
+                    {!applied ? (
+                      <Pressable accessibilityRole="button" disabled={busy} onPress={() => markTooFar(offer.id)} style={styles.secondarySmall}>
+                        <Text style={styles.secondarySmallText}>Too far</Text>
+                      </Pressable>
+                    ) : null}
                   </View>
                 </View>
               );
