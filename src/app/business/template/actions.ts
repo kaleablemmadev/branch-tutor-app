@@ -1,5 +1,7 @@
 'use server';
 
+import { saveOfferTemplate as saveTemplateRecord } from '@/lib/business-tools';
+
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { pool } from '@/lib/db';
@@ -11,24 +13,11 @@ import { validateOfferTemplate } from '@/lib/offer-template';
 export async function saveOfferTemplate(formData: FormData) {
   const session = await getSession();
   if (!session) redirect('/signin?next=/business/template');
-  const access = await getBusinessAccess(session.telegramId);
-  if (!access?.permissions.includes('offers:edit')) redirect('/business/template?error=permission');
-
-  const template = String(formData.get('template') ?? '').trim();
-  if (template.length < 20 || template.length > 4000) redirect('/business/template?error=length');
-  const unknown = validateOfferTemplate(template);
-  if (unknown.length) redirect(`/business/template?error=placeholder&bad=${encodeURIComponent(unknown.join(','))}`);
-
-  await pool.query(
-    `UPDATE "Organization" SET "postTemplate" = $2 WHERE id = $1`,
-    [access.organizationId, template],
-  );
-  await pool.query(
-    `INSERT INTO "AuditEvent" ("actorRef", "actorType", action, "entityType", "entityRef")
-     SELECT s."auditRef", 'AGENCY', 'TEMPLATE_UPDATED', 'ORGANIZATION', $2::uuid
-     FROM "TelegramSubscriber" s WHERE s."telegramId" = $1`,
-    [Number(session.telegramId), access.organizationId],
-  );
+  const result = await saveTemplateRecord(Number(session.telegramId), String(formData.get('template') ?? ''));
+  if (!result.ok) {
+    if (result.error === 'placeholder') redirect(`/business/template?error=placeholder&bad=${encodeURIComponent((result.bad ?? []).join(','))}`);
+    redirect(`/business/template?error=${result.error}`);
+  }
   revalidatePath('/business/template');
   redirect('/business/template?saved=1');
 }

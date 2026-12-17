@@ -5,36 +5,21 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { getSession, SESSION_COOKIE } from '@/lib/session';
 import { deleteBusinessNow as deleteBusinessRecord } from '@/lib/account-deletion';
-import { getBusinessAccess } from '@/lib/business-access';
-import { pool } from '@/lib/db';
-import { notifyAdmin } from '@/lib/telegram';
-
-const REASONS = ['NO_TUTORS','NO_STUDENTS','PRICE','TECH','OTHER'] as const;
+import { requestBusinessLeave } from '@/lib/business-tools';
 
 export async function submitBusinessLeaveRequest(formData: FormData) {
   const session = await getSession();
   if (!session) redirect('/signin?next=/business/leave');
-  const access = await getBusinessAccess(session.telegramId);
-  if (!access?.isOwner) redirect('/business');
-  const reasonCode = String(formData.get('reasonCode') ?? '');
-  const reasonText = String(formData.get('reasonText') ?? '').trim().slice(0, 500) || null;
-  if (!REASONS.includes(reasonCode as typeof REASONS[number])) redirect('/business/leave?error=reason');
-
-  const { rows } = await pool.query(
-    `INSERT INTO "LeaveRequest" ("organizationId", "reasonCode", "reasonText")
-     SELECT $1, $2, $3
-     WHERE NOT EXISTS (
-       SELECT 1 FROM "LeaveRequest" WHERE "organizationId" = $1 AND status = 'PENDING'
-     )
-     RETURNING id`,
-    [access.organizationId, reasonCode, reasonText],
+  const result = await requestBusinessLeave(
+    Number(session.telegramId),
+    String(formData.get('reasonCode') ?? ''),
+    String(formData.get('reasonText') ?? '') || null,
   );
-  if (rows[0]?.id) {
-    await notifyAdmin(`Business leave request submitted\nOrganization: ${access.name}\nReason: ${reasonCode}${reasonText ? `\nNote: ${reasonText}` : ''}\nReview it with /leaverequests in the Branch Tutor bot.`);
-  }
+  if (!result.ok && result.error === 'owner') redirect('/business');
+  if (!result.ok && result.error === 'reason') redirect('/business/leave?error=reason');
   revalidatePath('/business/leave');
   revalidatePath('/business');
-  if (!rows.length) redirect('/business/leave?error=pending');
+  if (!result.ok) redirect('/business/leave?error=pending');
   redirect('/business/leave?submitted=1');
 }
 

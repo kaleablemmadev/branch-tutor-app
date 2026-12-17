@@ -19,6 +19,7 @@ import {
 
 import { Onboarding, RoleChooser, type OnboardingRole } from './Onboarding';
 import { DeleteAccountCard } from './AccountDelete';
+import { BusinessTools } from './BusinessTools';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://branch-tutor-app.vercel.app').replace(/\/$/, '');
 const SESSION_KEY = 'branch-tutor-session';
@@ -1316,6 +1317,7 @@ export default function App() {
               </View>
             ))}
             <Text style={styles.helperText}>Sensitive offer changes, applicant decisions, invitations and team permissions open the authenticated Branch Tutor workspace.</Text>
+            <BusinessTools api={api} />
             <DeleteAccountCard
               title="Delete business"
               detail="Only the owner can delete, and only before the business has any offers, placements or subscriptions. Otherwise, request closure from the bot."
