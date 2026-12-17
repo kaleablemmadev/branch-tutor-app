@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 
 import { Onboarding, RoleChooser, type OnboardingRole } from './Onboarding';
+import { DeleteAccountCard } from './AccountDelete';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://branch-tutor-app.vercel.app').replace(/\/$/, '');
 const SESSION_KEY = 'branch-tutor-session';
@@ -537,6 +538,14 @@ export default function App() {
       setBusyOffer('');
     }
   }, [loadDashboard]);
+
+  // Deleting an account removes its records on the server; the app then signs out locally.
+  const deleteAccount = useCallback(async (path: string) => {
+    await api(path, { method: 'DELETE', body: JSON.stringify({ confirm: 'DELETE' }) });
+    await SecureStore.deleteItemAsync(SESSION_KEY);
+    setDashboard(null);
+    setError('');
+  }, []);
 
   const toggleSaved = useCallback(async (offerId: string, saved: boolean) => {
     setBusyOffer(offerId);
@@ -1307,6 +1316,11 @@ export default function App() {
               </View>
             ))}
             <Text style={styles.helperText}>Sensitive offer changes, applicant decisions, invitations and team permissions open the authenticated Branch Tutor workspace.</Text>
+            <DeleteAccountCard
+              title="Delete business"
+              detail="Only the owner can delete, and only before the business has any offers, placements or subscriptions. Otherwise, request closure from the bot."
+              onDelete={() => deleteAccount('/api/mobile/account/business')}
+            />
           </>
         ) : null}
 
@@ -1343,6 +1357,11 @@ export default function App() {
                 <View style={styles.actionRow}><Pressable accessibilityRole="button" onPress={() => void loadParentRequestDetail(request.id)} style={styles.primarySmall}><Text style={styles.primarySmallText}>Open request</Text></Pressable><Pressable accessibilityRole="button" disabled={applicantBusy === request.id || !['OPEN','CLOSED'].includes(request.status)} onPress={() => void updateParentRequestStatus(request.id, request.status === 'OPEN' ? 'CLOSED' : 'OPEN')} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>{applicantBusy === request.id ? 'Saving…' : request.status === 'OPEN' ? 'Close request' : request.status === 'CLOSED' ? 'Reopen' : 'Locked'}</Text></Pressable><Pressable accessibilityRole="button" disabled={applicantBusy === request.id} onPress={() => void duplicateParentRequest(request.id)} style={styles.secondarySmall}><Text style={styles.secondarySmallText}>Duplicate</Text></Pressable></View>
               </View>
             ))}
+            <DeleteAccountCard
+              title="Delete parent account"
+              detail="Removes your profile and open requests. Requests already linked to a placement keep only anonymous details."
+              onDelete={() => deleteAccount('/api/mobile/account/parent')}
+            />
             <Text style={styles.helperText}>Request creation, child-profile editing, tutor introductions, progress history and feedback use the authenticated parent workspace.</Text>
           </>
         ) : null}
